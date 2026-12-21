@@ -82,7 +82,7 @@ function render() {
   for (const a of $("nav").children) a.classList.toggle("on", a.hash === "#" + view);
   const main = $("main");
   main.replaceChildren(...{ today: viewToday, learn: viewLearn, flags: viewFlags, progress: viewProgress, settings: viewSettings }[view]());
-  if (view === "learn") { main.querySelector("[data-focus]")?.focus({ preventScroll: true }); fitMap(); }
+  if (view === "learn") main.querySelector("[data-focus]")?.focus({ preventScroll: true });
 }
 
 // ---- Today ----
@@ -246,27 +246,11 @@ function mark(cur, ok, extra) {
   render();
 }
 
-// The (i) beside the country's name: opens, in place under the name, why this flag looks the way it does. Neither
-// it nor what it opens ever covers the flag (Seb, 21 Dec 2026: a popup that hid the flag it was explaining made no sense).
-function infoButton(panel, opened) {
-  const b = button("info", "i", () => {
-    panel.hidden = !panel.hidden;
-    b.setAttribute("aria-expanded", !panel.hidden);
-    opened?.(!panel.hidden);
-    fitMap();
-    if (!panel.hidden) panel.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  });
-  b.setAttribute("aria-label", "Why it looks like this");
-  b.setAttribute("aria-expanded", !panel.hidden);
-  b.title = "Why it looks like this (press i)";
-  return b;
-}
-
 // Where the country is: a small map of its surroundings with the country lit up. The view is centred on the
 // country; land is drawn flat (longitude squeezed by the latitude, so shapes look right where the country is).
 // A country too small to see, or with no outline at this scale, gets a ring round its position.
 function miniMap(c) {
-  const [lon0, lat0, h, small] = c.mv, k = Math.cos((lat0 * Math.PI) / 180), w = h * 3.2;   // drawn wide: the box is a strip
+  const [lon0, lat0, h, small] = c.mv, k = Math.cos((lat0 * Math.PI) / 180), w = h * 2.2;
   const draw = (polys) => {
     let d = "";
     for (const poly of polys) for (const r of poly) {
@@ -294,20 +278,33 @@ function miniMap(c) {
     + (small || !here ? `<circle class="ring" r="${h * 0.075}"/>` : "") + "</svg>";
   return box;
 }
-// On a phone the answer has to fit one screen without the flag moving, so when there is a lot to show (a wrong
-// answer, look-alikes, the explanation open) the map is what gives way: it shrinks, and once it would be a
-// sliver it is left out.
-function fitMap() {
-  const m = $("main").querySelector(".mapbox");
-  if (!m) return;
-  m.hidden = false;
-  if (m.getBoundingClientRect().height < 64) m.hidden = true;
+// Under the name: one card, the map on the left and the facts on the right. "Why this flag" turns the card over
+// to say why the flag looks the way it does, in the same space, so nothing else on the screen moves or resizes.
+// (Earlier tries, all 21 Dec 2026: a popup, which covered the flag; an (i) beside the name opening a panel,
+// which squeezed the flag; the map sharing the flag's box, which moved the flag.)
+function infoCard(c, state) {
+  const fact = (label, value) => value && el("p", "fact", el("span", null, label), el("b", null, value));
+  const facts = el("div", "facts", fact("Capital", c.cap), fact("Region", c.s));
+  const front = el("div", "front", miniMap(c), facts);
+  const card = el("div", "infocard", front);
+  if (!c.w) return card;
+  const back = el("button", "back", el("span", "why", c.w), el("span", "hint", "Tap to go back to the map"));
+  back.type = "button";
+  const more = button("more", null, () => turn(true));
+  more.append(el("span", "i", "i"), "Why this flag");
+  facts.append(more);
+  card.append(back);
+  function turn(over) {
+    state.why = over;
+    front.hidden = over; back.hidden = !over;
+    // The keyboard goes back to Next (or to the button that turns the card), so Enter still moves on.
+    ($("main").querySelector("[data-focus]") || (over ? back : more)).focus({ preventScroll: true });
+  }
+  back.onclick = () => turn(false);
+  front.hidden = !!state.why; back.hidden = !state.why;
+  card.turn = () => turn(!state.why);
+  return card;
 }
-addEventListener("resize", fitMap);   // the keyboard going away gives the room back, a moment after the answer shows
-// The map in its own box, under the name. (For a few hours on 21 Dec 2026 it shared the stage with the flag;
-// Seb: the flag shouldn't move, and there is room below.)
-const mapBox = (c) => el("div", "mapbox", miniMap(c), el("span", "maplabel", c.s));
-const capital = (c) => c.cap && el("p", "where", "Capital: ", el("b", null, c.cap));
 
 // A row of small flags with their names, each in a box the same size.
 function alikeRow(codes, press) {
@@ -325,23 +322,21 @@ function feedback(cur, now) {
   const c = byCode.get(cur.code), rec = store.cards[cur.id];
   const tone = cur.ok ? "good" : cur.fresh ? "new" : "bad";
   const out = el("div", "feedback " + tone);
-  const verdict = strip(tone, cur.ok ? (cur.fresh ? "Right first time" : "Right") : cur.fresh ? "New flag" : "Not this time");
+  const verdict = strip(tone, cur.ok ? "Correct" : cur.fresh ? "New flag" : "Incorrect");
   if (cur.ok) verdict.insertAdjacentHTML("afterbegin", TICK);
-  const why = el("p", "why", c.w);
-  why.hidden = !cur.why;
-  // The (i) sits beside the name, clear of the flag.
-  // The flag stays exactly where it was in the question, at the size it was: the stage keeps the height it had.
+  // The flag stays exactly where it was in the question, at the size it was (the stage keeps the height it
+  // had), with the name straight under it: those two are the pair being learnt. Then what was said instead,
+  // then the card of things to glance at.
   const flagStage = stage(flag(c.c, 200, c.n));
   if (cur.keep) flagStage.style.setProperty("--keep", cur.keep + "px");
-  const main = body(flagStage, el("div", "who", el("div", "namerow", el("h1", "name", c.n), c.w && infoButton(why, (open) => { cur.why = open; })), capital(c)));
+  const main = body(flagStage, el("h1", "name", c.n));
   out.append(verdict, main);
   if (cur.spelt) main.append(el("p", "said", `Close enough. It is spelt ${c.n}.`));
   if (cur.other) {
     const o = byCode.get(cur.other);
     main.append(el("div", "said", el("span", "fbox", flag(o.c, 40, o.n)), el("span", null, cur.dir === "f" ? `You said ${o.n}, which is this one.` : `You picked ${o.n}.`)));
   } else if (!cur.ok && cur.typed) main.append(el("p", "said", `You typed "${cur.typed}".`));
-  if (c.w) main.append(why);
-  main.append(mapBox(c));
+  main.append(infoCard(c, cur));
 
   // The look-alikes, but only the ones already met: naming a flag that hasn't come up yet would give away a
   // question still to come. The note on how to tell the set apart names all of its members, so it waits until
@@ -372,7 +367,7 @@ function feedback(cur, now) {
 addEventListener("keydown", (e) => {
   const cur = session?.cur;
   if (!cur || e.ctrlKey || e.metaKey || e.altKey || $("detail").open) return;
-  if (cur.phase === "done" && e.key.toLowerCase() === "i") { e.preventDefault(); $("main").querySelector(".info")?.click(); return; }
+  if (cur.phase === "done" && e.key.toLowerCase() === "i") { e.preventDefault(); $("main").querySelector(".infocard")?.turn?.(); return; }
   if (cur.phase !== "choose") return;
   const n = +e.key;
   if (n >= 1 && n <= cur.options.length) { e.preventDefault(); $("main").querySelectorAll(".choice")[n - 1]?.click(); }
@@ -428,9 +423,8 @@ function showDetail(code) {
   const close = button("quiet close", "Close", () => d.close());
   d.replaceChildren(close,
     stage(flag(c.c, 150, `Flag of ${c.n}`)),
-    el("div", "who", el("h1", "name", c.n), capital(c)),
-    mapBox(c),
-    c.w && el("p", "why", c.w),
+    el("h1", "name", c.n),
+    infoCard(c, {}),
     c.sim.length ? el("div", "alikebox", el("p", "eyebrow", "Don't confuse with"), alikeRow(c.sim.slice(0, 6), showDetail), ...c.g.map((i) => el("p", "groupnote", groups[i].note))) : null,
     el("div", "scheds", line("Flag to name: ", store.cards[cid("f", c.c)]), line("Name to flag: ", store.cards[cid("n", c.c)])));
   if (!d.open) d.showModal();
