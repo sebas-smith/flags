@@ -1,0 +1,74 @@
+# Flags
+
+A small site for learning every flag of the world, both ways round: see a flag and type the country, see a
+country and pick its flag. 197 countries: the 193 UN members plus Vatican City, Palestine, Kosovo and Taiwan.
+
+Live at https://sebas-smith.github.io/flags/ (GitHub Pages, straight from `main`). It installs to a phone's
+home screen and works offline.
+
+## How it teaches
+
+Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and the scheduler benchmarks):
+
+- **Reviews are timed by FSRS-6** (`vendor/ts-fsrs.js`, default weights), aiming for 9 in 10 remembered. A flag
+  that is new or was missed comes back once the same day, ten minutes on, then goes out to days and weeks.
+- **Two cards a country, each on its own schedule.** Flag to name comes first. Name to flag starts once the
+  first has stuck, and a country's two cards never come up on the same day.
+- **Flag to name is typed**, with small slips let through but never one that lands on another country
+  (Niger and Nigeria). **Name to flag** is "picture it, then pick" from six flags, the look-alikes first.
+- **Every answer shows the right flag, what was said instead, and how to tell it from its look-alikes.**
+- **Look-alikes are taught together**: twins (Chad and Romania, Indonesia and Monaco) come up in the same lesson.
+- **Ten new flags a day** (changeable in Settings), in order of region, starting with Europe. Reviews come
+  before new flags, so a backlog holds new ones back.
+- Flags are drawn at their true proportions, which is the only thing that separates Indonesia from Monaco.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `index.html`, `style.css`, `app.js` | The page: Today, the session, All flags, Progress, Settings |
+| `core.js` | The rules: reading a typed answer, which card is next, scheduling, merging two devices |
+| `config.js` | The address of the progress database |
+| `data/data.js` | The countries in teaching order, and the look-alike groups. Written by the build |
+| `flags/*.svg` | The flag images, from flagcdn.com |
+| `sw.js`, `sw-assets.js` | Keeps the site on the device for offline use. `sw-assets.js` is written by the build |
+| `tools/content.json` | A one-line tell for every flag and the look-alike groups, checked against the images |
+| `tools/build.mjs` | Builds `data/data.js` and `sw-assets.js` |
+| `tools/test.mjs` | Checks the rules in `core.js` |
+| `tools/icons.mjs` | Draws the app icons |
+| `raw/countries.json` | The mledoze/countries dataset (ODbL): names, spellings, regions |
+
+There is no build step for the page itself: it is plain HTML, CSS and JavaScript modules.
+
+## Changing it
+
+```
+node tools/build.mjs     # after changing anything: rewrites data/data.js and sw-assets.js
+node tools/test.mjs      # the rules still hold
+python -m http.server 8765 --bind 127.0.0.1    # then open http://127.0.0.1:8765/
+git push                 # GitHub Pages publishes main within a minute or two
+```
+
+Always run the build before pushing. `sw-assets.js` carries a version made from every file; phones that have
+the site installed only fetch the new files when that version changes.
+
+## Progress and syncing
+
+Progress is kept in the browser (`localStorage`, key `flags-v1`) and, when `config.js` names a database, in a
+Firebase Realtime Database read and written straight from the page, the same way as four-guys-one-house.
+
+```
+/v1/<sync code>/cards/<f_cc or n_cc>   one card's schedule
+/v1/<sync code>/days/<YYYY-MM-DD>      answers that day (for the streak)
+/v1/<sync code>/meta                   new flags a day
+```
+
+The sync code is 32 random letters and digits made on the first visit. The database's rules let anyone who
+knows a code read and write under it and list nothing, so the code is the key. Settings has "Copy this device's
+sync link"; opening that link on another device makes it share the same progress. Every record carries when it
+last changed and the newer one wins, so answers given offline on two devices merge when they next connect.
+
+## Sources
+
+Flag images: flagcdn.com (Flagpedia). Country data: mledoze/countries, ODbL. Scheduler: ts-fsrs 5.4.2, MIT.
+Fonts: Bricolage Grotesque and Instrument Sans, SIL Open Font License.

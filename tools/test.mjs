@@ -1,0 +1,115 @@
+// Checks the rules in core.js.  node tools/test.mjs
+import assert from "node:assert/strict";
+import * as core from "../core.js";
+
+// ---- Typed answers ----
+const J = (typed, code) => core.judge(typed, code);
+const right = [
+  ["France", "fr"], ["france ", "fr"], ["FRANCE", "fr"], ["Frnace", "fr"], ["Cote d'Ivoire", "ci"], ["Côte d’Ivoire", "ci"], ["ivory coast", "ci"],
+  ["Czech Republic", "cz"], ["czechia", "cz"], ["Turkey", "tr"], ["Türkiye", "tr"], ["USA", "us"], ["United States", "us"], ["america", "us"],
+  ["UK", "gb"], ["United Kingdom", "gb"], ["UAE", "ae"], ["Burma", "mm"], ["Swaziland", "sz"], ["eswatini", "sz"], ["DRC", "cd"], ["DR Congo", "cd"],
+  ["Democratic Republic of the Congo", "cd"], ["Republic of the Congo", "cg"], ["Congo-Brazzaville", "cg"], ["North Korea", "kp"], ["south korea", "kr"],
+  ["St Lucia", "lc"], ["Saint Lucia", "lc"], ["St. Kitts and Nevis", "kn"], ["Trinidad & Tobago", "tt"], ["Bosnia", "ba"], ["The Gambia", "gm"],
+  ["Kyrgyzstan", "kg"], ["Kyrgystan", "kg"], ["Kazakstan", "kz"], ["Phillipines", "ph"], ["Vatican", "va"], ["Holland", "nl"], ["East Timor", "tl"],
+  ["Cabo Verde", "cv"], ["Macedonia", "mk"], ["Palestine", "ps"], ["Taiwan", "tw"], ["Kosovo", "xk"], ["Guinea-Bissau", "gw"], ["Guinea Bissau", "gw"],
+  ["Sao Tome and Principe", "st"], ["Micronesia", "fm"], ["Papua New Guinea", "pg"], ["Equatorial Guinea", "gq"], ["Dominican Republic", "do"],
+];
+for (const [typed, code] of right) assert.equal(J(typed, code).ok, true, `"${typed}" should be right for ${code}: ${JSON.stringify(J(typed, code))}`);
+
+// One country's name is never let through as a slip for another.
+const wrong = [
+  ["Niger", "ng", "ne"], ["Nigeria", "ne", "ng"], ["Mali", "mt", "ml"], ["Malta", "ml", "mt"], ["Guinea", "gw", "gn"], ["Guinea", "gq", "gn"],
+  ["Dominica", "do", "dm"], ["Dominican Republic", "dm", "do"], ["Sudan", "ss", "sd"], ["South Sudan", "sd", "ss"], ["Austria", "au", "at"],
+  ["Australia", "at", "au"], ["Slovakia", "si", "sk"], ["Slovenia", "sk", "si"], ["Oman", "ro", "om"], ["Iran", "iq", "ir"], ["Iraq", "ir", "iq"],
+  ["Chad", "ro", "td"], ["Romania", "td", "ro"], ["Indonesia", "mc", "id"], ["Ireland", "is", "ie"], ["Iceland", "ie", "is"], ["Gambia", "zm", "gm"],
+  ["Zambia", "gm", "zm"], ["Liberia", "ly", "lr"], ["Libya", "lr", "ly"], ["Samoa", "so", "ws"], ["India", "id", "in"],
+];
+for (const [typed, shown, said] of wrong) assert.deepEqual(J(typed, shown), { ok: false, other: said }, `"${typed}" for ${shown}`);
+assert.equal(J("Nigeri", "ne").ok, undefined, "between Niger and Nigeria: ask, don't mark");
+assert.ok(J("Nigeri", "ng").ask);
+assert.ok(J("Congo", "cg").ask); assert.ok(J("Congo", "cd").ask); assert.ok(J("Korea", "kr").ask); assert.ok(J("  ", "fr").ask);
+assert.equal(J("zzzz", "fr").ok, false);
+assert.equal(J("Germany", "fr").other, "de");
+
+// No spelling belongs to two countries, and every country answers to its own name.
+const seen = new Map();
+for (const c of core.countries) {
+  assert.equal(J(c.n, c.c).ok, true, `${c.n} should be right for itself`);
+  for (const a of c.a) { assert.ok(!seen.has(a), `"${a}" is both ${seen.get(a)} and ${c.c}`); seen.set(a, c.c); }
+}
+
+// ---- A learner's first weeks ----
+const DAY = 86400e3, MIN = 60e3;
+let now = new Date(2026, 11, 21, 9, 0).getTime();
+const store = core.emptyStore();
+let q = core.today(store, now);
+assert.equal(q.fresh.length, 10); assert.equal(q.left, 10); assert.equal(q.reverse.length, 0);
+assert.equal(core.pick(store, now), "f_" + core.countries[0].c);
+
+// Day 1: miss every new flag, then get each right ten minutes on.
+for (let i = 0; i < 10; i++) { const id = core.pick(store, now); assert.ok(!store.cards[id]); core.answer(store, id, false, now); now += 20e3; }
+q = core.today(store, now);
+assert.equal(q.left, 0, "nothing more until the ten minutes are up"); assert.equal(q.later.length, 10);
+assert.equal(core.pick(store, now), null); assert.ok(core.pick(store, now, true), "unless asked to go ahead");
+now += 11 * MIN;
+q = core.today(store, now); assert.equal(q.learning.length, 10);
+for (let i = 0; i < 10; i++) { const id = core.pick(store, now); core.answer(store, id, true, now); assert.equal(store.cards[id].s, 2); now += 10e3; }
+q = core.today(store, now);
+assert.equal(q.left, 0); assert.equal(q.later.length, 0); assert.equal(q.reverse.length, 0, "the other direction waits for another day");
+assert.equal(core.streak(store, now), 1);
+assert.equal(store.days[core.dayKey(now)].n, 20); assert.equal(store.days[core.dayKey(now)].c, 10);
+
+// Day 2: yesterday's ten are due, with ten more new ones; the reverse cards still wait (their flags were seen today).
+now += DAY;
+q = core.today(store, now);
+assert.equal(q.reviews.length, 10); assert.equal(q.fresh.length, 10); assert.equal(q.reverse.length, 10);
+let asked = [];
+for (let id; (id = core.pick(store, now, false, asked.at(-1))); ) { asked.push(id); core.answer(store, id, true, now); now += 10e3; if (asked.length > 60) break; }
+// Whichever of a country's two cards came first today, the other did not follow.
+for (const id of asked) assert.ok(!asked.includes(core.sibling(id)), `${id} and its sibling both came up on one day`);
+assert.equal(asked.filter((id) => id[0] === "f" && asked.indexOf(id) >= 10).length, 10, "ten new flags");
+assert.equal(asked.slice(0, 10).every((id) => id[0] === "f"), true, "reviews first");
+
+// A fortnight of right answers: everything met is known, both ways.
+for (let d = 0; d < 40; d++) {
+  now = core.dayEnd(now) + 5 * 3600e3;
+  for (let n = 0, id; (id = core.pick(store, now, true)) && n < 500; n++) { core.answer(store, id, true, now); now += 8e3; }
+}
+const sum = core.summary(store, now);
+assert.equal(sum.started, 197); assert.equal(sum.both, 197, JSON.stringify(sum));
+assert.ok(sum.recall > 0.85 && sum.recall <= 1, "recall " + sum.recall);
+assert.ok(Object.keys(store.days).length >= 25, "answers on most days");
+
+// A miss on a known card brings it back the same day and counts as forgotten.
+const some = "f_fr", before = structuredClone(store.cards[some]);
+now = Math.max(now, before.d) + 1000;
+const undo = core.answer(store, some, false, now);
+assert.equal(store.cards[some].s, 3); assert.equal(store.cards[some].l, before.l + 1); assert.ok(store.cards[some].d - now <= 11 * MIN);
+core.undo(store, some, undo, now);
+assert.deepEqual(store.cards[some], before, "undo puts the card back");
+
+// ---- Two devices ----
+const phone = core.emptyStore(), laptop = core.emptyStore();
+core.answer(phone, "f_fr", true, 1000); core.answer(phone, "f_de", true, 2000);
+core.answer(laptop, "f_fr", false, 5000); core.answer(laptop, "f_it", true, 6000);
+const server = { cards: {}, days: {} };
+const send = (dev) => { for (const p of Object.keys(dev.dirty)) { const [k, id] = p.split("/"); if (id) server[k][id] = core.at(dev, p); else server[k] = core.at(dev, p); } dev.dirty = {}; };
+core.merge(phone, server); send(phone);
+core.merge(laptop, structuredClone(server)); send(laptop);
+core.merge(phone, structuredClone(server)); send(phone);
+assert.deepEqual(Object.keys(phone.cards).sort(), ["f_de", "f_fr", "f_it"]);
+assert.deepEqual(phone.cards, laptop.cards);
+assert.equal(phone.cards.f_fr.t, 5000, "the later answer wins");
+assert.equal(Object.keys(phone.dirty).length, 0);
+// Rubbish in the database is ignored.
+const clean = core.emptyStore();
+assert.equal(core.merge(clean, { cards: { f_zz: { t: 1 }, f_fr: "x", "__proto__": { t: 1 }, f_de: { t: 9, s: 7 } }, days: { nope: { t: 1, n: 1 } }, meta: { t: 5, newPerDay: 999 } }), 1);
+assert.deepEqual(clean.cards, {}); assert.equal(clean.meta.newPerDay, 30);
+assert.equal(core.merge(core.emptyStore(), null), 0);
+
+// ---- Choices ----
+for (const c of core.countries) {
+  const o = core.choices(c.c);
+  assert.equal(o.length, 6); assert.equal(new Set(o).size, 6); assert.ok(o.includes(c.c));
+}
+console.log("all passed");

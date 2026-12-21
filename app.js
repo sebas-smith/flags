@@ -1,0 +1,532 @@
+// The page: Today, the learning session, All flags, Progress and Settings. The rules live in core.js.
+import { DB } from "./config.js";
+import * as core from "./core.js";
+const { countries, groups, byCode, cid, parts } = core;
+
+// ---- Progress, kept on this device (and in the database, see "Two devices" below) ----
+const KEY = "flags-v1";
+let store = load();
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && typeof s.cards === "object") return { ...core.emptyStore(), ...s };
+  } catch {}
+  return core.emptyStore();
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(store)); }
+  catch { toast("This device couldn't save your progress. Free some space, or check that the browser allows storage."); }
+}
+
+// ---- Small helpers ----
+const $ = (id) => document.getElementById(id);
+function el(tag, cls, ...kids) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  for (const k of kids.flat()) if (k != null && k !== false) e.append(k);
+  return e;
+}
+function button(cls, text, press) {
+  const b = el("button", cls, text);
+  b.type = "button";
+  b.onclick = press;
+  return b;
+}
+// A flag at its true shape, as tall as h allows and never wider than its box.
+function flag(code, h, alt = "") {
+  const i = el("img", "flag");
+  i.src = `flags/${code}.svg`; i.alt = alt; i.draggable = false; i.decoding = "async";
+  i.style.setProperty("--ar", byCode.get(code).ar);
+  i.style.setProperty("--h", h + "px");
+  return i;
+}
+let toastTimer;
+function toast(text) {
+  const t = $("toast");
+  t.textContent = text; t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, 6000);
+}
+function span(ms) {
+  const m = Math.round(ms / 60e3);
+  if (m < 1) return "under a minute";
+  if (m < 60) return `${m} min`;
+  if (m < 36 * 60) return m < 90 ? "1 hour" : `${Math.round(m / 60)} hours`;
+  const d = Math.round(m / 1440);
+  if (d < 60) return `${d} days`;
+  return d < 700 ? `${Math.round(d / 30)} months` : `${(d / 365).toFixed(1)} years`;
+}
+const plural = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+
+// ---- Which view ----
+const VIEWS = ["today", "learn", "flags", "progress", "settings"];
+let view = "today";
+let session = null;      // while learning: { ahead, last, cur }
+let reloadWhenIdle = false;
+
+function route() {
+  const h = location.hash.slice(1);
+  view = VIEWS.includes(h) ? h : "today";
+  if (view === "learn") session = session || { ahead: false, last: null, cur: null };
+  else session = null;
+  if (reloadWhenIdle && view !== "learn") { location.reload(); return; }
+  render();
+  window.scrollTo(0, 0);
+}
+function render() {
+  document.body.classList.toggle("learning", view === "learn");
+  for (const a of $("nav").children) a.classList.toggle("on", a.hash === "#" + view);
+  const main = $("main");
+  main.replaceChildren(...{ today: viewToday, learn: viewLearn, flags: viewFlags, progress: viewProgress, settings: viewSettings }[view]());
+  if (view === "learn") main.querySelector("[data-focus]")?.focus();
+}
+
+// ---- Today ----
+function viewToday() {
+  const now = Date.now(), q = core.today(store, now), sum = core.summary(store, now), days = core.streak(store, now);
+  const out = [];
+  const hero = el("section", "hero");
+  if (q.left) {
+    const bits = [
+      q.learning.length + q.reviews.length && plural(q.learning.length + q.reviews.length, "review"),
+      q.fresh.length && plural(q.fresh.length, "new flag"),
+      q.reverse.length && `${q.reverse.length} new the other way round`,
+    ].filter(Boolean);
+    hero.append(el("p", "eyebrow", "Today"), el("p", "count", String(q.left)), el("p", "lede", bits.join(", ")),
+      link("btn primary", sum.started ? "Start" : "Learn the first flags", "#learn"));
+  } else if (q.later.length) {
+    hero.append(el("p", "eyebrow", "Today"), el("p", "count small", "Nearly done"),
+      el("p", "lede", `${plural(q.later.length, "flag")} you met or missed today ${q.later.length === 1 ? "comes" : "come"} back in ${span(q.later[0][1] - now)}.`),
+      link("btn primary", "Do them now", "#learn"));
+  } else {
+    const next = Math.min(...Object.values(store.cards).map((r) => r.d));
+    hero.append(el("p", "eyebrow", "Today"), el("p", "count small", "Done for today"),
+      el("p", "lede", sum.started < countries.length || Number.isFinite(next) ? "Next reviews tomorrow." : ""));
+    if (sum.started < countries.length) hero.append(button("btn", "Learn 5 more flags", () => { more(5); location.hash = "#learn"; }));
+  }
+  out.push(hero);
+
+  const stats = el("section", "tiles",
+    tile(String(days), days === 1 ? "day in a row" : "days in a row"),
+    tile(`${sum.started}`, `of ${countries.length} flags met`),
+    tile(`${sum.both}`, "known both ways"));
+  out.push(stats);
+
+  if (!sum.started) {
+    out.push(el("section", "note",
+      el("h2", null, "How this works"),
+      el("p", null, "Each day you meet about ten new flags and review the ones that are due. You type the country for a flag; later, once that sticks, you pick the flag for a country."),
+      el("p", null, "Flags you get right come back after longer and longer gaps. Flags you miss come back the same day. Look-alikes are taught side by side."),
+      el("p", null, "A few minutes every day beats a long session once a week.")));
+  }
+  out.push(el("p", "syncline", syncText()));
+  return out;
+}
+function link(cls, text, href) { const a = el("a", cls, text); a.href = href; return a; }
+function tile(big, small) { return el("div", "tile", el("b", null, big), el("span", null, small)); }
+// Raise today's allowance of new flags.
+function more(n) {
+  const now = Date.now(), k = core.dayKey(now), d = store.days[k] || { n: 0, c: 0, x: 0 };
+  store.days[k] = { ...d, x: (d.x || 0) + n, t: now };
+  store.dirty["days/" + k] = 1;
+  save(); pushSoon();
+}
+
+// ---- The learning session ----
+function viewLearn() {
+  const now = Date.now();
+  if (!session.cur) {
+    const id = core.pick(store, now, session.ahead, session.last);
+    if (!id) return viewRest(now);
+    const { dir, code } = parts(id);
+    session.cur = { id, dir, code, fresh: !store.cards[id], phase: "ask", hint: "" };
+    if (dir === "n") session.cur.options = core.choices(code);
+  }
+  const cur = session.cur, q = core.today(store, now);
+  const head = el("div", "learnhead", el("span", "left", cur.phase === "done" ? "" : `${q.left || q.later.length} left`), link("quiet", "Stop", "#today"));
+  const body = cur.phase === "done" ? feedback(cur, now) : cur.dir === "f" ? askName(cur) : askFlag(cur);
+  return [head, el("section", "card " + cur.phase, body)];
+}
+
+// Nothing is due this minute.
+function viewRest(now) {
+  const q = core.today(store, now);
+  const box = el("section", "card rest");
+  if (q.later.length) {
+    box.append(el("h1", null, "Take ten minutes"),
+      el("p", null, `${plural(q.later.length, "flag")} from this session ${q.later.length === 1 ? "comes" : "come"} back in ${span(q.later[0][1] - now)}. A short gap before seeing them again is what makes them stick.`),
+      el("div", "row", button("btn primary", "Do them now", () => { session.ahead = true; render(); }), link("btn", "Finish for now", "#today")));
+  } else {
+    const day = store.days[core.dayKey(now)];
+    box.append(el("h1", null, "Done for today"),
+      el("p", null, day?.n ? `${plural(day.n, "answer")} today, ${day.c} right.` : "Nothing is due."),
+      el("div", "row", link("btn primary", "Back to Today", "#today")));
+  }
+  box.querySelector(".primary").dataset.focus = "";
+  return [el("div", "learnhead", el("span"), link("quiet", "Stop", "#today")), box];
+}
+
+// A flag is showing: type the country.
+function askName(cur) {
+  const form = el("form", "ask");
+  const input = el("input");
+  input.id = "answer"; input.type = "text"; input.autocomplete = "off"; input.spellcheck = false;
+  input.setAttribute("autocapitalize", "words"); input.setAttribute("autocorrect", "off"); input.enterKeyHint = "done";
+  input.setAttribute("aria-label", "Country"); input.placeholder = "Country"; input.dataset.focus = "";
+  input.value = cur.typed || "";
+  const hint = el("p", "hint", cur.hint);
+  hint.setAttribute("aria-live", "polite");
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const v = core.judge(input.value, cur.code);
+    if (v.ask) { cur.hint = v.ask; cur.typed = input.value; hint.textContent = v.ask; input.focus(); return; }
+    mark(cur, v.ok, { other: v.other, spelt: v.spelt, typed: input.value.trim() });
+  };
+  const check = el("button", "btn primary", "Check");
+  form.append(
+    el("p", "eyebrow", cur.fresh ? "New flag. Have a guess." : "Which country?"),
+    el("div", "pole", flag(cur.code, 190)),
+    input, hint,
+    el("div", "row", check, button("btn", "Don't know", () => mark(cur, false, {}))));
+  return form;
+}
+
+// A name is showing: picture the flag, then pick it out.
+function askFlag(cur) {
+  const name = byCode.get(cur.code).n;
+  if (cur.phase === "ask") {
+    const show = button("btn primary", "Show the flags", () => { cur.phase = "choose"; render(); });
+    show.dataset.focus = "";
+    return el("div", "ask",
+      el("p", "eyebrow", cur.fresh ? "New this way round. Picture the flag of" : "Picture the flag of"),
+      el("h1", "name", name),
+      el("p", "hint", "Get it clear in your head first, then look."),
+      el("div", "row", show, button("btn", "Don't know", () => mark(cur, false, {}))));
+  }
+  const grid = el("div", "choices");
+  cur.options.forEach((code, i) => {
+    const b = button("choice", null, () => mark(cur, code === cur.code, { other: code === cur.code ? undefined : code }));
+    b.append(flag(code, 84), el("kbd", null, String(i + 1)));
+    b.setAttribute("aria-label", `Flag ${i + 1}`);
+    grid.append(b);
+  });
+  return el("div", "ask", el("p", "eyebrow", "Which is the flag of"), el("h1", "name", name), grid);
+}
+
+function mark(cur, ok, extra) {
+  const now = Date.now();
+  Object.assign(cur, extra, { ok, phase: "done", before: core.answer(store, cur.id, ok, now), at: now });
+  save(); pushSoon();
+  render();
+}
+
+// After an answer: the right one, what was said instead, how to tell it from its look-alikes, and when it returns.
+function feedback(cur, now) {
+  const c = byCode.get(cur.code), rec = store.cards[cur.id];
+  const tone = cur.ok ? "good" : cur.fresh ? "new" : "bad";
+  const verdict = cur.ok ? (cur.fresh ? "Right first time" : "Right") : cur.fresh ? "New flag" : "Not this time";
+  const out = el("div", "feedback " + tone);
+  out.append(el("p", "verdict", verdict));
+  const answerRow = el("div", "answer", el("div", "pole", flag(c.c, 150, c.n)), el("div", null, el("h1", "name", c.n), el("p", "where", c.s)));
+  out.append(answerRow);
+  if (cur.spelt) out.append(el("p", "said", `Close enough. It is spelt ${c.n}.`));
+  if (cur.other) {
+    const o = byCode.get(cur.other);
+    out.append(el("div", "said", flag(o.c, 56, o.n), el("p", null, cur.dir === "f" ? `You said ${o.n}. This is ${o.n}'s flag.` : `You picked ${o.n}.`)));
+  } else if (!cur.ok && cur.typed) out.append(el("p", "said", `You typed "${cur.typed}".`));
+  if (c.t) out.append(el("p", "tell", c.t));
+
+  // The set it gets confused with: the one that holds what was said instead, if there is one.
+  const g = c.g.map((i) => groups[i]).find((g) => !cur.other || g.codes.includes(cur.other)) || groups[c.g[0]];
+  const alike = [...c.sim].sort((a, b) => (b === cur.other) - (a === cur.other)).slice(0, 4);
+  if (alike.length) {
+    const strip = el("div", "alike");
+    for (const code of alike) strip.append(el("figure", null, flag(code, 48, ""), el("figcaption", null, byCode.get(code).n)));
+    out.append(el("div", "alikebox", el("p", "eyebrow", "Don't confuse with"), strip, g && el("p", "groupnote", g.note)));
+  }
+
+  out.append(el("p", "when", rec.s === 2 ? `Next review in ${span(rec.d - now)}.` : `Comes back in ${span(rec.d - now)}.`));
+  const next = button("btn primary", "Next", () => { session.last = cur.id; session.cur = null; render(); });
+  next.dataset.focus = "";
+  const row = el("div", "row", next);
+  if (!cur.ok && cur.dir === "f" && cur.typed && !cur.other) row.append(button("btn", "I knew it: count it right", () => {
+    core.undo(store, cur.id, cur.before, cur.at);
+    Object.assign(cur, { ok: true, other: undefined, before: core.answer(store, cur.id, true, cur.at) });
+    save(); pushSoon(); render();
+  }));
+  out.append(row);
+  return out;
+}
+
+// Number keys pick a flag.
+addEventListener("keydown", (e) => {
+  const cur = session?.cur;
+  if (!cur || cur.phase !== "choose" || e.ctrlKey || e.metaKey || e.altKey) return;
+  const n = +e.key;
+  if (n >= 1 && n <= cur.options.length) { e.preventDefault(); $("main").querySelectorAll(".choice")[n - 1]?.click(); }
+});
+
+// ---- All flags ----
+let browse = { mode: "regions", find: "" };
+function status(code) {
+  const f = store.cards[cid("f", code)], n = store.cards[cid("n", code)];
+  if (!f) return "none";
+  return f.s === 2 && n && n.s === 2 ? "both" : f.s === 2 ? "one" : "learning";
+}
+function viewFlags() {
+  const find = el("input");
+  find.id = "find"; find.type = "search"; find.placeholder = "Find a country"; find.value = browse.find;
+  find.setAttribute("aria-label", "Find a country"); find.autocomplete = "off";
+  const list = el("div", "list");
+  const tabs = el("div", "seg");
+  for (const [mode, label] of [["regions", "By region"], ["alike", "Look-alikes"]]) {
+    const b = button(browse.mode === mode ? "on" : "", label, () => { browse.mode = mode; render(); });
+    b.setAttribute("aria-pressed", browse.mode === mode);
+    tabs.append(b);
+  }
+  const fill = () => list.replaceChildren(...(browse.mode === "regions" ? listRegions() : listAlike()));
+  find.oninput = () => { browse.find = find.value; fill(); };
+  fill();
+  return [el("div", "tools", find, tabs),
+    el("p", "legend", el("span", "dot none"), "not met", el("span", "dot learning"), "learning", el("span", "dot one"), "flag to name", el("span", "dot both"), "both ways"),
+    list];
+}
+function matches(c) { const q = core.norm(browse.find); return !q || core.norm(c.n).includes(q) || c.a.some((a) => a.startsWith(q)); }
+function flagTile(c) {
+  const b = button("ftile", null, () => showDetail(c.c));
+  b.append(el("span", "fbox", flag(c.c, 52, "")), el("span", "fname", el("span", "dot " + status(c.c)), c.n));
+  return b;
+}
+function listRegions() {
+  const out = [];
+  for (const region of [...new Set(countries.map((c) => c.r))]) {
+    const inRegion = countries.filter((c) => c.r === region && matches(c)).sort((a, b) => a.n.localeCompare(b.n));
+    if (inRegion.length) out.push(el("h2", null, region, el("span", "n", String(inRegion.length))), el("div", "grid", inRegion.map(flagTile)));
+  }
+  return out.length ? out : [el("p", "empty", "No country matches that.")];
+}
+function listAlike() {
+  const out = groups.filter((g) => g.codes.some((code) => matches(byCode.get(code)))).map((g) =>
+    el("section", "set", el("div", "grid", g.codes.map((code) => flagTile(byCode.get(code)))), el("p", "groupnote", g.note)));
+  return out.length ? out : [el("p", "empty", groups.length ? "No look-alike set matches that." : "No look-alike sets yet.")];
+}
+function showDetail(code) {
+  const c = byCode.get(code), d = $("detail"), now = Date.now();
+  const line = (label, r) => el("p", "sched", el("b", null, label), !r ? "not started" : r.s === 2 ? `next review in ${span(Math.max(0, r.d - now))}` : "learning today");
+  const alike = el("div", "alike");
+  for (const o of c.sim.slice(0, 6)) {
+    const f = el("figure", null, flag(o, 48, ""), el("figcaption", null, byCode.get(o).n));
+    f.onclick = () => showDetail(o);
+    alike.append(f);
+  }
+  const close = button("quiet close", "Close", () => d.close());
+  d.replaceChildren(close,
+    el("div", "pole", flag(c.c, 170, `Flag of ${c.n}`)),
+    el("h1", "name", c.n), el("p", "where", c.s),
+    c.t && el("p", "tell", c.t),
+    c.sim.length ? el("div", "alikebox", el("p", "eyebrow", "Don't confuse with"), alike, ...c.g.map((i) => el("p", "groupnote", groups[i].note))) : null,
+    line("Flag to name: ", store.cards[cid("f", c.c)]), line("Name to flag: ", store.cards[cid("n", c.c)]));
+  if (!d.open) d.showModal();
+  d.scrollTop = 0;
+}
+$("detail").addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
+
+// ---- Progress ----
+function viewProgress() {
+  const now = Date.now(), sum = core.summary(store, now), days = core.streak(store, now);
+  const out = [el("section", "tiles",
+    tile(String(days), days === 1 ? "day in a row" : "days in a row"),
+    tile(`${sum.both}`, `of ${countries.length} known both ways`),
+    tile(sum.recall == null ? "–" : Math.round(sum.recall * 100) + "%", "you would get right today"))];
+
+  const bars = el("section", "bars", el("h2", null, "Where the flags stand"));
+  const KINDS = [["mature", "Solid (3 weeks or more between reviews)"], ["young", "Learnt"], ["learning", "Learning"], ["none", "Not met"]];
+  for (const [dir, label] of [["f", "Flag to name"], ["n", "Name to flag"]]) {
+    const bar = el("div", "bar");
+    bar.setAttribute("role", "img");
+    bar.setAttribute("aria-label", `${label}: ` + KINDS.map(([k, l]) => `${sum[dir][k]} ${l.toLowerCase()}`).join(", "));
+    for (const [k] of KINDS) if (sum[dir][k]) { const s = el("span", k, String(sum[dir][k])); s.style.flexGrow = sum[dir][k]; bar.append(s); }
+    bars.append(el("p", "barlabel", label), bar);
+  }
+  bars.append(el("p", "legend", ...KINDS.flatMap(([k, l]) => [el("span", "dot " + k), l])));
+  out.push(bars);
+
+  // Reviews coming up, a day at a time.
+  const end = core.dayEnd(now), week = Array(7).fill(0);
+  for (const [id, r] of Object.entries(store.cards)) {
+    if (!core.isCard(id)) continue;
+    const i = r.s === 2 ? Math.max(0, Math.ceil((r.d - end) / 86400e3)) : 0;
+    if (i < 7) week[i]++;
+  }
+  const top = Math.max(1, ...week);
+  const ahead = el("section", "bars", el("h2", null, "Reviews coming up"));
+  week.forEach((n, i) => {
+    const d = new Date(now + i * 86400e3);
+    const fill = el("span", "fill"); fill.style.width = (n / top) * 100 + "%";
+    ahead.append(el("div", "dayrow", el("span", "dayname", i === 0 ? "Today" : i === 1 ? "Tomorrow" : d.toLocaleDateString(undefined, { weekday: "long" })), el("span", "track", fill), el("span", "daycount", String(n))));
+  });
+  out.push(ahead, el("p", "legend", "New flags come on top of these."));
+
+  const hard = Object.entries(store.cards).filter(([id, r]) => core.isCard(id) && r.l >= 2).sort((a, b) => b[1].l - a[1].l).slice(0, 12);
+  if (hard.length) {
+    out.push(el("section", "bars", el("h2", null, "The ones that keep slipping"),
+      el("div", "grid", hard.map(([id, r]) => {
+        const c = byCode.get(parts(id).code), b = flagTile(c);
+        b.append(el("span", "miss", `${id[0] === "f" ? "flag to name" : "name to flag"}: missed ${r.l} times`));
+        return b;
+      }))));
+  }
+  return out;
+}
+
+// ---- Settings ----
+let confirmErase = false;
+function viewSettings() {
+  const out = [];
+  const pace = el("select");
+  pace.id = "pace";
+  for (const n of [5, 10, 15, 20]) { const o = el("option", null, `${n} a day`); o.value = n; o.selected = (store.meta.newPerDay || 10) === n; pace.append(o); }
+  pace.onchange = () => { store.meta = { newPerDay: +pace.value, t: Date.now() }; store.dirty.meta = 1; save(); pushSoon(); toast(`New flags: ${pace.value} a day. At that pace all ${countries.length} take about ${Math.ceil(countries.length / pace.value)} days to meet.`); };
+  const paceLabel = el("label", null, "New flags"); paceLabel.htmlFor = "pace";
+  out.push(el("section", "set", el("h2", null, "Pace"), el("div", "field", paceLabel, pace),
+    el("p", "help", "Ten a day gets through all 197 in about three weeks. Each new flag adds reviews on later days, so raise it only if the daily session feels short.")));
+
+  const syncBox = el("section", "set", el("h2", null, "Phone and computer"));
+  if (!DB) syncBox.append(el("p", "help", "Syncing isn't switched on yet, so progress is kept on this device only."));
+  else {
+    const url = location.origin + location.pathname + "#sync=" + store.code;
+    const paste = el("input"); paste.id = "code"; paste.type = "text"; paste.autocomplete = "off"; paste.placeholder = "Paste the link from your other device";
+    paste.setAttribute("aria-label", "Sync link from your other device");
+    const join = el("form", "field", paste, el("button", "btn", "Use it"));
+    join.onsubmit = (e) => { e.preventDefault(); if (!useCode(paste.value)) toast("That doesn't look like a sync link. Copy it again from the other device's Settings."); };
+    syncBox.append(
+      el("p", "help", syncText()),
+      el("p", "help", "To share progress with another device, copy this device's link and open it once there. Anyone with the link can see and change your progress, so keep it to yourself, and keep a copy somewhere safe: it is also how you get your progress back on a new phone."),
+      el("div", "row", button("btn", "Copy this device's sync link", async () => {
+        try { await navigator.clipboard.writeText(url); toast("Sync link copied. Open it on your other device."); }
+        catch { toast("Couldn't copy. Use Export below instead."); }
+      })),
+      join);
+  }
+  out.push(syncBox);
+
+  const file = el("input"); file.type = "file"; file.accept = "application/json,.json"; file.id = "import"; file.hidden = true;
+  file.onchange = async () => {
+    try {
+      const took = core.merge(store, JSON.parse(await file.files[0].text()));
+      save(); pushSoon(); render();
+      toast(took ? `Brought in ${plural(took, "newer record")}.` : "Nothing in that file was newer than what is here.");
+    } catch { toast("That file isn't a Flags backup."); }
+  };
+  out.push(el("section", "set", el("h2", null, "Backup"),
+    el("div", "row", button("btn", "Export progress", exportFile), button("btn", "Import a backup", () => file.click()), file)));
+
+  const erase = el("section", "set", el("h2", null, "Start again"));
+  if (!confirmErase) erase.append(el("div", "row", button("btn", "Erase all progress", () => { confirmErase = true; render(); })));
+  else erase.append(el("p", "help", "This erases every flag's progress here and in the database, and gives this device a new sync link. Other devices keep their copy until you open the new link on them."),
+    el("div", "row", button("btn danger", "Erase everything", eraseAll), button("btn", "Keep my progress", () => { confirmErase = false; render(); })));
+  out.push(erase);
+
+  out.push(el("section", "set about", el("h2", null, "About"),
+    el("p", "help", "Reviews are timed by FSRS-6 (ts-fsrs), aiming for 9 in 10 remembered. Flag images come from flagcdn.com. Country names and regions come from the mledoze/countries dataset (ODbL).")));
+  return out;
+}
+function exportFile() {
+  const blob = new Blob([JSON.stringify({ cards: store.cards, days: store.days, meta: store.meta, exported: new Date().toISOString() })], { type: "application/json" });
+  const a = el("a"); a.href = URL.createObjectURL(blob); a.download = `flags-progress-${core.dayKey(Date.now())}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+async function eraseAll() {
+  const old = store.code;
+  store = { ...core.emptyStore(), code: newCode() };
+  save(); confirmErase = false;
+  if (DB) fetch(`${DB}/v1/${old}.json`, { method: "DELETE" }).catch(() => {});
+  render(); toast("Progress erased.");
+}
+
+// ---- Two devices ----
+// Progress lives at <DB>/v1/<sync code>/{cards, days, meta}. The code is 32 random letters and digits made on
+// the first visit; the database lets anyone who knows a code read and write under it and lists no codes, so the
+// code is the key. Opening this device's sync link (…#sync=<code>) on another device gives it the same code.
+// Each record carries when it last changed, and the newer one wins (core.merge).
+function newCode() {
+  const letters = "abcdefghjkmnpqrstuvwxyz23456789";
+  return [...crypto.getRandomValues(new Uint8Array(32))].map((b) => letters[b % letters.length]).join("");
+}
+const okCode = (s) => /^[a-z2-9]{32}$/.test(s);
+function useCode(text) {
+  const code = (/([a-z2-9]{32})\s*$/.exec(text.trim()) || [])[1];
+  if (!code || !okCode(code)) return false;
+  if (code !== store.code) {
+    store.code = code;
+    for (const kind of ["cards", "days"]) for (const k of Object.keys(store[kind])) store.dirty[`${kind}/${k}`] = 1;   // what this device has goes up too
+    save(); sync(true);
+    toast("This device now shares progress with the other one.");
+  } else toast("This device already uses that link.");
+  return true;
+}
+const sync$ = { at: 0, failed: false, busy: false };
+function syncText() {
+  if (!DB) return "Progress is kept on this device.";
+  if (sync$.failed || !navigator.onLine) return "Offline: progress is saved on this device and will sync when you are back online.";
+  if (sync$.at) return `Synced at ${new Date(sync$.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`;
+  return "Syncing…";
+}
+async function sync(redraw) {
+  if (!DB || sync$.busy) return;
+  sync$.busy = true;
+  try {
+    const r = await fetch(`${DB}/v1/${store.code}.json`, { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    const took = core.merge(store, await r.json());
+    save();
+    await push();
+    sync$.at = Date.now(); sync$.failed = false;
+    if ((took || redraw) && view !== "learn" && !$("detail").open && document.activeElement?.tagName !== "INPUT") render();
+  } catch { sync$.failed = true; }
+  sync$.busy = false;
+  const line = document.querySelector(".syncline");
+  if (line) line.textContent = syncText();
+}
+async function push(leaving) {
+  const paths = Object.keys(store.dirty);
+  if (!DB || !paths.length) return;
+  const body = {}, sent = {};
+  for (const p of paths) { const v = core.at(store, p); body[p] = v || null; sent[p] = v?.t; }
+  const text = JSON.stringify(body);
+  const r = await fetch(`${DB}/v1/${store.code}.json`, { method: "PATCH", body: text, keepalive: !!leaving && text.length < 60000 });
+  if (!r.ok) throw new Error(r.status);
+  for (const p of paths) if (core.at(store, p)?.t === sent[p]) delete store.dirty[p];
+  save();
+}
+let pushTimer;
+function pushSoon() {
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(() => push().then(() => { sync$.at = Date.now(); sync$.failed = false; }, () => { sync$.failed = true; }), 1500);
+}
+
+// ---- Start ----
+if (!okCode(store.code)) { store.code = newCode(); save(); }
+const given = /^#sync=([a-z2-9]{32})$/.exec(location.hash);
+if (given) { history.replaceState(null, "", location.pathname + "#today"); useCode(given[1]); }
+
+addEventListener("hashchange", route);
+addEventListener("online", () => sync());
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") { sync(); if (view === "today") render(); }
+  else { clearTimeout(pushTimer); push(true).catch(() => {}); }
+});
+route();
+sync();
+
+// Keep the site on the device for offline use. When a new version has been fetched, load it at the next
+// quiet moment (never in the middle of a question).
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  const had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!had) return;
+    if (view === "learn") reloadWhenIdle = true; else location.reload();
+  });
+}
