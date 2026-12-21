@@ -82,7 +82,18 @@ function render() {
   for (const a of $("nav").children) a.classList.toggle("on", a.hash === "#" + view);
   const main = $("main");
   main.replaceChildren(...{ today: viewToday, learn: viewLearn, flags: viewFlags, progress: viewProgress, settings: viewSettings }[view]());
-  if (view === "learn") main.querySelector("[data-focus]")?.focus({ preventScroll: true });
+  if (view === "learn") focusMain();
+}
+
+// Where the keyboard should be after a card is drawn: in the answer box always (on a phone that is what brings
+// the keyboard up); on the main button only for someone who is using a real keyboard, so that Enter moves on.
+// After a tap or a click the button is left alone: focusing it draws a focus ring that nobody asked for.
+let byKeys = false;
+addEventListener("keydown", () => { byKeys = true; }, true);
+addEventListener("pointerdown", () => { byKeys = false; }, true);
+function focusMain() {
+  const t = $("main").querySelector("[data-focus]");
+  if (t && (t.tagName === "INPUT" || (byKeys && !matchMedia("(pointer: coarse)").matches))) t.focus({ preventScroll: true });
 }
 
 // ---- Today ----
@@ -96,6 +107,7 @@ function viewToday() {
       q.fresh.length && plural(q.fresh.length, "new flag"),
       q.reverse.length && `${q.reverse.length} new the other way round`,
     ].filter(Boolean);
+    if (bits.length === 1) bits[0] = bits[0].replace(/^\d+ /, "");   // the big number already says how many
     hero.append(el("p", "eyebrow", "Today"), el("p", "count", String(q.left)), el("p", "lede", bits.join(", ")),
       link("btn primary", sum.started ? "Start" : "Learn the first flags", "#learn"));
   } else if (q.later.length) {
@@ -123,7 +135,7 @@ function viewToday() {
       el("p", null, "Flags you get right come back after longer and longer gaps. Flags you miss come back the same day. Look-alikes are taught side by side."),
       el("p", null, "A few minutes every day beats a long session once a week.")));
   }
-  out.push(el("p", "syncline", syncText()));
+  if (DB && (sync$.failed || !navigator.onLine)) out.push(el("p", "syncline", syncText()));
   return out;
 }
 function link(cls, text, href) { const a = el("a", cls, text); a.href = href; return a; }
@@ -297,7 +309,7 @@ function infoCard(c, state) {
     front.hidden = over; back.hidden = !over;
     card.setAttribute("aria-label", over ? `Why ${c.n}'s flag looks the way it does. ${c.w} Press to show the map.` : `Map, capital and region of ${c.n}. Press to read why the flag looks the way it does.`);
     // The keyboard stays on Next, so Enter still moves on.
-    $("main").querySelector("[data-focus]")?.focus({ preventScroll: true });
+    focusMain();
   }
   turn(!!state.why);
   card.turn = () => turn(!state.why);
@@ -334,7 +346,7 @@ function feedback(cur, now) {
   if (cur.spelt) main.append(el("p", "said", `Close enough. It is spelt ${c.n}.`));
   if (cur.other) {
     const o = byCode.get(cur.other);
-    main.append(el("div", "said", el("span", "fbox", flag(o.c, 40, o.n)), el("span", null, cur.dir === "f" ? `You said ${o.n}, which is this one.` : `You picked ${o.n}.`)));
+    main.append(el("div", "said", el("span", "fbox", flag(o.c, 40, o.n)), el("span", null, cur.dir === "f" ? `You said ${o.n}` : `You picked ${o.n}`)));
   } else if (!cur.ok && cur.typed) main.append(el("p", "said", `You typed "${cur.typed}".`));
   main.append(infoCard(c, cur));
 
@@ -394,13 +406,14 @@ function viewFlags() {
   find.oninput = () => { browse.find = find.value; fill(); };
   fill();
   return [el("div", "tools", find, tabs),
-    el("p", "legend", el("span", "dot none"), "not met", el("span", "dot learning"), "learning", el("span", "dot one"), "flag to name", el("span", "dot both"), "both ways"),
+    el("p", "legend", el("span", "dot learning"), "learning", el("span", "dot one"), "flag to name", el("span", "dot both"), "both ways"),
     list];
 }
 function matches(c) { const q = core.norm(browse.find); return !q || core.norm(c.n).includes(q) || c.a.some((a) => a.startsWith(q)); }
 function flagTile(c) {
   const b = button("ftile", null, () => showDetail(c.c));
-  b.append(el("span", "dot " + status(c.c)), el("span", "fbox", flag(c.c, 48, "")), el("span", "fname", c.n));
+  const st = status(c.c);   // a flag not met yet has no dot: most of the grid, at the start
+  b.append(st !== "none" && el("span", "dot " + st), el("span", "fbox", flag(c.c, 48, "")), el("span", "fname", c.n));
   return b;
 }
 function listRegions() {
@@ -499,14 +512,13 @@ function viewSettings() {
   if (!DB) syncBox.append(el("p", "help", "Syncing isn't switched on yet, so progress is kept on this device only."));
   else {
     const url = location.origin + location.pathname + "#sync=" + store.code;
-    const paste = el("input"); paste.id = "code"; paste.type = "text"; paste.autocomplete = "off"; paste.placeholder = "Paste the link from your other device";
+    const paste = el("input"); paste.id = "code"; paste.type = "text"; paste.autocomplete = "off"; paste.placeholder = "Paste sync link";
     paste.setAttribute("aria-label", "Sync link from your other device");
     const join = el("form", "field", paste, el("button", "btn", "Use it"));
     join.onsubmit = (e) => { e.preventDefault(); if (!useCode(paste.value)) toast("That doesn't look like a sync link. Copy it again from the other device's Settings."); };
     syncBox.append(
       el("p", "help syncline", syncText()),
-      el("p", "help", "To share progress with another device, copy this device's link, then on the other device open Flags, come to Settings and paste it in the box below. (Opening the link in the browser works too, but not for Flags added to an iPhone's home screen, which keeps its own storage.)"),
-      el("p", "help", "Anyone with the link can see and change your progress, so keep it to yourself, and keep a copy somewhere safe: it is also how you get your progress back on a new phone."),
+      el("p", "help", "To share progress with another device, copy this link and paste it into Settings there. Keep it private and keep a copy: anyone with it can change your progress, and it is how you get your progress back on a new phone."),
       el("div", "row", button("btn", "Copy this device's sync link", async () => {
         try { await navigator.clipboard.writeText(url); toast("Sync link copied. Open it on your other device."); }
         catch { toast("Couldn't copy. Use Export below instead."); }

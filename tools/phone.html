@@ -1,6 +1,15 @@
 <!DOCTYPE html><title>Phone frames</title>
+<!-- The session in frames the size of a Pixel 10: 560 tall is with the keyboard up, 860 and 800 with it down.
+     Open from the local server: http://127.0.0.1:8765/tools/phone.html (add ?today, ?flags, ?progress or ?settings
+     for another page). Each load fetches the page afresh, past the browser's cache. -->
 <body style="margin:0;background:#333;display:flex;gap:16px;padding:8px;align-items:flex-start">
-<iframe id="a" src="/#learn" style="width:412px;height:560px;border:0;flex:none"></iframe>
-<iframe id="b" src="/#learn" style="width:412px;height:880px;border:0;flex:none"></iframe>
-<iframe id="c" src="/#learn" style="width:412px;height:800px;border:0;flex:none"></iframe>
+<script>
+  const page = location.search.slice(1) || "learn";
+  for (const [id, h] of [["a", 560], ["b", 860], ["c", 800]]) {
+    const f = document.createElement("iframe");
+    f.id = id; f.style.cssText = `width:412px;height:${h}px;border:0;flex:none`;
+    f.src = `/index.html?v=${Date.now()}#${page}`;
+    document.body.append(f);
+  }
+</script>
 </body>

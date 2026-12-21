@@ -17,9 +17,12 @@
   --good-bg: #dff2e6;
   --bad-bg: #fbe4e1;
   --edge: rgb(16 27 45 / 0.16);
+  --mark: #9a6b00;      /* the progress bar and the ring on the map: signal yellow can't be seen on a light ground */
+  --new-fg: #6b4e00;
+  --new-bg: color-mix(in srgb, var(--signal) 25%, var(--card));
   --display: "Bricolage", "Arial Narrow", system-ui, sans-serif;
   --body: "Instrument", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --pad: 20px;      /* inside a card */
+  --pad: 24px;      /* inside a card (16 on a phone's session) */
   --gap: 16px;      /* between blocks */
   --r: 12px;        /* controls and inner boxes */
   --R: 20px;        /* cards */
@@ -38,6 +41,9 @@
     --good-bg: #173a27;
     --bad-bg: #45221f;
     --edge: rgb(255 255 255 / 0.14);
+    --mark: var(--signal);
+    --new-fg: var(--signal);
+    --new-bg: color-mix(in srgb, var(--signal) 16%, var(--card));
     color-scheme: dark;
   }
 }
@@ -74,13 +80,13 @@ button, input, select { font: inherit; color: inherit; }
 @media (min-width: 600px) { body { padding-bottom: 48px; } }
 
 /* How far through the session: a thin bar that only shows while learning. */
-#learnbar { max-width: 560px; margin: 0 auto 12px; display: none; align-items: center; gap: 12px; height: 44px; }
+#learnbar { max-width: 560px; margin: 0 auto 12px; display: none; align-items: center; gap: 12px; height: 48px; }
 body.learning #learnbar { display: flex; }
-.closex { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-left: -11px; border-radius: 50%; color: var(--muted); }
+.closex { flex: none; display: grid; place-items: center; width: 48px; height: 48px; margin-left: -13px; border-radius: 50%; color: var(--muted); }
 .closex:hover { color: var(--ink); }
 #leftcount { flex: none; min-width: 44px; text-align: right; font-size: 0.875rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 #meter { flex: 1; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
-#meterfill { display: block; height: 100%; width: 0; border-radius: 4px; background: var(--signal); transition: width 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+#meterfill { display: block; height: 100%; width: 0; border-radius: 4px; background: var(--mark); transition: width 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
 
 main { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--gap); }
 
@@ -111,34 +117,35 @@ main > section { background: var(--card); border-radius: var(--R); padding: var(
 .stage .flag, .choice .flag { width: min(100cqw, calc(100cqh * var(--ar)), calc(var(--h) * var(--ar))); }
 /* Under the name: one card. Front: the map, with the capital and region in a row beneath. A tap turns it over. */
 .infocard { position: relative; flex: none; display: block; width: 100%; height: 250px; padding: 0; border: 0; border-radius: var(--r); background: var(--paper); color: inherit; font: inherit; text-align: left; overflow: hidden; }
-button.infocard { cursor: pointer; }
+button.infocard { cursor: pointer; transition: transform 0.08s; }
+button.infocard:active { transform: scale(0.985); }
 .front { display: flex; flex-direction: column; height: 100%; }
 .front[hidden], .back[hidden] { display: none; }
 .map { position: relative; display: block; flex: 1; min-height: 0; }
 .map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .map .land { fill: color-mix(in srgb, var(--muted) 34%, var(--paper)); stroke: var(--paper); stroke-width: 0.75; vector-effect: non-scaling-stroke; }
 .map .here { fill: var(--signal); stroke: var(--ink); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.map .ring { fill: none; stroke: var(--signal); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+.map .ring { fill: none; stroke: var(--mark); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
 .facts { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 12px 16px; border-top: 1px solid var(--line); }
 .fact { display: flex; flex-direction: column; gap: 2px; min-width: 0; line-height: 1.25; }
 .fact span { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .fact b { font-size: 1.0625rem; font-weight: 600; overflow-wrap: anywhere; }
 .back { display: grid; place-items: center; height: 100%; padding: 20px; overflow-y: auto; }
-.why { display: block; max-width: 44ch; font-size: 1.0625rem; line-height: 1.5; text-align: center; text-wrap: pretty; }
+.why { display: block; max-width: 44ch; font-size: 1.0625rem; line-height: 1.5; text-align: start; text-wrap: pretty; }
 /* The strip across the top of a card. */
 .strip { display: flex; align-items: center; justify-content: center; gap: 8px; height: 48px; margin: calc(-1 * var(--pad)) calc(-1 * var(--pad)) 0; padding: 0 var(--pad); border-bottom: 1px solid var(--line); font-size: 0.875rem; font-weight: 600; letter-spacing: 0.02em; color: var(--muted); text-align: center; }
 .strip.good { background: var(--good-bg); color: var(--good); border-color: transparent; font-size: 1rem; }
 .strip.bad { background: var(--bad-bg); color: var(--bad); border-color: transparent; font-size: 1rem; }
-.strip.new { background: var(--signal); color: #101b2d; border-color: transparent; font-size: 1rem; }
+.strip.new { background: var(--new-bg); color: var(--new-fg); border-color: transparent; font-size: 1rem; }
 
 /* ---- Today ---- */
-.hero { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; border-top: 6px solid var(--signal); padding-top: 24px; }
+.hero { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
 .count { font: 800 6rem/0.9 var(--display); letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
 .count.small { font-size: 2.5rem; line-height: 1.1; letter-spacing: -0.02em; padding: 12px 0; }
 .lede { color: var(--muted); }
 .hero .btn { width: 100%; margin-top: 12px; }
 main > .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; background: none; padding: 0; border-radius: 0; }
-.tile { background: var(--card); border-radius: var(--R); height: 104px; padding: 20px 8px 0; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; min-width: 0; }   /* numbers on one line across the three, however the words under them wrap */
+.tile { background: var(--card); border-radius: var(--R); height: 104px; padding: 20px 8px 0; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; min-width: 0; }   /* numbers on one line across the three, however the words under them wrap */
 .tile b { font: 700 1.75rem/1 var(--display); font-variant-numeric: tabular-nums; }
 .tile span { font-size: 0.8125rem; color: var(--muted); line-height: 1.25; }
 .note { display: flex; flex-direction: column; gap: 8px; }
@@ -152,7 +159,7 @@ main > .syncline { font-size: 0.8125rem; color: var(--muted); text-align: center
 .ask, .feedback, .card.rest, .body, .foot { display: flex; flex-direction: column; gap: var(--gap); }
 .foot { gap: 12px; }
 .hint:empty { display: none; }
-.ask input { text-align: center; font-weight: 600; }
+.ask input { text-align: center; font-weight: 600; background: var(--paper); border-color: transparent; }
 .ask input::placeholder { font-weight: 400; }
 .name { font: 800 clamp(1.75rem, 7.5vw, 2.5rem)/1.05 var(--display); letter-spacing: -0.025em; text-wrap: balance; text-align: center; overflow-wrap: anywhere; }
 .bignum { font: 800 3rem/1 var(--display); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
@@ -165,7 +172,7 @@ main > .syncline { font-size: 0.8125rem; color: var(--muted); text-align: center
 .choice kbd { position: absolute; left: 8px; top: 6px; font: 600 0.75rem var(--body); color: var(--muted); }
 @media (hover: none) { .choice kbd { display: none; } }
 
-.said { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 10px 16px; border-radius: var(--r); background: var(--bad-bg); color: var(--bad); font-weight: 500; text-align: center; }
+.said { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 12px 16px; border-radius: var(--r); background: var(--bad-bg); text-wrap: balance; color: var(--bad); font-weight: 500; text-align: center; }
 .said .fbox { width: auto; height: 40px; flex: none; }
 .said .flag { width: calc(var(--h) * var(--ar)); }
 .good .said { background: var(--paper); color: var(--muted); }
@@ -176,14 +183,14 @@ main > .syncline { font-size: 0.8125rem; color: var(--muted); text-align: center
 .alikeitem .fbox { height: 44px; }
 button.alikeitem { cursor: pointer; }
 .groupnote { font-size: 0.9375rem; color: var(--muted); text-wrap: pretty; }
-.strip .later { font-weight: 500; opacity: 0.8; }
+.strip .later { font-weight: 500; }
 .strip .later::before { content: "\00b7"; margin: 0 8px 0 2px; }
 
 /* ---- All flags ---- */
 .tools { display: grid; grid-template-columns: 1fr auto; gap: 12px; }
 .seg { display: flex; height: var(--ctl); border: 1.5px solid var(--line); border-radius: var(--r); overflow: hidden; background: var(--card); }
 .seg button { border: 0; background: none; padding: 0 16px; cursor: pointer; font-weight: 500; color: var(--muted); }
-.seg button.on { background: var(--ink); color: var(--paper); }
+.seg button.on { background: var(--paper); color: var(--ink); font-weight: 600; }
 @media (max-width: 440px) { .tools { grid-template-columns: 1fr; } .seg button { flex: 1; } }
 .legend { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 6px; font-size: 0.8125rem; color: var(--muted); }
 .legend .dot { margin-left: 10px; }
@@ -196,7 +203,7 @@ button.alikeitem { cursor: pointer; }
 .list h2 { display: flex; align-items: baseline; justify-content: space-between; margin-top: 8px; }
 .list h2 .n { font: 400 0.8125rem var(--body); color: var(--muted); }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
-.ftile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; height: 116px; padding: 18px 8px 8px; border-radius: var(--r); border: 0; background: var(--card); cursor: pointer; min-width: 0; text-align: center; transition: transform 0.08s; }
+.ftile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; height: 116px; padding: 16px 8px 8px; border-radius: var(--r); border: 0; background: var(--card); cursor: pointer; min-width: 0; text-align: center; transition: transform 0.08s; }
 .ftile:active { transform: scale(0.97); }
 .ftile .dot { position: absolute; top: 8px; right: 8px; }
 .ftile .fbox { width: 72px; }   /* every flag in the grid fits the same 72 by 48 box */
@@ -251,6 +258,8 @@ main > .legend { margin-top: -8px; }
   .strip svg path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 0.3s 0.1s ease-out forwards; }
   .feedback.good .stage .flag { animation: pop 0.3s cubic-bezier(0.3, 1.5, 0.5, 1); }
   .feedback.bad .stage .flag { animation: shake 0.3s ease-out; }
+  .infocard .front, .infocard .back { animation: turn 0.2s ease-out; }
+  @keyframes turn { from { opacity: 0; transform: scale(0.97); } }
   @keyframes settle { from { opacity: 0; transform: translateY(6px); } }
   @keyframes drop { from { transform: translateY(-100%); } }
   @keyframes draw { to { stroke-dashoffset: 0; } }
@@ -278,7 +287,6 @@ main > .legend { margin-top: -8px; }
   body.learning .body > .stage { flex: 1 1 216px; min-height: 96px; max-height: 216px; padding: 12px; }
   /* The card takes whatever height is left over, so the screen is filled and never cramped. */
   body.learning .body > .infocard { flex: 1 1000 220px; min-height: 150px; }
-  body.learning .feedback .body { gap: 14px; }
   /* After the answer the stage keeps the height it had in the question, so the flag doesn't move or change
      size. Only when the answer has more to show than fits (a miss with look-alikes to compare) does the card
      give up a little height, and then the stage. */
@@ -288,7 +296,7 @@ main > .legend { margin-top: -8px; }
   body.learning .ask .body:has(.choices), body.learning .rest .body { justify-content: center; }   /* a question's stage sits at the top, where the answer's will be */
   body.learning .foot { flex: none; }
   body.learning .body > .choices { flex: 0 1 auto; min-height: 252px; grid-template-rows: repeat(3, minmax(76px, 148px)); }
-  body.learning .choice { height: auto; padding: 10px; }
+  body.learning .choice { height: auto; padding: 12px; }
   body.learning .name { font-size: clamp(1.5rem, 7vw, 2rem); }
   body.learning .alikeitem { padding: 8px 2px; font-size: 0.75rem; gap: 6px; }
   body.learning .body { scrollbar-width: none; }
