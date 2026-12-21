@@ -16,13 +16,13 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
   first has stuck, and a country's two cards never come up on the same day.
 - **Flag to name is typed**, with small slips let through but never one that lands on another country
   (Niger and Nigeria). **Name to flag** is "picture it, then pick" from six flags, the look-alikes first.
-- **Every answer shows the right flag, what was said instead, and the flags it gets confused with.**
-  A wrong answer is named in words in the strip ("Incorrect · you said Germany"), and its flag is shown once,
-  first and marked in the row of look-alikes at the bottom (never as a third flag beside the answer's). The
-  other look-alikes in the row are only ones already met, and the next card is never a country the row has
-  just named: otherwise the answer screen gives away questions still to come (Seb noticed this on day one).
-  The row is flags and names only; the notes on how a set differs are in All flags, for looking up. It is the
-  one block that comes and goes, and the card gives it the room, so the flag, the name and Next stay put.
+- **Every answer shows the right flag and says what was said instead.** A wrong answer is named in words
+  in the strip ("Incorrect · you said Germany"). The flags it gets confused with are on the back of the card
+  (see below), with the one that was said first and marked. Only look-alikes already met are shown, and the
+  next card is never one of them: otherwise the answer screen gives away questions still to come (Seb noticed
+  this on day one). They were a row above Next, which took room whenever it appeared; behind the tap the
+  screen is the same every time (Seb, 21 Dec 2026). Flags and names only; the notes on how a set differs are
+  in All flags, for looking up.
 - **The answer screen is the flag, the name straight under it, then one card to glance at**, which fills the
   room that is left: a map of where the country is, with the capital and region in a row beneath. Nothing on
   it is asked (map and capital cards may come later; Seb, 21 Dec 2026: flags only for now).
@@ -31,8 +31,9 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
   or gets covered. There is no button or hint for it, on purpose (Seb: as clean as possible). On a keyboard,
   i turns it. The texts were written from memory, then all checked against Wikipedia (70 of 197 corrected;
   `tools/apply-why-fixes.mjs` puts a checker's corrections in). What is on the flag is not described.
-- **The flag keeps its place and size from question to answer.** Only a miss with look-alikes to compare,
-  on a phone, makes it smaller, so that everything still fits one screen.
+- **The flag keeps its place and size from question to answer.**
+- **Boxes set into a card** (the flag's stage, the map card, a choice) use `--well`: in dark mode a shade
+  lighter than the card, because darker read as a black slab behind the flag (Seb, 21 Dec 2026).
 - **Look-alikes are taught together**: twins (Chad and Romania, Indonesia and Monaco) come up in the same lesson.
 - **Ten new flags a day** (changeable in Settings), in order of region, starting with Europe. Reviews come
   before new flags, so a backlog holds new ones back.
