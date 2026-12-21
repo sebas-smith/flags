@@ -32,7 +32,7 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
   i turns it. The texts were written from memory, then all checked against Wikipedia (70 of 197 corrected;
   `tools/apply-why-fixes.mjs` puts a checker's corrections in). What is on the flag is not described.
 - **The flag keeps its place and size from question to answer.**
-- **Boxes set into a card** (the flag's stage, the map card, a choice) use `--well`: in dark mode a shade
+- **Boxes set into a card** (the map card, a choice, a tile; not the main flag, which sits straight on the card with no box) use `--well`: in dark mode a shade
   lighter than the card, because darker read as a black slab behind the flag (Seb, 21 Dec 2026).
 - **Look-alikes are taught together**: twins (Chad and Romania, Indonesia and Monaco) come up in the same lesson.
 - **Ten new flags a day** (changeable in Settings), in order of region, starting with Europe. Reviews come
