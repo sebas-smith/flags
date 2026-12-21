@@ -65,6 +65,9 @@ let session = null;      // while learning: { ahead, last, cur }
 let reloadWhenIdle = false;
 
 function route() {
+  // A sync link opened in a tab that already has the site only changes the address: take the code from it here.
+  const given = /^#sync=([a-z2-9]{32})$/.exec(location.hash);
+  if (given) { history.replaceState(null, "", location.pathname + "#today"); useCode(given[1]); }
   const h = location.hash.slice(1);
   view = VIEWS.includes(h) ? h : "today";
   if (view === "learn") session = session || { ahead: false, last: null, cur: null };
@@ -187,7 +190,7 @@ function askName(cur) {
     el("p", "eyebrow", cur.fresh ? "New flag. Have a guess." : "Which country?"),
     el("div", "pole", flag(cur.code, 190)),
     input, hint,
-    el("div", "row", check, button("btn", "Don't know", () => mark(cur, false, {}))));
+    el("div", "row", check, button("btn", "Don't know", () => mark(cur, false, { typed: "" }))));
   return form;
 }
 
@@ -252,6 +255,9 @@ function feedback(cur, now) {
   if (!cur.ok && cur.dir === "f" && cur.typed && !cur.other) row.append(button("btn", "I knew it: count it right", () => {
     core.undo(store, cur.id, cur.before, cur.at);
     Object.assign(cur, { ok: true, other: undefined, before: core.answer(store, cur.id, true, cur.at) });
+    // Stamped now, not at the first answer: the wrong answer may already be in the database with that time,
+    // and only a later one replaces it there and on the other device.
+    store.cards[cur.id].t = store.days[core.dayKey(cur.at)].t = Date.now();
     save(); pushSoon(); render();
   }));
   out.append(row);
@@ -315,9 +321,8 @@ function showDetail(code) {
   const line = (label, r) => el("p", "sched", el("b", null, label), !r ? "not started" : r.s === 2 ? `next review in ${span(Math.max(0, r.d - now))}` : "learning today");
   const alike = el("div", "alike");
   for (const o of c.sim.slice(0, 6)) {
-    const f = el("figure", null, flag(o, 48, ""), el("figcaption", null, byCode.get(o).n));
-    f.onclick = () => showDetail(o);
-    alike.append(f);
+    alike.append(button("alikebtn", null, () => showDetail(o)));
+    alike.lastChild.append(flag(o, 48, ""), el("span", null, byCode.get(o).n));
   }
   const close = button("quiet close", "Close", () => d.close());
   d.replaceChildren(close,
@@ -329,7 +334,11 @@ function showDetail(code) {
   if (!d.open) d.showModal();
   d.scrollTop = 0;
 }
-$("detail").addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
+// A tap outside the box closes it (the backdrop counts as the dialog itself, and so does its own padding).
+$("detail").addEventListener("click", (e) => {
+  const d = e.currentTarget, r = d.getBoundingClientRect();
+  if (e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) d.close();
+});
 
 // ---- Progress ----
 function viewProgress() {
@@ -361,7 +370,7 @@ function viewProgress() {
   const top = Math.max(1, ...week);
   const ahead = el("section", "bars", el("h2", null, "Reviews coming up"));
   week.forEach((n, i) => {
-    const d = new Date(now + i * 86400e3);
+    const d = new Date(end - 12 * 3600e3 + i * 86400e3);   // midday of the app's day, which starts at 4am
     const fill = el("span", "fill"); fill.style.width = (n / top) * 100 + "%";
     ahead.append(el("div", "dayrow", el("span", "dayname", i === 0 ? "Today" : i === 1 ? "Tomorrow" : d.toLocaleDateString(undefined, { weekday: "long" })), el("span", "track", fill), el("span", "daycount", String(n))));
   });
@@ -401,7 +410,8 @@ function viewSettings() {
     join.onsubmit = (e) => { e.preventDefault(); if (!useCode(paste.value)) toast("That doesn't look like a sync link. Copy it again from the other device's Settings."); };
     syncBox.append(
       el("p", "help syncline", syncText()),
-      el("p", "help", "To share progress with another device, copy this device's link and open it once there. Anyone with the link can see and change your progress, so keep it to yourself, and keep a copy somewhere safe: it is also how you get your progress back on a new phone."),
+      el("p", "help", "To share progress with another device, copy this device's link, then on the other device open Flags, come to Settings and paste it in the box below. (Opening the link in the browser works too, but not for Flags added to an iPhone's home screen, which keeps its own storage.)"),
+      el("p", "help", "Anyone with the link can see and change your progress, so keep it to yourself, and keep a copy somewhere safe: it is also how you get your progress back on a new phone."),
       el("div", "row", button("btn", "Copy this device's sync link", async () => {
         try { await navigator.clipboard.writeText(url); toast("Sync link copied. Open it on your other device."); }
         catch { toast("Couldn't copy. Use Export below instead."); }
@@ -508,8 +518,9 @@ function pushSoon() {
 
 // ---- Start ----
 if (!okCode(store.code)) { store.code = newCode(); save(); }
-const given = /^#sync=([a-z2-9]{32})$/.exec(location.hash);
-if (given) { history.replaceState(null, "", location.pathname + "#today"); useCode(given[1]); }
+// Ask the browser not to clear this site's storage when space runs short. (Safari still clears a site that
+// isn't on the home screen after a week unvisited; the database copy and the sync link cover that.)
+navigator.storage?.persist?.().catch(() => {});
 
 addEventListener("hashchange", route);
 addEventListener("online", () => sync());
@@ -524,7 +535,10 @@ sync();
 // quiet moment (never in the middle of a question).
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   const had = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.register("sw.js").catch(() => {});
+  navigator.serviceWorker.register("sw.js").then((reg) => {
+    // A home-screen app can sit open for days: look for a new version each time it comes back to the front.
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reg.update().catch(() => {}); });
+  }, () => {});
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!had) return;
     if (view === "learn") reloadWhenIdle = true; else location.reload();

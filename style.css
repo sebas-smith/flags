@@ -76,7 +76,7 @@ input[type="text"], input[type="search"], select { min-height: 48px; padding: 0 
 input:focus-visible, select:focus-visible { border-color: var(--ink); }
 
 /* A flag keeps its own proportions: as tall as --h, unless that would make it wider than its box. */
-.flag { display: block; aspect-ratio: var(--ar); width: min(100%, calc(var(--h) * var(--ar))); height: auto; box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent), 0 6px 16px -8px rgb(16 27 45 / 0.5); background: #fff; }
+.flag { display: block; aspect-ratio: var(--ar); width: min(100%, calc(var(--h) * var(--ar))); height: auto; box-shadow: 0 0 0 1px rgb(120 130 150 / 0.5); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent), 0 6px 16px -8px rgb(16 27 45 / 0.5); background: #fff; }
 /* Hung from a pole on its hoist side. */
 .pole { position: relative; padding: 6px 0 14px 12px; max-width: 100%; }
 .pole::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; border-radius: 2px; background: var(--ink); }
@@ -124,7 +124,7 @@ main > .syncline { font-size: 0.8125rem; color: var(--muted); }
 .alike { display: flex; flex-wrap: wrap; gap: 14px; }
 .alike figure { display: flex; flex-direction: column; gap: 5px; align-items: flex-start; max-width: 110px; }
 .alike figcaption { font-size: 0.8125rem; color: var(--muted); line-height: 1.25; }
-dialog .alike figure { cursor: pointer; }
+.alikebtn { display: flex; flex-direction: column; gap: 5px; align-items: flex-start; max-width: 110px; padding: 0; border: 0; background: none; cursor: pointer; text-align: left; font-size: 0.8125rem; color: var(--muted); line-height: 1.25; }
 .groupnote { font-size: 0.9375rem; color: var(--muted); max-width: 62ch; }
 .when { font-size: 0.875rem; color: var(--muted); }
 

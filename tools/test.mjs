@@ -30,6 +30,8 @@ assert.ok(J("Nigeri", "ng").ask);
 assert.ok(J("Congo", "cg").ask); assert.ok(J("Congo", "cd").ask); assert.ok(J("Korea", "kr").ask); assert.ok(J("  ", "fr").ask);
 assert.equal(J("zzzz", "fr").ok, false);
 assert.equal(J("Germany", "fr").other, "de");
+assert.equal(J("Dominican", "do").ok, true); assert.deepEqual(J("Dominican", "dm"), { ok: false, other: "do" });
+assert.equal(J("Irland", "ie").ok, true); assert.equal(J("Czech", "cz").ok, true); assert.equal(J("Swiss", "ch").ok, true);
 
 // No spelling belongs to two countries, and every country answers to its own name.
 const seen = new Map();

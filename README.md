@@ -31,7 +31,7 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
 | `config.js` | The address of the progress database |
 | `data/data.js` | The countries in teaching order, and the look-alike groups. Written by the build |
 | `flags/*.svg` | The flag images, from flagcdn.com |
-| `sw.js`, `sw-assets.js` | Keeps the site on the device for offline use. `sw-assets.js` is written by the build |
+| `sw.js`, `sw-assets.js` | Keeps the site on the device for offline use. The build writes `sw-assets.js` and the `// version:` line in `sw.js` |
 | `tools/content.json` | A one-line tell for every flag and the look-alike groups, checked against the images |
 | `tools/build.mjs` | Builds `data/data.js` and `sw-assets.js` |
 | `tools/test.mjs` | Checks the rules in `core.js` |
@@ -67,6 +67,13 @@ The sync code is 32 random letters and digits made on the first visit. The datab
 knows a code read and write under it and list nothing, so the code is the key. Settings has "Copy this device's
 sync link"; opening that link on another device makes it share the same progress. Every record carries when it
 last changed and the newer one wins, so answers given offline on two devices merge when they next connect.
+(One limit: a day's answer count is one record, so if both devices answer offline on the same day the count
+shown for that day is the later device's. Card schedules and the streak are not affected.)
+
+A home-screen app on an iPhone keeps its own storage, separate from Safari's, so a sync link opened from a
+message lands in Safari and not in the app: paste the link into the app's Settings instead. Safari also clears a
+site's storage after a week unvisited unless it is on the home screen; the progress is still in the database,
+and pasting the sync link brings it back, which is why the link is worth keeping.
 
 ## Sources
 

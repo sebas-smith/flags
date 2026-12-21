@@ -20,17 +20,19 @@ const NAME = { CG: "Republic of the Congo", TR: "Turkey", FM: "Micronesia" };
 // Spellings accepted on top of the dataset's own. Lower case, plain letters.
 const ALIASES = {
   US: ["usa", "us", "america", "united states of america", "the states"], GB: ["uk", "great britain", "britain"],
-  AE: ["uae", "emirates"], TR: ["turkey", "turkiye"], CZ: ["czech republic"], CV: ["cabo verde"],
+  AE: ["uae", "emirates", "arab emirates"], TR: ["turkey", "turkiye"], CZ: ["czech republic", "czech"], CV: ["cabo verde"],
   VA: ["vatican", "holy see"], CI: ["cote d ivoire", "cote divoire"],
   CD: ["drc", "dr congo", "democratic republic of congo", "congo kinshasa", "dem rep congo"],
   CG: ["congo brazzaville", "republic of congo", "congo republic"],
-  KR: ["south korea", "republic of korea"], KP: ["north korea", "dprk"], MK: ["macedonia"], SZ: ["swaziland"],
+  KR: ["south korea", "republic of korea", "s korea"], KP: ["north korea", "dprk", "n korea"], MK: ["macedonia"], SZ: ["swaziland"],
   MM: ["burma"], TL: ["east timor", "timor"], FM: ["federated states of micronesia"], ST: ["sao tome"],
   KN: ["saint kitts", "st kitts"], VC: ["saint vincent", "st vincent"], AG: ["antigua"], TT: ["trinidad"],
   BA: ["bosnia"], PG: ["png"], CF: ["car"], RU: ["russian federation"], NL: ["holland"], SA: ["saudi"],
-  SB: ["solomons"], VN: ["viet nam"], KG: ["kirghizia", "kyrgyz republic"], PS: ["state of palestine"],
-  BN: ["brunei darussalam"], GM: ["the gambia"], BS: ["the bahamas"], MV: ["maldive islands"], WS: ["western samoa"],
+  SB: ["solomons"], VN: ["viet nam"], KG: ["kirghizia", "kyrgyz republic", "kyrgyz"], PS: ["state of palestine"],
+  BN: ["brunei darussalam"], DO: ["dominican"], CH: ["swiss"], BF: ["burkina"], MH: ["marshall is"], GM: ["the gambia"], BS: ["the bahamas"], MV: ["maldive islands"], WS: ["western samoa"],
 };
+// Spellings in the dataset that are wrong for English: "island" is Iceland in Icelandic, and one slip from Ireland.
+const NOT = { IS: ["island"] };
 // Typed alone these could mean two countries, so the page asks for more instead of marking them.
 const AMBIGUOUS = { congo: "Which Congo? Add Republic or Democratic Republic.", korea: "North or South?" };
 
@@ -96,7 +98,7 @@ const countries = order.map((code) => {
   const names = [name, c.name.common, c.name.official, ...(c.altSpellings || []).filter((a) => a.length > 3), ...(ALIASES[CC] || [])];
   return {
     c: code, n: name, r: c.region, s: c.subregion, ar: ratio(code),
-    a: [...new Set(names.map(norm).filter(Boolean))],
+    a: [...new Set(names.map(norm).filter((a) => a && !(NOT[CC] || []).includes(a)))],
     t: content.tells[code] || "",
     sim: lookalikes(code),
     g: groups.map((g, i) => (g.codes.includes(code) ? i : -1)).filter((i) => i >= 0).sort((a, b) => groups[b].twins - groups[a].twins),
@@ -131,8 +133,14 @@ const files = [
   ...countries.map((c) => `flags/${c.c}.svg`),
 ];
 const hash = crypto.createHash("sha256");
-for (const f of [...files, "sw.js"]) hash.update(f).update(fs.readFileSync(path.join(root, f)));
+const STAMP = /^\/\/ version: .*$/m;
+const sw = fs.readFileSync(path.join(root, "sw.js"), "utf8");
+for (const f of files) hash.update(f).update(fs.readFileSync(path.join(root, f)));
+hash.update(sw.replace(STAMP, ""));
 const version = hash.digest("hex").slice(0, 12);
+// The version also goes into sw.js itself: some Safari versions only look at that file when checking for an update.
+if (!STAMP.test(sw)) throw new Error("sw.js has lost its version line");
+fs.writeFileSync(path.join(root, "sw.js"), sw.replace(STAMP, "// version: " + version));
 fs.writeFileSync(path.join(root, "sw-assets.js"),
   `// Written by tools/build.mjs: don't edit by hand.\nself.VERSION = ${JSON.stringify(version)};\nself.ASSETS = ${JSON.stringify(["./", ...files])};\n`);
 
