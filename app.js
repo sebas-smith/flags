@@ -400,7 +400,7 @@ function viewSettings() {
     const join = el("form", "field", paste, el("button", "btn", "Use it"));
     join.onsubmit = (e) => { e.preventDefault(); if (!useCode(paste.value)) toast("That doesn't look like a sync link. Copy it again from the other device's Settings."); };
     syncBox.append(
-      el("p", "help", syncText()),
+      el("p", "help syncline", syncText()),
       el("p", "help", "To share progress with another device, copy this device's link and open it once there. Anyone with the link can see and change your progress, so keep it to yourself, and keep a copy somewhere safe: it is also how you get your progress back on a new phone."),
       el("div", "row", button("btn", "Copy this device's sync link", async () => {
         try { await navigator.clipboard.writeText(url); toast("Sync link copied. Open it on your other device."); }
@@ -486,9 +486,9 @@ async function sync(redraw) {
     if ((took || redraw) && view !== "learn" && !$("detail").open && document.activeElement?.tagName !== "INPUT") render();
   } catch { sync$.failed = true; }
   sync$.busy = false;
-  const line = document.querySelector(".syncline");
-  if (line) line.textContent = syncText();
+  paintSync();
 }
+function paintSync() { for (const line of document.querySelectorAll(".syncline")) line.textContent = syncText(); }
 async function push(leaving) {
   const paths = Object.keys(store.dirty);
   if (!DB || !paths.length) return;
@@ -503,7 +503,7 @@ async function push(leaving) {
 let pushTimer;
 function pushSoon() {
   clearTimeout(pushTimer);
-  pushTimer = setTimeout(() => push().then(() => { sync$.at = Date.now(); sync$.failed = false; }, () => { sync$.failed = true; }), 1500);
+  pushTimer = setTimeout(() => push().then(() => { sync$.at = Date.now(); sync$.failed = false; }, () => { sync$.failed = true; }).then(paintSync), 1500);
 }
 
 // ---- Start ----

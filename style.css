@@ -92,7 +92,7 @@ input:focus-visible, select:focus-visible { border-color: var(--ink); }
 .tile span { font-size: 0.8125rem; color: var(--muted); line-height: 1.3; }
 .note { display: flex; flex-direction: column; gap: 8px; max-width: 60ch; }
 .note h2, .set h2, .bars h2, .list h2 { font: 700 1.125rem/1.2 var(--display); }
-.syncline { font-size: 0.8125rem; color: var(--muted); }
+main > .syncline { font-size: 0.8125rem; color: var(--muted); }
 
 /* ---- Learning ---- */
 .learnhead { display: flex; justify-content: space-between; align-items: center; min-height: 40px; }
