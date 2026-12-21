@@ -70,7 +70,7 @@ function route() {
   if (given) { history.replaceState(null, "", location.pathname + "#today"); useCode(given[1]); }
   const h = location.hash.slice(1);
   view = VIEWS.includes(h) ? h : "today";
-  if (view === "learn") session = session || { ahead: false, last: null, cur: null };
+  if (view === "learn") session = session || { ahead: false, last: null, cur: null, done: 0 };
   else session = null;
   if (reloadWhenIdle && view !== "learn") { location.reload(); return; }
   render();
@@ -81,7 +81,7 @@ function render() {
   for (const a of $("nav").children) a.classList.toggle("on", a.hash === "#" + view);
   const main = $("main");
   main.replaceChildren(...{ today: viewToday, learn: viewLearn, flags: viewFlags, progress: viewProgress, settings: viewSettings }[view]());
-  if (view === "learn") main.querySelector("[data-focus]")?.focus();
+  if (view === "learn") main.querySelector("[data-focus]")?.focus({ preventScroll: true });
 }
 
 // ---- Today ----
@@ -136,6 +136,14 @@ function more(n) {
 }
 
 // ---- The learning session ----
+// Every card has the same parts in the same places, so nothing jumps from one to the next: a strip across the
+// top that says what this is (and, after the answer, how it went), the stage (the flag, or the name when it is
+// the flag being asked for), the working area, and two equal buttons with the main one on the right.
+const TICK = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/></svg>';
+const stage = (...kids) => el("div", "stage", kids);
+const strip = (cls, text) => el("p", "strip " + cls, text);
+const pair = (...kids) => el("div", "pair", kids);
+
 function viewLearn() {
   const now = Date.now();
   if (!session.cur) {
@@ -145,28 +153,39 @@ function viewLearn() {
     session.cur = { id, dir, code, fresh: !store.cards[id], phase: "ask", hint: "" };
     if (dir === "n") session.cur.options = core.choices(code);
   }
-  const cur = session.cur, q = core.today(store, now);
-  const head = el("div", "learnhead", el("span", "left", cur.phase === "done" ? "" : `${q.left || q.later.length} left`), link("quiet", "Stop", "#today"));
+  const cur = session.cur, q = core.today(store, now), left = q.left + q.later.length;
+  meter(left);
+  const head = el("div", "learnhead", el("span", "left", `${left} left`), link("quiet", "Stop", "#today"));
   const body = cur.phase === "done" ? feedback(cur, now) : cur.dir === "f" ? askName(cur) : askFlag(cur);
   return [head, el("section", "card " + cur.phase, body)];
+}
+// The bar under the top of the page: how far through today's session. A miss adds the card back to what is
+// left, so the bar slows down but never goes backwards.
+function meter(left) {
+  const done = session?.done || 0;
+  $("meterfill").style.width = (done + left ? (done / (done + left)) * 100 : 100) + "%";
 }
 
 // Nothing is due this minute.
 function viewRest(now) {
   const q = core.today(store, now);
+  meter(q.later.length);
   const box = el("section", "card rest");
   if (q.later.length) {
-    box.append(el("h1", null, "Take ten minutes"),
-      el("p", null, `${plural(q.later.length, "flag")} from this session ${q.later.length === 1 ? "comes" : "come"} back in ${span(q.later[0][1] - now)}. A short gap before seeing them again is what makes them stick.`),
-      el("div", "row", button("btn primary", "Do them now", () => { session.ahead = true; render(); }), link("btn", "Finish for now", "#today")));
+    const go = button("btn primary", "Do them now", () => { session.ahead = true; render(); });
+    go.dataset.focus = "";
+    box.append(strip("", "A short break"), stage(el("p", "bignum", span(q.later[0][1] - now))),
+      el("p", "tell", `${plural(q.later.length, "flag")} from this session ${q.later.length === 1 ? "comes" : "come"} back then. A short gap before seeing them again is what makes them stick.`),
+      pair(link("btn", "Finish for now", "#today"), go));
   } else {
-    const day = store.days[core.dayKey(now)];
-    box.append(el("h1", null, "Done for today"),
-      el("p", null, day?.n ? `${plural(day.n, "answer")} today, ${day.c} right.` : "Nothing is due."),
-      el("div", "row", link("btn primary", "Back to Today", "#today")));
+    const day = store.days[core.dayKey(now)], back = link("btn primary", "Back to Today", "#today");
+    back.dataset.focus = "";
+    const done = strip("good", "Done for today");
+    done.insertAdjacentHTML("afterbegin", TICK);
+    box.append(done, stage(el("p", "bignum", day?.n ? `${day.c} of ${day.n}` : "0")),
+      el("p", "tell", day?.n ? "right today. Come back tomorrow for the next ones." : "Nothing is due."), back);
   }
-  box.querySelector(".primary").dataset.focus = "";
-  return [el("div", "learnhead", el("span"), link("quiet", "Stop", "#today")), box];
+  return [el("div", "learnhead", el("span", "left", q.later.length ? `${q.later.length} left` : ""), link("quiet", "Stop", "#today")), box];
 }
 
 // A flag is showing: type the country.
@@ -175,7 +194,7 @@ function askName(cur) {
   const input = el("input");
   input.id = "answer"; input.type = "text"; input.autocomplete = "off"; input.spellcheck = false;
   input.setAttribute("autocapitalize", "words"); input.setAttribute("autocorrect", "off"); input.enterKeyHint = "done";
-  input.setAttribute("aria-label", "Country"); input.placeholder = "Country"; input.dataset.focus = "";
+  input.setAttribute("aria-label", "Country"); input.placeholder = "Type the country"; input.dataset.focus = "";
   input.value = cur.typed || "";
   const hint = el("p", "hint", cur.hint);
   hint.setAttribute("aria-live", "polite");
@@ -185,12 +204,11 @@ function askName(cur) {
     if (v.ask) { cur.hint = v.ask; cur.typed = input.value; hint.textContent = v.ask; input.focus(); return; }
     mark(cur, v.ok, { other: v.other, spelt: v.spelt, typed: input.value.trim() });
   };
-  const check = el("button", "btn primary", "Check");
   form.append(
-    el("p", "eyebrow", cur.fresh ? "New flag. Have a guess." : "Which country?"),
-    el("div", "pole", flag(cur.code, 190)),
+    strip("", cur.fresh ? "New flag: have a guess" : "Which country?"),
+    stage(flag(cur.code, 168)),
     input, hint,
-    el("div", "row", check, button("btn", "Don't know", () => mark(cur, false, { typed: "" }))));
+    pair(button("btn", "Don't know", () => mark(cur, false, { typed: "" })), el("button", "btn primary", "Check")));
   return form;
 }
 
@@ -201,66 +219,72 @@ function askFlag(cur) {
     const show = button("btn primary", "Show the flags", () => { cur.phase = "choose"; render(); });
     show.dataset.focus = "";
     return el("div", "ask",
-      el("p", "eyebrow", cur.fresh ? "New this way round. Picture the flag of" : "Picture the flag of"),
-      el("h1", "name", name),
+      strip("", cur.fresh ? "New this way round: picture its flag" : "Picture its flag"),
+      stage(el("h1", "name", name)),
       el("p", "hint", "Get it clear in your head first, then look."),
-      el("div", "row", show, button("btn", "Don't know", () => mark(cur, false, {}))));
+      pair(button("btn", "Don't know", () => mark(cur, false, {})), show));
   }
   const grid = el("div", "choices");
   cur.options.forEach((code, i) => {
     const b = button("choice", null, () => mark(cur, code === cur.code, { other: code === cur.code ? undefined : code }));
-    b.append(flag(code, 84), el("kbd", null, String(i + 1)));
+    b.append(flag(code, 72), el("kbd", null, String(i + 1)));
     b.setAttribute("aria-label", `Flag ${i + 1}`);
     grid.append(b);
   });
-  return el("div", "ask", el("p", "eyebrow", "Which is the flag of"), el("h1", "name", name), grid);
+  return el("div", "ask", strip("", "Which is the flag of"), el("h1", "name", name), grid);
 }
 
 function mark(cur, ok, extra) {
   const now = Date.now();
   Object.assign(cur, extra, { ok, phase: "done", before: core.answer(store, cur.id, ok, now), at: now });
+  session.done = (session.done || 0) + 1;
   save(); pushSoon();
   render();
+}
+
+// A row of small flags with their names, each in a box the same size.
+function alikeRow(codes, press) {
+  const row = el("div", "alike");
+  for (const code of codes) {
+    const item = press ? button("alikeitem", null, () => press(code)) : el("div", "alikeitem");
+    item.append(el("span", "fbox", flag(code, 44, "")), el("span", null, byCode.get(code).n));
+    row.append(item);
+  }
+  return row;
 }
 
 // After an answer: the right one, what was said instead, how to tell it from its look-alikes, and when it returns.
 function feedback(cur, now) {
   const c = byCode.get(cur.code), rec = store.cards[cur.id];
   const tone = cur.ok ? "good" : cur.fresh ? "new" : "bad";
-  const verdict = cur.ok ? (cur.fresh ? "Right first time" : "Right") : cur.fresh ? "New flag" : "Not this time";
   const out = el("div", "feedback " + tone);
-  out.append(el("p", "verdict", verdict));
-  const answerRow = el("div", "answer", el("div", "pole", flag(c.c, 150, c.n)), el("div", null, el("h1", "name", c.n), el("p", "where", c.s)));
-  out.append(answerRow);
+  const verdict = strip(tone, cur.ok ? (cur.fresh ? "Right first time" : "Right") : cur.fresh ? "New flag" : "Not this time");
+  if (cur.ok) verdict.insertAdjacentHTML("afterbegin", TICK);
+  out.append(verdict, stage(flag(c.c, 168, c.n)), el("div", "who", el("h1", "name", c.n), el("p", "where", c.s)));
   if (cur.spelt) out.append(el("p", "said", `Close enough. It is spelt ${c.n}.`));
   if (cur.other) {
     const o = byCode.get(cur.other);
-    out.append(el("div", "said", flag(o.c, 56, o.n), el("p", null, cur.dir === "f" ? `You said ${o.n}. This is ${o.n}'s flag.` : `You picked ${o.n}.`)));
+    out.append(el("div", "said", el("span", "fbox", flag(o.c, 40, o.n)), el("span", null, cur.dir === "f" ? `You said ${o.n}, which is this one.` : `You picked ${o.n}.`)));
   } else if (!cur.ok && cur.typed) out.append(el("p", "said", `You typed "${cur.typed}".`));
   if (c.t) out.append(el("p", "tell", c.t));
 
   // The set it gets confused with: the one that holds what was said instead, if there is one.
   const g = c.g.map((i) => groups[i]).find((g) => !cur.other || g.codes.includes(cur.other)) || groups[c.g[0]];
   const alike = [...c.sim].sort((a, b) => (b === cur.other) - (a === cur.other)).slice(0, 4);
-  if (alike.length) {
-    const strip = el("div", "alike");
-    for (const code of alike) strip.append(el("figure", null, flag(code, 48, ""), el("figcaption", null, byCode.get(code).n)));
-    out.append(el("div", "alikebox", el("p", "eyebrow", "Don't confuse with"), strip, g && el("p", "groupnote", g.note)));
-  }
+  if (alike.length) out.append(el("div", "alikebox", el("p", "eyebrow", "Don't confuse with"), alikeRow(alike), g && el("p", "groupnote", g.note)));
 
-  out.append(el("p", "when", rec.s === 2 ? `Next review in ${span(rec.d - now)}.` : `Comes back in ${span(rec.d - now)}.`));
+  out.append(el("p", "when", rec.s === 2 ? `Next review in ${span(rec.d - now)}` : `Comes back in ${span(rec.d - now)}`));
   const next = button("btn primary", "Next", () => { session.last = cur.id; session.cur = null; render(); });
   next.dataset.focus = "";
-  const row = el("div", "row", next);
-  if (!cur.ok && cur.dir === "f" && cur.typed && !cur.other) row.append(button("btn", "I knew it: count it right", () => {
+  if (!cur.ok && cur.dir === "f" && cur.typed && !cur.other) out.append(pair(button("btn", "I knew it", () => {
     core.undo(store, cur.id, cur.before, cur.at);
     Object.assign(cur, { ok: true, other: undefined, before: core.answer(store, cur.id, true, cur.at) });
     // Stamped now, not at the first answer: the wrong answer may already be in the database with that time,
     // and only a later one replaces it there and on the other device.
     store.cards[cur.id].t = store.days[core.dayKey(cur.at)].t = Date.now();
     save(); pushSoon(); render();
-  }));
-  out.append(row);
+  }), next));
+  else out.append(next);
   return out;
 }
 
@@ -300,7 +324,7 @@ function viewFlags() {
 function matches(c) { const q = core.norm(browse.find); return !q || core.norm(c.n).includes(q) || c.a.some((a) => a.startsWith(q)); }
 function flagTile(c) {
   const b = button("ftile", null, () => showDetail(c.c));
-  b.append(el("span", "fbox", flag(c.c, 52, "")), el("span", "fname", el("span", "dot " + status(c.c)), c.n));
+  b.append(el("span", "dot " + status(c.c)), el("span", "fbox", flag(c.c, 48, "")), el("span", "fname", c.n));
   return b;
 }
 function listRegions() {
@@ -313,24 +337,19 @@ function listRegions() {
 }
 function listAlike() {
   const out = groups.filter((g) => g.codes.some((code) => matches(byCode.get(code)))).map((g) =>
-    el("section", "set", el("div", "grid", g.codes.map((code) => flagTile(byCode.get(code)))), el("p", "groupnote", g.note)));
+    el("section", "set setcard", el("div", "grid", g.codes.map((code) => flagTile(byCode.get(code)))), el("p", "groupnote", g.note)));
   return out.length ? out : [el("p", "empty", groups.length ? "No look-alike set matches that." : "No look-alike sets yet.")];
 }
 function showDetail(code) {
   const c = byCode.get(code), d = $("detail"), now = Date.now();
   const line = (label, r) => el("p", "sched", el("b", null, label), !r ? "not started" : r.s === 2 ? `next review in ${span(Math.max(0, r.d - now))}` : "learning today");
-  const alike = el("div", "alike");
-  for (const o of c.sim.slice(0, 6)) {
-    alike.append(button("alikebtn", null, () => showDetail(o)));
-    alike.lastChild.append(flag(o, 48, ""), el("span", null, byCode.get(o).n));
-  }
   const close = button("quiet close", "Close", () => d.close());
   d.replaceChildren(close,
-    el("div", "pole", flag(c.c, 170, `Flag of ${c.n}`)),
-    el("h1", "name", c.n), el("p", "where", c.s),
+    stage(flag(c.c, 150, `Flag of ${c.n}`)),
+    el("div", "who", el("h1", "name", c.n), el("p", "where", c.s)),
     c.t && el("p", "tell", c.t),
-    c.sim.length ? el("div", "alikebox", el("p", "eyebrow", "Don't confuse with"), alike, ...c.g.map((i) => el("p", "groupnote", groups[i].note))) : null,
-    line("Flag to name: ", store.cards[cid("f", c.c)]), line("Name to flag: ", store.cards[cid("n", c.c)]));
+    c.sim.length ? el("div", "alikebox", el("p", "eyebrow", "Don't confuse with"), alikeRow(c.sim.slice(0, 6), showDetail), ...c.g.map((i) => el("p", "groupnote", groups[i].note))) : null,
+    el("div", "scheds", line("Flag to name: ", store.cards[cid("f", c.c)]), line("Name to flag: ", store.cards[cid("n", c.c)])));
   if (!d.open) d.showModal();
   d.scrollTop = 0;
 }
@@ -381,7 +400,7 @@ function viewProgress() {
     out.push(el("section", "bars", el("h2", null, "The ones that keep slipping"),
       el("div", "grid", hard.map(([id, r]) => {
         const c = byCode.get(parts(id).code), b = flagTile(c);
-        b.append(el("span", "miss", `${id[0] === "f" ? "flag to name" : "name to flag"}: missed ${r.l} times`));
+        b.append(el("span", "miss", `${id[0] === "f" ? "Flag to name" : "Name to flag"}, missed ${r.l} times`));
         return b;
       }))));
   }

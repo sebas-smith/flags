@@ -1,7 +1,7 @@
 // Keeps the whole site on the device so it opens and works with no connection.
 // sw-assets.js (written by tools/build.mjs) lists the files and carries a version that changes whenever any
 // of them does: a new version is fetched in full, takes over at once, and the old copy is thrown away.
-// version: 46d01f7c051c
+// version: f8ec7823a412
 importScripts("sw-assets.js");
 const CACHE = "flags-" + self.VERSION;
 
