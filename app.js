@@ -832,6 +832,21 @@ function pushSoon() {
 }
 
 // ---- Start ----
+// The part of the screen that can be seen, for style.css: on an iPhone the keyboard covers the page without
+// resizing it, and only this says how much is left and how far Safari has slid the page up.
+// A short screen (an iPhone 13 mini in Safari has 629 of height; a Pixel 10 over 800): the flag is a little smaller
+// throughout, so the card under it has room for its text. Measured once, with no keyboard up.
+document.documentElement.classList.toggle("low", innerHeight < 700);
+if (window.visualViewport) {
+  const seen = () => {
+    if (visualViewport.scale > 1.01) return;   // pinched in to look closer: leave the layout alone
+    document.documentElement.style.setProperty("--vvh", visualViewport.height + "px");
+    document.documentElement.style.setProperty("--vvt", visualViewport.offsetTop + "px");
+    document.documentElement.classList.toggle("short", visualViewport.height < 420);   // a small phone with its keyboard up (an iPhone 13 mini has about 340 to 420 left): style.css tightens the question
+  };
+  visualViewport.addEventListener("resize", seen); visualViewport.addEventListener("scroll", seen);
+  seen();
+}
 if (!okCode(store.code)) { store.code = newCode(); save(); }
 // Ask the browser not to clear this site's storage when space runs short. (Safari still clears a site that
 // isn't on the home screen after a week unvisited; the database copy and the sync link cover that.)

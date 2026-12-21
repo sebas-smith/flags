@@ -282,8 +282,18 @@ main > .legend { margin-top: -8px; }
    with the field and buttons is always in view. Only a very long answer scrolls, and only inside the card. */
 @media (max-width: 599px) {
   /* The page itself is the card: no box round the session, so the flag's stage is the only inset surface. */
-  body.learning { height: 100dvh; overflow: hidden; display: flex; flex-direction: column; background: var(--card); padding: env(safe-area-inset-top) 0 max(16px, env(safe-area-inset-bottom)); }
+  /* --vvh and --vvt (app.js keeps them) are the height and top of the part of the screen that can be seen. On
+     Android the page itself shrinks when the keyboard opens, so that is just the page. On an iPhone it doesn't:
+     the keyboard covers the bottom of the page and Safari slides the page up under it. So the session is pinned
+     to the part that can be seen, and the keyboard never hides the answer box or the buttons. */
+  body.learning { position: fixed; left: 0; right: 0; top: var(--vvt, 0px); height: var(--vvh, 100dvh); overflow: hidden; display: flex; flex-direction: column; background: var(--card); padding: env(safe-area-inset-top) 0 max(16px, env(safe-area-inset-bottom)); }
   body.learning .top { display: none; }
+  /* Very little height (a small iPhone with its keyboard up): everything round the flag gives up a few pixels to it. */
+  html.short body.learning { padding-bottom: 8px; }
+  html.short body.learning #learnbar { margin: 0; }
+  html.short body.learning .strip { height: 30px; font-size: 0.8125rem; }
+  html.short body.learning .card { --gap: 8px; }
+  html.short body.learning .ask .body > .stage { min-height: 56px; padding: 4px; }
   body.learning #learnbar { flex: none; width: 100%; margin: 4px 0; padding: 0 16px; }
   body.learning main { flex: 1; min-height: 0; width: 100%; gap: 8px; }
   body.learning .card { --pad: 16px; --gap: 12px; flex: 1; min-height: 0; display: flex; flex-direction: column; border-radius: 0; background: none; padding-bottom: 0; overflow: visible; }
@@ -301,6 +311,8 @@ main > .legend { margin-top: -8px; }
   /* A question's stage may grow a little into spare height. */
   body.learning .ask .body > .stage, body.learning .rest .body > .stage { max-height: 240px; }
   body.learning .ask .body:has(.choices), body.learning .rest .body { justify-content: center; }   /* a question's stage sits at the top, where the answer's will be */
+  html.low body.learning .body > .stage { flex-basis: 172px; }
+  html.low body.learning .ask .body > .stage, html.low body.learning .rest .body > .stage { max-height: 172px; }
   body.learning .foot { flex: none; }
   body.learning .body > .choices { flex: 0 1 auto; min-height: 252px; grid-template-rows: repeat(3, minmax(76px, 148px)); }
   body.learning .choice { height: auto; padding: 12px; }
