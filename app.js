@@ -263,9 +263,9 @@ function mark(cur, ok, extra) {
 // A country too small to see at that scale has a dot at its place and a lens in the corner: a round, magnified
 // view of it. No rings (Seb, 21 Dec 2026: the outline is clear enough, zoom in or use a lens for the tiny).
 // When `live`, two fingers zoom it and one drags it (a mouse: wheel and drag); a plain tap is left alone, so it
-// still turns the card. Nothing is added to the screen for this. Only the land that the furthest zoom out can
-// reach is drawn, once. While fingers are down nothing is redrawn at all: the picture is three times the size of
-// its window, and a gesture only slides and scales that picture (which the phone does without repainting); when
+// still turns the card. Nothing is added to the screen for this. It is meant to feel like any map app: the
+// land follows the finger exactly, and a flick glides to a stop. While fingers are down nothing is redrawn at
+// all: the picture is three times the size of its window, and a gesture only slides and scales that picture (which the phone does without repainting); when
 // the fingers lift, or the picture's edge or its sharpness runs out, it is drawn once at the new place. Moving
 // the window over the drawing on every frame redrew every outline each time, and lagged (Seb, 21 Dec 2026).
 function ringBox(r) {   // how far the ring reaches, east-west counted from its first point so it is in one piece
@@ -278,15 +278,55 @@ function ringBox(r) {   // how far the ring reaches, east-west counted from its 
   }
   return (r.b = [lo, hi, s, n]);
 }
+// The outlines at a coarser grain, for when the map is zoomed out: points within `tol` degrees of the line
+// between their neighbours are dropped, and pieces smaller than that are left out. Made once for each grain.
+// Drawing every point of the whole world when a pixel is half a degree across is what made redraws slow.
+const GRAINS = [[14, 0], [35, 0.06], [80, 0.12], [Infinity, 0.22]];   // [views up to this many degrees tall, grain]: about half a pixel at each
+const grains = new Map();
+// Made ahead, in a quiet moment after the page opens, so the first zoom out doesn't have to stop and make one.
+(window.requestIdleCallback || setTimeout)(() => GRAINS.forEach(([, tol]) => grain(tol)));
+function grain(tol) {
+  if (!tol) return world;
+  if (grains.has(tol)) return grains.get(tol);
+  const thin = (r) => {
+    const n = r.length / 2, xs = new Float64Array(n), ys = new Float64Array(n);
+    let x = r[0], lo = x, hi = x, s = r[1], t = r[1];
+    for (let i = 0; i < n; i++) {   // east-west counted on from the first point, so a ring across the date line is in one piece
+      if (i) x += r[2 * i] - r[2 * i - 2] - Math.round((r[2 * i] - r[2 * i - 2]) / 360) * 360;
+      xs[i] = x; ys[i] = r[2 * i + 1];
+      if (x < lo) lo = x; if (x > hi) hi = x; if (ys[i] < s) s = ys[i]; if (ys[i] > t) t = ys[i];
+    }
+    if (hi - lo < tol * 1.5 && t - s < tol * 1.5) return null;
+    const keep = new Uint8Array(n), mid = n >> 1, stack = [[0, mid], [mid, n - 1]];
+    keep[0] = keep[mid] = keep[n - 1] = 1;
+    while (stack.length) {
+      const [a, b] = stack.pop(), dx = xs[b] - xs[a], dy = ys[b] - ys[a], len = Math.hypot(dx, dy);
+      let far = -1, most = tol;
+      for (let i = a + 1; i < b; i++) {
+        const d = len ? Math.abs(dy * (xs[i] - xs[a]) - dx * (ys[i] - ys[a])) / len : Math.hypot(xs[i] - xs[a], ys[i] - ys[a]);
+        if (d > most) { most = d; far = i; }
+      }
+      if (far > 0) { keep[far] = 1; stack.push([a, far], [far, b]); }
+    }
+    const out = [];
+    for (let i = 0; i < n; i++) if (keep[i]) out.push(xs[i], ys[i]);
+    return out.length >= 8 ? out : null;
+  };
+  const each = (polys) => polys.map((p) => p.map(thin).filter(Boolean)).filter((p) => p.length);
+  const made = { shapes: Object.fromEntries(Object.entries(world.shapes).map(([code, polys]) => [code, each(polys)])), other: each(world.other) };
+  grains.set(tol, made);
+  return made;
+}
 function miniMap(c, live) {
   const [lon0, lat0, h, lens] = c.mv, k = Math.cos((lat0 * Math.PI) / 180), ASPECT = 2.2;
   const NORTH = 85, SOUTH = -60, HALF = 180 * k;   // the edges of the world that is drawn (no Antarctica), and half its width in drawn units
-  // The land within `rx` (sideways, in drawn units) and `ry` degrees of [lon, lat], as one path.
-  const draw = (polys, lon, lat, rx, ry) => {
+  // Drawn units: x is degrees east of the country's centre, squeezed by k; y is degrees south of it.
+  // The land within rx of cx and ry of cy, as one path.
+  const draw = (polys, cx, cy, rx, ry) => {
     let d = "";
     for (const poly of polys) for (const r of poly) {
-      const b = ringBox(r), x1 = r[0] + Math.round((lon - r[0]) / 360) * 360;
-      if ((x1 + b[0] - lon) * k > rx || (x1 + b[1] - lon) * k < -rx || b[2] - lat > ry || b[3] - lat < -ry) continue;
+      const b = ringBox(r), x1 = r[0] + Math.round((lon0 - r[0]) / 360) * 360;
+      if ((x1 + b[0] - lon0) * k - cx > rx || (x1 + b[1] - lon0) * k - cx < -rx || lat0 - b[3] - cy > ry || lat0 - b[2] - cy < -ry) continue;
       let x = x1;
       for (let i = 0; i < r.length; i += 2) {
         if (i) x += r[i] - r[i - 2] - Math.round((r[i] - r[i - 2]) / 360) * 360;
@@ -296,28 +336,33 @@ function miniMap(c, live) {
     }
     return d;
   };
-  const paths = (lon, lat, rx, ry) => {
-    let land = draw(world.other, lon, lat, rx, ry);
-    for (const code in world.shapes) if (code !== c.c) land += draw(world.shapes[code], lon, lat, rx, ry);
-    const here = draw(world.shapes[c.c] || [], lon, lat, rx, ry);
-    return `<path class="land" d="${land}"/>` + (here ? `<path class="here" d="${here}"/>` : "");
+  // The land and the country for a view of height vh centred on cx, cy, reaching rx and ry: finer the closer in.
+  const paths = (cx, cy, rx, ry, vh) => {
+    const set = grain(GRAINS.find(([upTo]) => vh <= upTo)[1]);
+    let land = draw(set.other, cx, cy, rx, ry);
+    for (const code in set.shapes) if (code !== c.c) land += draw(set.shapes[code], cx, cy, rx, ry);
+    return [land, draw(world.shapes[c.c] || [], cx, cy, rx, ry)];
   };
-  const DOT = `<path class="dot" d="M0 0h0"/>`;
   const box = el("span", "map");
   box.setAttribute("role", "img");
   box.setAttribute("aria-label", `Map: ${c.n} is in ${c.s}`);
   const view = { x: 0, y: 0, h };
   const OVER = live ? 3 : 1;   // how many times bigger than its window the picture is
   const frame = (v) => `${v.x - (v.h * ASPECT * OVER) / 2} ${v.y - (v.h * OVER) / 2} ${v.h * ASPECT * OVER} ${v.h * OVER}`;
-  // Live, the whole world is drawn, so it can be dragged anywhere (it was held to three times the first view,
-  // to save redrawing; Seb, 21 Dec 2026: wants to go anywhere, like a normal map).
-  box.innerHTML = `<svg viewBox="${frame(view)}" preserveAspectRatio="xMidYMid slice">${live ? paths(lon0, lat0, 1e9, 1e9) : paths(lon0, lat0, h * 1.6, h / 2 + 1)}${lens || !world.shapes[c.c] ? DOT : ""}</svg>`;
-  const svg = box.firstChild;
+  box.innerHTML = `<svg preserveAspectRatio="xMidYMid slice"><path class="land"/><path class="here"/>${lens || !world.shapes[c.c] ? `<path class="dot" d="M0 0h0"/>` : ""}</svg>`;
+  const svg = box.firstChild, [landPath, herePath] = svg.children;
+  // Draw the picture centred on v: only the land that picture covers, so it is quick wherever it is.
+  const picture = (v) => {
+    const [land, here] = paths(v.x, v.y, (v.h * ASPECT * OVER) / 2 + 1, (v.h * OVER) / 2 + 1, v.h);
+    landPath.setAttribute("d", land); herePath.setAttribute("d", here);
+    svg.setAttribute("viewBox", frame(v));
+  };
+  picture(view);
   let glass = null;
   if (lens) {
-    const [llon, llat, lh] = lens, lx = (llon - lon0) * k, ly = lat0 - llat;
+    const [llon, llat, lh] = lens, lx = (llon - lon0) * k, ly = lat0 - llat, [land, here] = paths(lx, ly, lh, lh, lh);
     glass = el("span", "lens");
-    glass.innerHTML = `<svg viewBox="${lx - lh / 2} ${ly - lh / 2} ${lh} ${lh}" preserveAspectRatio="xMidYMid slice">${paths(llon, llat, lh, lh)}</svg>`;
+    glass.innerHTML = `<svg viewBox="${lx - lh / 2} ${ly - lh / 2} ${lh} ${lh}" preserveAspectRatio="xMidYMid slice"><path class="land" d="${land}"/><path class="here" d="${here}"/></svg>`;
     box.append(glass);
   }
   if (!live) return box;
@@ -336,7 +381,7 @@ function miniMap(c, live) {
   };
   const drawAt = (v) => {   // draw the picture centred on v (the one thing here that repaints)
     Object.assign(drawn, v);
-    svg.setAttribute("viewBox", frame(drawn));
+    picture(drawn);
     if (glass) glass.hidden = view.h < lens[2] * 5;   // zoomed in far enough to see it without the lens
   };
   const settle = () => { clamp(); drawAt(view); svg.style.transform = ""; };
@@ -365,7 +410,11 @@ function miniMap(c, live) {
     const TAU = 320, u = scale(), end = { ...view }, from = { ...view };
     view.x -= vx * TAU * u; view.y -= vy * TAU * u; clamp();
     Object.assign(end, view); Object.assign(view, from);
-    drawAt({ x: (from.x + end.x) / 2, y: (from.y + end.y) / 2, h: view.h }); apply();
+    // Only if the glide would run off the picture already there (a small flick doesn't, and then nothing is redrawn until it stops).
+    const r = box.getBoundingClientRect(), z = drawn.h / view.h, ud = Math.min((drawn.h * ASPECT) / r.width, drawn.h / r.height);
+    const off = (v) => (r.width * OVER * z) / 2 - Math.abs((z * (drawn.x - v.x)) / ud) < r.width / 2 + 8 || (r.height * OVER * z) / 2 - Math.abs((z * (drawn.y - v.y)) / ud) < r.height / 2 + 8;
+    if (z !== 1 || off(end)) drawAt({ x: (from.x + end.x) / 2, y: (from.y + end.y) / 2, h: view.h });
+    apply();
     let last = performance.now();
     const step = (now) => {
       const dt = Math.min(50, now - last), f = Math.exp(-dt / TAU); last = now;
@@ -387,7 +436,7 @@ function miniMap(c, live) {
     const u = scale();
     if (fingers.size === 1) {
       travel += Math.hypot(e.clientX - was[0], e.clientY - was[1]);
-      if (!moved && travel < 8) return;   // a wobbly tap is still a tap
+      if (!moved && travel < 6) return;   // a wobbly tap is still a tap
       if (!moved) { moved = true; try { box.setPointerCapture(e.pointerId); } catch {} }
       view.x -= (e.clientX - was[0]) * u; view.y -= (e.clientY - was[1]) * u;
       trail.push([e.timeStamp, e.clientX, e.clientY]); if (trail.length > 12) trail.shift();
