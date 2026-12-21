@@ -16,6 +16,7 @@
   --bad: #b3261e;
   --good-bg: #dff2e6;
   --bad-bg: #fbe4e1;
+  --edge: rgb(16 27 45 / 0.16);
   --display: "Bricolage", "Arial Narrow", system-ui, sans-serif;
   --body: "Instrument", system-ui, -apple-system, "Segoe UI", sans-serif;
   --pad: 20px;      /* inside a card */
@@ -36,6 +37,7 @@
     --bad: #ff9a8f;
     --good-bg: #173a27;
     --bad-bg: #45221f;
+    --edge: rgb(255 255 255 / 0.14);
     color-scheme: dark;
   }
 }
@@ -97,7 +99,10 @@ input:focus-visible, select:focus-visible { border-color: var(--ink); outline-of
 main > section { background: var(--card); border-radius: var(--R); padding: var(--pad); }
 
 /* A flag keeps its own proportions: as tall as --h, unless that would make it wider than its box. */
-.flag { display: block; aspect-ratio: var(--ar); width: min(100%, calc(var(--h) * var(--ar))); height: auto; background: #fff; box-shadow: 0 0 0 1px rgb(127 137 153 / 0.28); }   /* a hairline, so a white or black edge doesn't vanish into the background; no shadow (it read as a dark outline) */
+/* Its edge is a hairline that only shows where it is needed: faint and dark on the light theme (so a white
+   edge, Japan's or Poland's, doesn't vanish), faint and light on the dark one (so a black edge, Belgium's or
+   Germany's, doesn't). Beside an edge that already stands out it can't be seen. No shadow. */
+.flag { display: block; aspect-ratio: var(--ar); width: min(100%, calc(var(--h) * var(--ar))); height: auto; background: #fff; box-shadow: 0 0 0 1px var(--edge); }
 /* The box a small flag sits centred in, whatever its shape. */
 .fbox { display: grid; place-items: center; width: 100%; height: 48px; }
 /* The stage: the one large thing on a card. Always the same size, so the blocks under it never move. */
