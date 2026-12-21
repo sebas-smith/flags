@@ -535,7 +535,9 @@ sync();
 // quiet moment (never in the middle of a question).
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   const had = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.register("sw.js").then((reg) => {
+  // "none": the browser's own cache (GitHub Pages lets it keep a file ten minutes) is skipped for sw.js and the
+  // list it loads, so a new version is never installed with an old list.
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((reg) => {
     // A home-screen app can sit open for days: look for a new version each time it comes back to the front.
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reg.update().catch(() => {}); });
   }, () => {});
