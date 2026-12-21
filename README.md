@@ -72,3 +72,29 @@ last changed and the newer one wins, so answers given offline on two devices mer
 
 Flag images: flagcdn.com (Flagpedia). Country data: mledoze/countries, ODbL. Scheduler: ts-fsrs 5.4.2, MIT.
 Fonts: Bricolage Grotesque and Instrument Sans, SIL Open Font License.
+
+## The database
+
+Firebase project `flags-sync` (Belgium), owned by the bot Google account that also owns four-guys-one-house's:
+https://console.firebase.google.com/project/flags-sync/database
+Free plan, with Gemini and Analytics switched off. Its rules (Realtime Database > Rules):
+
+```json
+{
+  "rules": {
+    "v1": {
+      "$code": {
+        ".read": "$code.length === 32",
+        ".write": "$code.length === 32",
+        "cards": { "$id": { ".validate": "$id.matches(/^[fn]_[a-z][a-z]$/) && newData.hasChildren(['t', 's', 'd'])" } },
+        "days": { "$day": { ".validate": "$day.matches(/^[0-9-]+$/) && newData.hasChildren(['t', 'n'])" } },
+        "meta": { ".validate": "newData.hasChildren(['t'])" },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}
+```
+
+Nothing above a code can be read, so codes can't be listed. Checked on 21 Dec 2026 with curl: the root, `/v1`
+and a short code are refused; a 32-character code reads and writes; a bad card id or an unknown key is refused.
