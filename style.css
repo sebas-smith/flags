@@ -173,8 +173,6 @@ main > .syncline { font-size: 0.8125rem; color: var(--muted); text-align: center
 @media (hover: none) { .choice kbd { display: none; } }
 
 .said { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 12px 16px; border-radius: var(--r); background: var(--bad-bg); text-wrap: balance; color: var(--bad); font-weight: 500; text-align: center; }
-.said .fbox { width: auto; height: 40px; flex: none; }
-.said .flag { width: calc(var(--h) * var(--ar)); }
 .good .said { background: var(--paper); color: var(--muted); }
 .tell { font-size: 1.0625rem; text-align: center; text-wrap: balance; max-width: 46ch; align-self: center; }
 .alikebox { border-top: 1px solid var(--line); padding-top: var(--gap); display: flex; flex-direction: column; gap: 12px; text-align: center; }

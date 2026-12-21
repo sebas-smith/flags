@@ -346,7 +346,9 @@ function feedback(cur, now) {
   if (cur.spelt) main.append(el("p", "said", `Close enough. It is spelt ${c.n}.`));
   if (cur.other) {
     const o = byCode.get(cur.other);
-    main.append(el("div", "said", el("span", "fbox", flag(o.c, 40, o.n)), el("span", null, cur.dir === "f" ? `You said ${o.n}` : `You picked ${o.n}`)));
+    // In words only. Its flag is shown once, at the bottom with the look-alikes: a third flag up here, next to
+    // the answer's, was confusing, most of all when the two look alike (Seb, 21 Dec 2026).
+    main.append(el("p", "said", cur.dir === "f" ? `You said ${o.n}` : `You picked ${o.n}`));
   } else if (!cur.ok && cur.typed) main.append(el("p", "said", `You typed "${cur.typed}".`));
   main.append(infoCard(c, cur));
 
@@ -354,7 +356,8 @@ function feedback(cur, now) {
   // question still to come. The note on how to tell the set apart names all of its members, so it waits until
   // every one of them has been met. (All flags shows everything; that is for looking things up.)
   const met = (code) => !!store.cards[cid("f", code)];
-  const alike = c.sim.filter(met).sort((a, b) => (b === cur.other) - (a === cur.other)).slice(0, 4);
+  // The country that was said instead comes first, whether or not it is one of the usual look-alikes.
+  const alike = [...new Set([cur.other, ...c.sim])].filter((code) => code && met(code)).slice(0, 4);
   const g = c.g.map((i) => groups[i]).filter((g) => g.codes.every(met)).find((g) => !cur.other || g.codes.includes(cur.other));
   if (alike.length) main.append(el("div", "alikebox", el("p", "eyebrow", "Don't confuse with"), alikeRow(alike), g && el("p", "groupnote", g.note)));
   // Whatever this screen names besides the answer is kept off the next card.
