@@ -128,7 +128,9 @@ button.infocard:active { transform: scale(0.985); }
 .map .land { fill: color-mix(in srgb, var(--muted) 34%, var(--well)); stroke: var(--well); stroke-width: 0.75; vector-effect: non-scaling-stroke; }
 .map .here { fill: var(--signal); stroke: var(--ink); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .map .dot { fill: none; stroke: var(--mark); stroke-width: 9; stroke-linecap: round; vector-effect: non-scaling-stroke; }   /* a point that stays the same size at any zoom */
-.map.live { touch-action: none; }   /* two fingers zoom it, one drags it; the page doesn't scroll here */
+.map.live { touch-action: none; }
+.map.live { overflow: hidden; }
+.map.live > svg { inset: -100%; width: 300%; height: 300%; will-change: transform; }   /* three times its window, so a drag has picture to slide into */   /* two fingers zoom it, one drags it; the page doesn't scroll here */
 /* A country too small to see: a round, magnified view of it in the corner. */
 .lens { position: absolute; top: 10px; right: 10px; height: 46%; max-height: 132px; aspect-ratio: 1; border-radius: 50%; overflow: hidden; background: var(--well); box-shadow: 0 0 0 2px var(--mark), 0 4px 14px -4px rgb(0 0 0 / 0.45); pointer-events: none; }
 .lens[hidden] { display: none; }
