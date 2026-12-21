@@ -413,16 +413,36 @@ function miniMap(c, live) {
     const f = 1 - view.h / before; view.x += ox * f; view.y += oy * f;
   };
   const fingers = new Map();
-  let moved = false, travel = 0, queued = 0, glide = 0, trail = [];
-  const later = () => { if (!queued) queued = requestAnimationFrame(() => { queued = 0; apply(); }); };
+  let moved = false, travel = 0, queued = 0, glide = 0, trail = [], shownAt = 0, frameMs = 1000 / 60;
+  const later = () => {
+    if (!queued) queued = requestAnimationFrame((now) => {
+      queued = 0;
+      if (now - shownAt > 3 && now - shownAt < 40) frameMs = now - shownAt;   // how long this screen's frames are (8ms at 120 a second)
+      shownAt = now; apply();
+    });
+  };
   // Let go of a drag while still moving and the map carries on at that speed and slows to a stop, as maps do.
+  // The glide has to pick up exactly where the drag left off: the frame after the last one the finger moved
+  // in shows one frame's worth of glide, and so on, with no frame standing still and none making up for lost
+  // time. Either shows as a small catch on letting go (Seb felt it, 21 Dec 2026). So it is timed from when the
+  // drag was last painted, in whole frames, and not from when the lift happened to arrive.
   const fling = (vx, vy) => {   // px per ms
     const TAU = 400;
-    let last = performance.now();
-    const step = (now) => {
-      const dt = Math.max(0, Math.min(50, now - last)), f = Math.exp(-dt / TAU), u = scale(); last = now;
+    const advance = (dt) => {
+      if (!box.clientWidth) { vx = vy = 0; return; }   // the card was turned over mid-glide: stop where it is
+      const f = Math.exp(-dt / TAU), u = scale();
       view.x -= vx * u * TAU * (1 - f); view.y -= vy * u * TAU * (1 - f); vx *= f; vy *= f;
       apply();
+    };
+    let last;
+    if (queued) last = null;   // the finger's last movement is still to be painted, in the coming frame: the glide starts the frame after
+    else if (performance.now() - shownAt > frameMs * 0.6) {   // that frame has gone by: this one is the glide's first
+      advance(frameMs);
+      last = shownAt + Math.max(1, Math.round((performance.now() - shownAt) / frameMs)) * frameMs;
+    } else last = shownAt;     // painted in this very frame
+    const step = (now) => {
+      if (last !== null) advance(Math.max(0, Math.min(64, now - last)));
+      last = now;
       glide = Math.hypot(vx, vy) > 0.02 ? requestAnimationFrame(step) : 0;
     };
     glide = requestAnimationFrame(step);
@@ -442,7 +462,9 @@ function miniMap(c, live) {
       if (!moved && travel < 6) return;   // a wobbly tap is still a tap
       if (!moved) { moved = true; try { box.setPointerCapture(e.pointerId); } catch {} }
       view.x -= (e.clientX - was[0]) * u; view.y -= (e.clientY - was[1]) * u;
-      trail.push([e.timeStamp, e.clientX, e.clientY]); if (trail.length > 12) trail.shift();
+      // Every position the finger reported, not just the one a frame: a truer speed for the glide.
+      for (const p of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) trail.push([p.timeStamp, p.clientX, p.clientY]);
+      if (trail.length > 40) trail.splice(0, trail.length - 40);
     } else if (fingers.size === 2) {
       trail = [];
       const other = [...fingers].find(([id]) => id !== e.pointerId)[1];
@@ -456,11 +478,12 @@ function miniMap(c, live) {
   const lift = (e) => {
     if (!fingers.delete(e.pointerId) || fingers.size) { trail = []; return; }
     if (!moved || e.type !== "pointerup") return;
-    // How fast it was going over its last tenth of a second; a finger that had stopped before lifting doesn't fling.
-    const t = e.timeStamp, a = trail.find((p) => t - p[0] <= 100), b = trail[trail.length - 1];
-    if (a && b && b[0] - a[0] >= 16 && t - b[0] < 60) {
+    // How fast it was going over its last 70ms, so the glide starts at the finger's own speed; a finger that had
+    // stopped before lifting doesn't fling.
+    const b = trail[trail.length - 1], a = b && trail.find((p) => b[0] - p[0] <= 70);
+    if (a && b[0] - a[0] >= 12 && e.timeStamp - b[0] < 60) {
       const vx = (b[1] - a[1]) / (b[0] - a[0]), vy = (b[2] - a[2]) / (b[0] - a[0]);
-      if (Math.hypot(vx, vy) > 0.25) fling(vx, vy);
+      if (Math.hypot(vx, vy) > 0.2) fling(vx, vy);
     }
   };
   box.addEventListener("pointerup", lift); box.addEventListener("pointercancel", lift);
