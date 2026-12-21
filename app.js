@@ -317,10 +317,10 @@ function infoCard(c, state) {
 }
 
 // A row of small flags with their names, each in a box the same size.
-function alikeRow(codes, press) {
+function alikeRow(codes, press, said) {
   const row = el("div", "alike");
   for (const code of codes) {
-    const item = press ? button("alikeitem", null, () => press(code)) : el("div", "alikeitem");
+    const item = press ? button("alikeitem", null, () => press(code)) : el("div", "alikeitem" + (code === said ? " wrong" : ""));
     item.append(el("span", "fbox", flag(code, 44, "")), el("span", null, byCode.get(code).n));
     row.append(item);
   }
@@ -335,35 +335,33 @@ function feedback(cur, now) {
   // The strip says how it went and when the flag comes round again: one line, not two.
   const verdict = strip(tone, cur.ok ? "Correct" : cur.fresh ? "New flag" : "Incorrect");
   if (cur.ok) verdict.insertAdjacentHTML("afterbegin", TICK);
-  verdict.append(el("span", "later", rec.s === 2 ? `next in ${span(rec.d - now)}` : `back in ${span(rec.d - now)}`));
-  // The flag stays exactly where it was in the question, at the size it was (the stage keeps the height it
-  // had), with the name straight under it: those two are the pair being learnt. Then what was said instead,
-  // then the card of things to glance at.
+  // After the dot: on a miss, what was said instead (its flag is at the bottom, see below); otherwise when the
+  // flag comes round again. A miss always comes back in ten minutes, so that isn't worth the space.
+  const o = cur.other && byCode.get(cur.other);
+  verdict.append(el("span", "later",
+    o ? (cur.dir === "f" ? `you said ${o.n}` : `you picked ${o.n}`)
+      : !cur.ok && cur.typed ? `you typed "${cur.typed}"`
+      : cur.spelt ? "check the spelling"
+      : rec.s === 2 ? `next in ${span(rec.d - now)}` : `back in ${span(rec.d - now)}`));
+
+  // The screen is always the same blocks in the same places: the flag (where it was in the question, at the
+  // size it was), the name straight under it, the card, and Next at the bottom. The one thing that comes and
+  // goes is a row of look-alikes above Next; the card gives it the room, and nothing else moves.
   const flagStage = stage(flag(c.c, 200, c.n));
   if (cur.keep) flagStage.style.setProperty("--keep", cur.keep + "px");
-  const main = body(flagStage, el("h1", "name", c.n));
+  const main = body(flagStage, el("h1", "name", c.n), infoCard(c, cur));
   out.append(verdict, main);
-  if (cur.spelt) main.append(el("p", "said", `Close enough. It is spelt ${c.n}.`));
-  if (cur.other) {
-    const o = byCode.get(cur.other);
-    // In words only. Its flag is shown once, at the bottom with the look-alikes: a third flag up here, next to
-    // the answer's, was confusing, most of all when the two look alike (Seb, 21 Dec 2026).
-    main.append(el("p", "said", cur.dir === "f" ? `You said ${o.n}` : `You picked ${o.n}`));
-  } else if (!cur.ok && cur.typed) main.append(el("p", "said", `You typed "${cur.typed}".`));
-  main.append(infoCard(c, cur));
 
-  // The look-alikes, but only the ones already met: naming a flag that hasn't come up yet would give away a
-  // question still to come. The note on how to tell the set apart names all of its members, so it waits until
-  // every one of them has been met. (All flags shows everything; that is for looking things up.)
+  // The row: the country that was said instead, first and marked, whether or not it is a usual look-alike and
+  // whether or not it has been met (it was asked for by name, so "what does that one look like, then?" gets
+  // an answer); then the usual look-alikes, but only ones already met, because naming a flag that hasn't come
+  // up yet would give away a question still to come. Just the flags and their names: no third flag beside the
+  // answer's and no paragraph on how they differ (Seb, 21 Dec 2026). All flags has the notes, for looking up.
   const met = (code) => !!store.cards[cid("f", code)];
-  // The country that was said instead always comes first, whether or not it is one of the usual look-alikes
-  // and whether or not it has been met: it was asked for by name, so its flag is the answer to "what does that
-  // one look like, then?". (It is kept off the next card, like everything else this row names.)
   const alike = [...new Set([cur.other, ...c.sim])].filter((code) => code && (code === cur.other || met(code))).slice(0, 4);
-  const g = c.g.map((i) => groups[i]).filter((g) => g.codes.every(met)).find((g) => !cur.other || g.codes.includes(cur.other));
-  if (alike.length) main.append(el("div", "alikebox", el("p", "eyebrow", "Don't confuse with"), alikeRow(alike), g && el("p", "groupnote", g.note)));
+  if (alike.length) main.append(el("div", "alikebox", el("p", "eyebrow", "Don't confuse with"), alikeRow(alike, null, cur.other)));
   // Whatever this screen names besides the answer is kept off the next card.
-  cur.shown = [...alike, cur.other].filter(Boolean);
+  cur.shown = alike;
 
   const next = button("btn primary", "Next", () => { session.last = cur.id; session.avoid = new Set(cur.shown); session.cur = null; render(); });
   next.dataset.focus = "";
@@ -443,7 +441,7 @@ function showDetail(code) {
     stage(flag(c.c, 150, `Flag of ${c.n}`)),
     el("h1", "name", c.n),
     infoCard(c, {}),
-    c.sim.length ? el("div", "alikebox", el("p", "eyebrow", "Don't confuse with"), alikeRow(c.sim.slice(0, 6), showDetail), ...c.g.map((i) => el("p", "groupnote", groups[i].note))) : null,
+    c.sim.length ? el("div", "alikebox", el("p", "eyebrow", "Don't confuse with"), alikeRow(c.sim.slice(0, 6), showDetail)) : null,
     el("div", "scheds", line("Flag to name: ", store.cards[cid("f", c.c)]), line("Name to flag: ", store.cards[cid("n", c.c)])));
   if (!d.open) d.showModal();
   d.scrollTop = 0;
