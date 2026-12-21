@@ -4,7 +4,7 @@
 //                        each flag are no longer shown: Seb, 21 Dec 2026, "I can see that")
 //   tools/why/*.json     why each flag looks the way it does, shown from the (i) button
 //   flags/<cc>.svg       the flag images (flagcdn.com), at their true proportions
-//   raw/world-110m.json  the world's outlines (world-atlas 2.0.2, from Natural Earth), for the locator map
+//   raw/world-50m.json   the world's outlines (world-atlas 2.0.2 countries-50m.json, from Natural Earth), for the locator map
 // Writes data/data.js (the countries in the order they are taught, and the groups), data/map.js (the outlines)
 // and sw-assets.js (the list
 // of files the service worker keeps for offline use, with a version that changes whenever any of them does).
@@ -103,11 +103,31 @@ function ratio(code) {
 
 // ---- The locator map ----
 // The outlines come as TopoJSON: shared border lines ("arcs") stored once as steps from point to point. Each
-// country is rebuilt as polygons of [lon, lat] rings. 30 of the 197 are too small to have an outline at this
-// scale (Malta, Singapore, the island states); the page marks those with a ring at their position instead.
-const topo = read("raw/world-110m.json");
+// country is rebuilt as polygons of [lon, lat] rings. This is the 1:50m set (the 1:110m one had no outline for
+// 30 of the 197, and coarse ones for the rest); only Tuvalu is too small for it. Each arc is thinned first
+// (points that sit within TOL degrees of the line between their neighbours are dropped), which keeps borders
+// matching because two countries share the one arc, and keeps the file to about a third of the full detail.
+const topo = read("raw/world-50m.json");
+const TOL = 0.03;
 const [sx, sy] = topo.transform.scale, [tx, ty] = topo.transform.translate;
-const arcs = topo.arcs.map((arc) => { let x = 0, y = 0; return arc.map(([dx, dy]) => [(x += dx) * sx + tx, (y += dy) * sy + ty]); });
+const thin = (pts) => {
+  if (pts.length < 8) return pts;
+  const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
+  const closed = pts[0][0] === pts[pts.length - 1][0] && pts[0][1] === pts[pts.length - 1][1];
+  const stack = closed ? [[0, pts.length >> 1], [pts.length >> 1, pts.length - 1]] : [[0, pts.length - 1]];
+  if (closed) keep[pts.length >> 1] = 1;
+  while (stack.length) {
+    const [a, b] = stack.pop(), [ax, ay] = pts[a], [bx, by] = pts[b], dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy);
+    let far = -1, most = TOL;
+    for (let i = a + 1; i < b; i++) {
+      const d = len ? Math.abs(dy * (pts[i][0] - ax) - dx * (pts[i][1] - ay)) / len : Math.hypot(pts[i][0] - ax, pts[i][1] - ay);
+      if (d > most) { most = d; far = i; }
+    }
+    if (far > 0) { keep[far] = 1; stack.push([a, far], [far, b]); }
+  }
+  return pts.filter((_, i) => keep[i]);
+};
+const arcs = topo.arcs.map((arc) => { let x = 0, y = 0; return thin(arc.map(([dx, dy]) => [(x += dx) * sx + tx, (y += dy) * sy + ty])); });
 const ring = (list) => {
   const pts = [];
   for (const i of list) { const a = i < 0 ? [...arcs[~i]].reverse() : arcs[i]; pts.push(...(pts.length ? a.slice(1) : a)); }
@@ -119,25 +139,34 @@ for (const g of topo.objects.countries.geometries) {
   if (g.properties.name === "Antarctica") continue;
   const polys = (g.type === "Polygon" ? [g.arcs] : g.arcs).map((p) => p.map(ring));
   const code = g.properties.name === "Kosovo" ? "xk" : byNumber.get(g.id);   // Kosovo has no number in the file
-  if (code) shapes[code] = polys; else otherLand.push(...polys);
+  if (code) (shapes[code] ||= []).push(...polys); else otherLand.push(...polys);   // some countries come as more than one entry (Australia and its Ashmore reef)
 }
-// What the map shows for a country: [centre lon, centre lat, degrees of latitude from top to bottom, 1 if the
-// country is too small to see and needs a ring round it]. Centred on the country's usual centre point, and
-// tall enough to show the country with its surroundings, counting only the pieces near that centre (so France
-// isn't sized by French Guiana, nor the United States by Alaska).
+// What the map shows for a country: [centre lon, centre lat, degrees of latitude from top to bottom, lens].
+// Centred on the country's usual centre point, and tall enough to show the country with its surroundings,
+// counting only the pieces near that centre (so France isn't sized by French Guiana, nor the United States by
+// Alaska). A country whose biggest piece would be a speck at that height (Malta, Singapore, the island states)
+// gets a lens: [lon, lat, degrees of latitude] of a magnified view of that piece, shown in a corner of the map,
+// and the map is centred on that piece. (It used to get a ring round it; Seb, 21 Dec 2026: no circles, zoom
+// in or show a lens.)
 function mapView(c) {
-  const [lat, lon] = c.latlng, code = c.cca2.toLowerCase(), k = Math.cos((lat * Math.PI) / 180);
+  let [lat, lon] = c.latlng;
+  const code = c.cca2.toLowerCase(), k = Math.cos((lat * Math.PI) / 180);
   const near = (x) => x + Math.round((lon - x) / 360) * 360;   // the same longitude, counted on the centre's side of the world
-  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, big = null;
   for (const [outer] of shapes[code] || []) {
     const xs = outer.map((p) => near(p[0])), ys = outer.map((p) => p[1]);
     const a = Math.min(...xs), b = Math.max(...xs), lo = Math.min(...ys), hi = Math.max(...ys);
     if (Math.abs((a + b) / 2 - lon) > 28 || Math.abs((lo + hi) / 2 - lat) > 20) continue;
     x0 = Math.min(x0, a); x1 = Math.max(x1, b); y0 = Math.min(y0, lo); y1 = Math.max(y1, hi);
+    const dim = Math.max(hi - lo, (b - a) * k);
+    if (!big || dim > big.dim) big = { dim, lon: (a + b) / 2, lat: (lo + hi) / 2 };
   }
   const size = x1 > x0 ? Math.max(y1 - y0, ((x1 - x0) * k) / 1.5) : 0;
-  const h = Math.min(160, Math.max(40, size * 3.6));   // the country takes about a quarter of the height: enough round it to see where it is
-  return [+lon.toFixed(1), +lat.toFixed(1), +h.toFixed(1), size / h < 0.12 ? 1 : 0];
+  let h = Math.min(160, Math.max(16, size * 3.6));   // the country takes about a quarter of the height: enough round it to see where it is
+  let lens = 0;
+  if (big && big.dim / h < 0.05) { lens = [+big.lon.toFixed(2), +big.lat.toFixed(2), +Math.max(0.5, big.dim * 2.4).toFixed(2)]; lon = big.lon; lat = big.lat; }
+  if (lens || !big) h = Math.max(h, 44);   // a speck, or nothing to draw (Tuvalu): show enough of the region round it to say where it is
+  return [+lon.toFixed(2), +lat.toFixed(2), +h.toFixed(1), lens];
 }
 const flat = (polys) => polys.map((p) => p.map((r) => r.flatMap(([x, y]) => [+x.toFixed(2), +y.toFixed(2)])));
 fs.mkdirSync(path.join(root, "data"), { recursive: true });

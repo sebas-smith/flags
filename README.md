@@ -32,6 +32,11 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
   i turns it. The texts were written from memory, then all checked against Wikipedia (70 of 197 corrected;
   `tools/apply-why-fixes.mjs` puts a checker's corrections in). What is on the flag is not described.
 - **The flag keeps its place and size from question to answer.**
+- **The map** is drawn from Natural Earth's 1:50m outlines (every country but Tuvalu has a shape). There are
+  no rings: a country too small to see has a dot at its place and a round lens in the corner with it
+  magnified. On the answer screen two fingers zoom the map and one drags it (wheel and drag with a mouse); a
+  plain tap still turns the card, and nothing is added to the screen for it. In the All flags popup the map is
+  fixed, because the popup scrolls (Seb, 21 Dec 2026).
 - **Boxes set into a card** (the map card, a choice, a tile; not the main flag, which sits straight on the card with no box) use `--well`: in dark mode a shade
   lighter than the card, because darker read as a black slab behind the flag (Seb, 21 Dec 2026).
 - **Look-alikes are taught together**: twins (Chad and Romania, Indonesia and Monaco) come up in the same lesson.
@@ -47,7 +52,7 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
 | `core.js` | The rules: reading a typed answer, which card is next, scheduling, merging two devices |
 | `config.js` | The address of the progress database |
 | `data/data.js` | The countries in teaching order, and the look-alike groups. Written by the build |
-| `data/map.js` | The world's outlines for the locator map. Written by the build from `raw/world-110m.json` |
+| `data/map.js` | The world's outlines for the locator map. Written by the build from `raw/world-50m.json`, thinned |
 | `flags/*.svg` | The flag images, from flagcdn.com |
 | `sw.js`, `sw-assets.js` | Keeps the site on the device for offline use. The build writes `sw-assets.js` and the `// version:` line in `sw.js` |
 | `tools/content.json` | The look-alike groups, checked against the images (its one-line "tells" are no longer shown) |

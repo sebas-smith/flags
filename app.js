@@ -258,19 +258,33 @@ function mark(cur, ok, extra) {
   render();
 }
 
-// Where the country is: a small map of its surroundings with the country lit up. The view is centred on the
-// country; land is drawn flat (longitude squeezed by the latitude, so shapes look right where the country is).
-// A country too small to see, or with no outline at this scale, gets a ring round its position.
-function miniMap(c) {
-  const [lon0, lat0, h, small] = c.mv, k = Math.cos((lat0 * Math.PI) / 180), w = h * 2.2;
-  const draw = (polys) => {
+// Where the country is: a map of its surroundings with the country lit up. Land is drawn flat, centred on the
+// country (longitude squeezed by its latitude, so shapes look right where the country is).
+// A country too small to see at that scale has a dot at its place and a lens in the corner: a round, magnified
+// view of it. No rings (Seb, 21 Dec 2026: the outline is clear enough, zoom in or use a lens for the tiny).
+// When `live`, two fingers zoom it and one drags it (a mouse: wheel and drag); a plain tap is left alone, so it
+// still turns the card. Nothing is added to the screen for this. Only the land that the furthest zoom out can
+// reach is drawn, once; a gesture just moves the window over it, which is what keeps it smooth.
+function ringBox(r) {   // how far the ring reaches, east-west counted from its first point so it is in one piece
+  if (r.b) return r.b;
+  let x = 0, lo = 0, hi = 0, s = r[1], n = r[1];
+  for (let i = 2; i < r.length; i += 2) {
+    x += r[i] - r[i - 2] - Math.round((r[i] - r[i - 2]) / 360) * 360;
+    if (x < lo) lo = x; else if (x > hi) hi = x;
+    if (r[i + 1] < s) s = r[i + 1]; else if (r[i + 1] > n) n = r[i + 1];
+  }
+  return (r.b = [lo, hi, s, n]);
+}
+function miniMap(c, live) {
+  const [lon0, lat0, h, lens] = c.mv, k = Math.cos((lat0 * Math.PI) / 180), ASPECT = 2.2;
+  const far = Math.min(170, h * 3);   // the furthest zoom out, in degrees of latitude
+  // The land within `rx` (sideways, in drawn units) and `ry` degrees of [lon, lat], as one path.
+  const draw = (polys, lon, lat, rx, ry) => {
     let d = "";
     for (const poly of polys) for (const r of poly) {
-      // Longitudes are counted from the centre of the view, and each point from the one before it, so a ring
-      // that reaches the far side of the world (Russia's far east, Fiji) is drawn in one piece and not as a
-      // line right across the map.
-      let x = r[0] + Math.round((lon0 - r[0]) / 360) * 360;
-      if (Math.abs(x - lon0) * k > w / 2 + 200 * k) continue;
+      const b = ringBox(r), x1 = r[0] + Math.round((lon - r[0]) / 360) * 360;
+      if ((x1 + b[0] - lon) * k > rx || (x1 + b[1] - lon) * k < -rx || b[2] - lat > ry || b[3] - lat < -ry) continue;
+      let x = x1;
       for (let i = 0; i < r.length; i += 2) {
         if (i) x += r[i] - r[i - 2] - Math.round((r[i] - r[i - 2]) / 360) * 360;
         d += (i ? "L" : "M") + ((x - lon0) * k).toFixed(2) + " " + (lat0 - r[i + 1]).toFixed(2);
@@ -279,15 +293,77 @@ function miniMap(c) {
     }
     return d;
   };
-  let land = draw(world.other);
-  for (const code in world.shapes) if (code !== c.c) land += draw(world.shapes[code]);
-  const here = world.shapes[c.c] ? draw(world.shapes[c.c]) : "";
+  const paths = (lon, lat, rx, ry) => {
+    let land = draw(world.other, lon, lat, rx, ry);
+    for (const code in world.shapes) if (code !== c.c) land += draw(world.shapes[code], lon, lat, rx, ry);
+    const here = draw(world.shapes[c.c] || [], lon, lat, rx, ry);
+    return `<path class="land" d="${land}"/>` + (here ? `<path class="here" d="${here}"/>` : "");
+  };
+  const DOT = `<path class="dot" d="M0 0h0"/>`;
   const box = el("span", "map");
   box.setAttribute("role", "img");
   box.setAttribute("aria-label", `Map: ${c.n} is in ${c.s}`);
-  box.innerHTML = `<svg viewBox="${-w / 2} ${-h / 2} ${w} ${h}" preserveAspectRatio="xMidYMid slice"><path class="land" d="${land}"/>`
-    + (here ? `<path class="here" d="${here}"/>` : `<circle class="here" r="${h * 0.012}"/>`)
-    + (small || !here ? `<circle class="ring" r="${h * 0.075}"/>` : "") + "</svg>";
+  const view = { x: 0, y: 0, h };
+  const frame = () => `${view.x - (view.h * ASPECT) / 2} ${view.y - view.h / 2} ${view.h * ASPECT} ${view.h}`;
+  const reach = live ? far : h;
+  box.innerHTML = `<svg viewBox="${frame()}" preserveAspectRatio="xMidYMid slice">${paths(lon0, lat0, reach * 1.6, reach / 2 + 1)}${lens || !world.shapes[c.c] ? DOT : ""}</svg>`;
+  const svg = box.firstChild;
+  let glass = null;
+  if (lens) {
+    const [llon, llat, lh] = lens, lx = (llon - lon0) * k, ly = lat0 - llat;
+    glass = el("span", "lens");
+    glass.innerHTML = `<svg viewBox="${lx - lh / 2} ${ly - lh / 2} ${lh} ${lh}" preserveAspectRatio="xMidYMid slice">${paths(llon, llat, lh, lh)}</svg>`;
+    box.append(glass);
+  }
+  if (!live) return box;
+
+  box.classList.add("live");
+  const near = lens ? Math.min(h / 8, lens[2] * 1.5) : h / 8;   // the closest zoom in
+  const apply = () => {
+    view.h = Math.min(far, Math.max(near, view.h));
+    const roomY = (far - view.h) / 2, roomX = roomY * ASPECT;
+    view.x = Math.min(roomX, Math.max(-roomX, view.x)); view.y = Math.min(roomY, Math.max(-roomY, view.y));
+    svg.setAttribute("viewBox", frame());
+    if (glass) glass.hidden = view.h < lens[2] * 5;   // zoomed in far enough to see it without the lens
+  };
+  // Drawn units for each pixel, and the drawn point under a pixel.
+  const scale = () => { const r = box.getBoundingClientRect(); return Math.min((view.h * ASPECT) / r.width, view.h / r.height); };
+  const zoomAt = (px, py, factor) => {
+    const r = box.getBoundingClientRect(), u = scale(), ox = (px - r.left - r.width / 2) * u, oy = (py - r.top - r.height / 2) * u;
+    const before = view.h; view.h = Math.min(far, Math.max(near, view.h * factor));
+    const f = 1 - view.h / before; view.x += ox * f; view.y += oy * f;
+  };
+  const fingers = new Map();
+  let moved = false, travel = 0, queued = 0;
+  const paint = () => { if (!queued) queued = requestAnimationFrame(() => { queued = 0; apply(); }); };
+  box.addEventListener("pointerdown", (e) => {
+    if (!fingers.size) { moved = false; travel = 0; }
+    fingers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (fingers.size > 1) moved = true;
+  });
+  box.addEventListener("pointermove", (e) => {
+    const was = fingers.get(e.pointerId);
+    if (!was) return;
+    const u = scale();
+    if (fingers.size === 1) {
+      travel += Math.hypot(e.clientX - was[0], e.clientY - was[1]);
+      if (!moved && travel < 8) return;   // a wobbly tap is still a tap
+      if (!moved) { moved = true; try { box.setPointerCapture(e.pointerId); } catch {} }
+      view.x -= (e.clientX - was[0]) * u; view.y -= (e.clientY - was[1]) * u;
+    } else if (fingers.size === 2) {
+      const other = [...fingers].find(([id]) => id !== e.pointerId)[1];
+      const d0 = Math.hypot(was[0] - other[0], was[1] - other[1]), d1 = Math.hypot(e.clientX - other[0], e.clientY - other[1]);
+      view.x -= ((e.clientX - was[0]) / 2) * u; view.y -= ((e.clientY - was[1]) / 2) * u;
+      if (d0 > 0 && d1 > 0) zoomAt((e.clientX + other[0]) / 2, (e.clientY + other[1]) / 2, d0 / d1);
+    }
+    fingers.set(e.pointerId, [e.clientX, e.clientY]);
+    paint();
+  });
+  const lift = (e) => fingers.delete(e.pointerId);
+  box.addEventListener("pointerup", lift); box.addEventListener("pointercancel", lift);
+  box.addEventListener("wheel", (e) => { e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(e.deltaY * 0.0015)); paint(); }, { passive: false });
+  // The click that ends a drag or a pinch isn't a tap: don't let it turn the card.
+  box.addEventListener("click", (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } });
   return box;
 }
 // Under the name: one card that fills the room left on the screen. Its front is the map with the capital and
@@ -300,9 +376,9 @@ function miniMap(c) {
 // The back also carries the look-alikes, when there are any, in a row under the explanation the way the capital
 // and region sit under the map. They were a block of their own above Next, which took room from the card
 // whenever it appeared; behind the tap the screen is the same every time (Seb, 21 Dec 2026).
-function infoCard(c, state, alike = [], said) {
+function infoCard(c, state, alike = [], said, live) {
   const fact = (label, value) => value && el("span", "fact", el("span", null, label), el("b", null, value));
-  const front = el("span", "front", miniMap(c), el("span", "facts", fact("Capital", c.cap), fact("Region", c.s)));
+  const front = el("span", "front", miniMap(c, live), el("span", "facts", fact("Capital", c.cap), fact("Region", c.s)));
   if (!c.w && !alike.length) return el("div", "infocard", front);
   const back = el("span", "back", el("span", "whybox", el("span", "why", c.w || "")));
   if (alike.length) back.append(el("span", "alikebox", el("span", "eyebrow", "Don't confuse with"), alikeRow(alike, null, said, "span")));
@@ -363,7 +439,7 @@ function feedback(cur, now) {
   cur.shown = alike;
   const flagStage = stage(flag(c.c, 200, c.n));
   if (cur.keep) flagStage.style.setProperty("--keep", cur.keep + "px");
-  out.append(verdict, body(flagStage, el("h1", "name", c.n), infoCard(c, cur, alike, cur.other)));
+  out.append(verdict, body(flagStage, el("h1", "name", c.n), infoCard(c, cur, alike, cur.other, true)));
 
   const next = button("btn primary", "Next", () => { session.last = cur.id; session.avoid = new Set(cur.shown); session.cur = null; render(); });
   next.dataset.focus = "";
@@ -443,7 +519,7 @@ function showDetail(code) {
     stage(flag(c.c, 150, `Flag of ${c.n}`)),
     el("h1", "name", c.n),
     infoCard(c, {}),
-    c.sim.length ? el("div", "alikebox", el("p", "eyebrow", "Don't confuse with"), alikeRow(c.sim.slice(0, 6), showDetail)) : null,
+    c.sim.length ? el("div", "alikebox", el("p", "eyebrow", "Don't confuse with"), alikeRow(c.sim.slice(0, 6), showDetail)) : "",   // "" and not null: replaceChildren would print the word
     el("div", "scheds", line("Flag to name: ", store.cards[cid("f", c.c)]), line("Name to flag: ", store.cards[cid("n", c.c)])));
   if (!d.open) d.showModal();
   d.scrollTop = 0;
