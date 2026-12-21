@@ -135,10 +135,49 @@ const ring = (list) => {
 };
 const byNumber = new Map(raw.map((c) => [c.ccn3, c.cca2.toLowerCase()]));
 const shapes = {}, otherLand = [];
-for (const g of topo.objects.countries.geometries) {
-  if (g.properties.name === "Antarctica") continue;
-  const polys = (g.type === "Polygon" ? [g.arcs] : g.arcs).map((p) => p.map(ring));
-  const code = g.properties.name === "Kosovo" ? "xk" : byNumber.get(g.id);   // Kosovo has no number in the file
+// The file follows who holds the ground; the map here follows the borders the UN recognises, since those are
+// the 197 countries being learnt (Seb spotted Cyprus without its north, 21 Dec 2026). So: Northern Cyprus is
+// part of Cyprus, Somaliland of Somalia, and Crimea (which the file gives to Russia) of Ukraine. Each piece is
+// joined on along the border the two share, so no line is left across the country.
+// Not put right: Morocco, which the file draws with most of Western Sahara and no line where the border runs.
+const geos = topo.objects.countries.geometries.map((g) => ({ name: g.properties.name, id: g.id, polys: (g.type === "Polygon" ? [g.arcs] : g.arcs).map((p) => p.map((r) => [...r])) }));
+const named = (name) => geos.find((g) => g.name === name);
+const arcBox = (list) => { const pts = list.flatMap((i) => arcs[i < 0 ? ~i : i]); return [Math.min(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[1]))]; };
+// Join polygon `piece` (one ring) onto whichever of `into`'s polygons it borders: drop the arcs they share and
+// run the rest of one ring into the rest of the other. False if they share no border, or it is in several stretches.
+function join(into, piece) {
+  const B = piece[0];
+  for (const poly of into.polys) {
+    const A = poly[0], shared = (list, other) => list.map((a) => other.includes(~a));
+    const sa = shared(A, B), sb = shared(B, A);
+    if (!sa.includes(true)) continue;
+    const rest = (list, flags) => {   // the arcs not shared, in order, starting just after the shared stretch
+      const n = list.length, start = flags.findIndex((f, i) => f && !flags[(i + 1) % n]);
+      const out = []; let gap = false;
+      for (let i = 1; i <= n; i++) { const at = (start + i) % n; if (flags[at]) gap = true; else if (gap) return null; else out.push(list[at]); }
+      return out;
+    };
+    const ra = rest(A, sa), rb = rest(B, sb);
+    if (!ra || !rb) return false;
+    poly[0] = [...ra, ...rb];
+    return true;
+  }
+  return false;
+}
+function give(fromName, toName, pick = () => true) {
+  const from = named(fromName), to = named(toName);
+  const moving = from.polys.filter((p) => pick(arcBox(p[0])));
+  from.polys = from.polys.filter((p) => !moving.includes(p));
+  for (const p of moving) { const joined = join(to, p); if (!joined) to.polys.push(p); console.log(`map: ${fromName}${pick.length ? " (part)" : ""} -> ${toName}, ${joined ? "joined along the border" : "added as a separate piece"}`); }
+  if (!moving.length) throw new Error(`nothing to move from ${fromName}`);
+}
+give("N. Cyprus", "Cyprus");
+give("Somaliland", "Somalia");
+give("Russia", "Ukraine", ([x0, x1, y0, y1]) => x0 > 32 && x1 < 37 && y0 > 44 && y1 < 46.5);   // Crimea
+for (const g of geos) {
+  if (g.name === "Antarctica" || !g.polys.length) continue;
+  const polys = g.polys.map((p) => p.map(ring));
+  const code = g.name === "Kosovo" ? "xk" : byNumber.get(g.id);   // Kosovo has no number in the file
   if (code) (shapes[code] ||= []).push(...polys); else otherLand.push(...polys);   // some countries come as more than one entry (Australia and its Ashmore reef)
 }
 // What the map shows for a country: [centre lon, centre lat, degrees of latitude from top to bottom, lens].

@@ -280,7 +280,7 @@ function ringBox(r) {   // how far the ring reaches, east-west counted from its 
 }
 function miniMap(c, live) {
   const [lon0, lat0, h, lens] = c.mv, k = Math.cos((lat0 * Math.PI) / 180), ASPECT = 2.2;
-  const far = Math.min(170, h * 3);   // the furthest zoom out, in degrees of latitude
+  const NORTH = 85, SOUTH = -60, HALF = 180 * k;   // the edges of the world that is drawn (no Antarctica), and half its width in drawn units
   // The land within `rx` (sideways, in drawn units) and `ry` degrees of [lon, lat], as one path.
   const draw = (polys, lon, lat, rx, ry) => {
     let d = "";
@@ -308,9 +308,10 @@ function miniMap(c, live) {
   box.setAttribute("aria-label", `Map: ${c.n} is in ${c.s}`);
   const view = { x: 0, y: 0, h };
   const OVER = live ? 3 : 1;   // how many times bigger than its window the picture is
-  const frame = () => `${view.x - (view.h * ASPECT * OVER) / 2} ${view.y - (view.h * OVER) / 2} ${view.h * ASPECT * OVER} ${view.h * OVER}`;
-  const reach = live ? far : h;
-  box.innerHTML = `<svg viewBox="${frame()}" preserveAspectRatio="xMidYMid slice">${paths(lon0, lat0, reach * 1.6, reach / 2 + 1)}${lens || !world.shapes[c.c] ? DOT : ""}</svg>`;
+  const frame = (v) => `${v.x - (v.h * ASPECT * OVER) / 2} ${v.y - (v.h * OVER) / 2} ${v.h * ASPECT * OVER} ${v.h * OVER}`;
+  // Live, the whole world is drawn, so it can be dragged anywhere (it was held to three times the first view,
+  // to save redrawing; Seb, 21 Dec 2026: wants to go anywhere, like a normal map).
+  box.innerHTML = `<svg viewBox="${frame(view)}" preserveAspectRatio="xMidYMid slice">${live ? paths(lon0, lat0, 1e9, 1e9) : paths(lon0, lat0, h * 1.6, h / 2 + 1)}${lens || !world.shapes[c.c] ? DOT : ""}</svg>`;
   const svg = box.firstChild;
   let glass = null;
   if (lens) {
@@ -324,16 +325,21 @@ function miniMap(c, live) {
   box.classList.add("live");
   const near = lens ? Math.min(h / 8, lens[2] * 1.5) : h / 8;   // the closest zoom in
   const drawn = { ...view };   // where the picture was last drawn; `view` is where the gesture has got to
-  const clamp = () => {
+  const clamp = () => {   // the window stays on the world
+    const r = box.getBoundingClientRect(), wide = Math.min(ASPECT, r.width / (r.height || 1));   // how many times wider than tall the window shows
+    const far = Math.max(h, Math.min(NORTH - SOUTH, (2 * HALF) / wide));   // the furthest zoom out: the whole world's height, or its width if that runs out first
     view.h = Math.min(far, Math.max(near, view.h));
-    const roomY = (far - view.h) / 2, roomX = roomY * ASPECT;
-    view.x = Math.min(roomX, Math.max(-roomX, view.x)); view.y = Math.min(roomY, Math.max(-roomY, view.y));
+    const w = view.h * wide, roomX = Math.max(0, HALF - w / 2);
+    view.x = Math.min(roomX, Math.max(-roomX, view.x));
+    const top = lat0 - NORTH + view.h / 2, bottom = lat0 - SOUTH - view.h / 2;
+    view.y = top > bottom ? (top + bottom) / 2 : Math.min(bottom, Math.max(top, view.y));
   };
-  const settle = () => {   // draw it where the gesture has got to
-    clamp(); Object.assign(drawn, view);
-    svg.setAttribute("viewBox", frame()); svg.style.transform = "";
+  const drawAt = (v) => {   // draw the picture centred on v (the one thing here that repaints)
+    Object.assign(drawn, v);
+    svg.setAttribute("viewBox", frame(drawn));
     if (glass) glass.hidden = view.h < lens[2] * 5;   // zoomed in far enough to see it without the lens
   };
+  const settle = () => { clamp(); drawAt(view); svg.style.transform = ""; };
   const apply = () => {    // slide and scale the picture already drawn
     clamp();
     const r = box.getBoundingClientRect(), u = Math.min((drawn.h * ASPECT) / r.width, drawn.h / r.height), z = drawn.h / view.h;
@@ -346,14 +352,32 @@ function miniMap(c, live) {
   const scale = () => { const r = box.getBoundingClientRect(); return Math.min((view.h * ASPECT) / r.width, view.h / r.height); };
   const zoomAt = (px, py, factor) => {
     const r = box.getBoundingClientRect(), u = scale(), ox = (px - r.left - r.width / 2) * u, oy = (py - r.top - r.height / 2) * u;
-    const before = view.h; view.h = Math.min(far, Math.max(near, view.h * factor));
+    const before = view.h; view.h *= factor; clamp();
     const f = 1 - view.h / before; view.x += ox * f; view.y += oy * f;
   };
   const fingers = new Map();
-  let moved = false, travel = 0, queued = 0, rest = 0;
+  let moved = false, travel = 0, queued = 0, rest = 0, glide = 0, trail = [];
   const paint = () => { if (!queued) queued = requestAnimationFrame(() => { queued = 0; apply(); }); };
+  // Let go of a drag while still moving and the map carries on and slows to a stop, as maps do. The picture is
+  // drawn once as the finger lifts, centred halfway to where the glide will end, so the glide itself needs no
+  // redrawing and stays smooth.
+  const fling = (vx, vy) => {   // px per ms
+    const TAU = 320, u = scale(), end = { ...view }, from = { ...view };
+    view.x -= vx * TAU * u; view.y -= vy * TAU * u; clamp();
+    Object.assign(end, view); Object.assign(view, from);
+    drawAt({ x: (from.x + end.x) / 2, y: (from.y + end.y) / 2, h: view.h }); apply();
+    let last = performance.now();
+    const step = (now) => {
+      const dt = Math.min(50, now - last), f = Math.exp(-dt / TAU); last = now;
+      view.x -= vx * u * TAU * (1 - f); view.y -= vy * u * TAU * (1 - f); vx *= f; vy *= f;
+      apply();
+      glide = Math.hypot(vx, vy) > 0.02 ? requestAnimationFrame(step) : (settle(), 0);
+    };
+    glide = requestAnimationFrame(step);
+  };
   box.addEventListener("pointerdown", (e) => {
-    if (!fingers.size) { moved = false; travel = 0; }
+    if (!fingers.size) { moved = false; travel = 0; trail = []; }
+    if (glide) { cancelAnimationFrame(glide); glide = 0; moved = true; }   // a touch on a gliding map stops it, and isn't a tap
     fingers.set(e.pointerId, [e.clientX, e.clientY]);
     if (fingers.size > 1) moved = true;
   });
@@ -366,7 +390,9 @@ function miniMap(c, live) {
       if (!moved && travel < 8) return;   // a wobbly tap is still a tap
       if (!moved) { moved = true; try { box.setPointerCapture(e.pointerId); } catch {} }
       view.x -= (e.clientX - was[0]) * u; view.y -= (e.clientY - was[1]) * u;
+      trail.push([e.timeStamp, e.clientX, e.clientY]); if (trail.length > 12) trail.shift();
     } else if (fingers.size === 2) {
+      trail = [];
       const other = [...fingers].find(([id]) => id !== e.pointerId)[1];
       const d0 = Math.hypot(was[0] - other[0], was[1] - other[1]), d1 = Math.hypot(e.clientX - other[0], e.clientY - other[1]);
       view.x -= ((e.clientX - was[0]) / 2) * u; view.y -= ((e.clientY - was[1]) / 2) * u;
@@ -375,7 +401,18 @@ function miniMap(c, live) {
     fingers.set(e.pointerId, [e.clientX, e.clientY]);
     paint();
   });
-  const lift = (e) => { fingers.delete(e.pointerId); if (!fingers.size && moved) { cancelAnimationFrame(queued); queued = 0; settle(); } };
+  const lift = (e) => {
+    if (!fingers.delete(e.pointerId) || fingers.size) { trail = []; return; }
+    if (!moved) return;
+    cancelAnimationFrame(queued); queued = 0;
+    // How fast it was going over its last tenth of a second; a finger that had stopped before lifting doesn't fling.
+    const t = e.timeStamp, a = trail.find((p) => t - p[0] <= 100), b = trail[trail.length - 1];
+    if (e.type === "pointerup" && a && b && b[0] - a[0] >= 16 && t - b[0] < 60) {
+      const vx = (b[1] - a[1]) / (b[0] - a[0]), vy = (b[2] - a[2]) / (b[0] - a[0]);
+      if (Math.hypot(vx, vy) > 0.25) return fling(vx, vy);
+    }
+    settle();
+  };
   box.addEventListener("pointerup", lift); box.addEventListener("pointercancel", lift);
   box.addEventListener("wheel", (e) => { e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(e.deltaY * 0.0015)); paint(); clearTimeout(rest); rest = setTimeout(settle, 150); }, { passive: false });
   // The click that ends a drag or a pinch isn't a tap: don't let it turn the card.

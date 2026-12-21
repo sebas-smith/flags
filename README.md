@@ -34,7 +34,10 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
 - **The flag keeps its place and size from question to answer.**
 - **The map** is drawn from Natural Earth's 1:50m outlines (every country but Tuvalu has a shape). There are
   no rings: a country too small to see has a dot at its place and a round lens in the corner with it
-  magnified. On the answer screen two fingers zoom the map and one drags it (wheel and drag with a mouse); a
+  magnified. The borders are the UN-recognised ones: the build moves Northern Cyprus into Cyprus, Somaliland into
+  Somalia and Crimea into Ukraine (the source follows who holds the ground); Morocco still includes most of
+  Western Sahara. On the answer screen two fingers zoom the map and one drags it anywhere in the world, and a
+  flick carries on and slows to a stop (wheel and drag with a mouse); a
   plain tap still turns the card, and nothing is added to the screen for it. In the All flags popup the map is
   fixed, because the popup scrolls (Seb, 21 Dec 2026).
 - **Boxes set into a card** (the map card, a choice, a tile; not the main flag, which sits straight on the card with no box) use `--well`: in dark mode a shade
