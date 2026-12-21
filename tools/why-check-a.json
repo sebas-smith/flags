@@ -1,0 +1,146 @@
+{
+  "checked": 95,
+  "fixes": {
+    "ad": {
+      "problem": "https://en.wikipedia.org/wiki/Flag_of_Andorra: blue and red are found on the French flag; red and yellow are Catalonia and the old County of Foix. The article does not give Spain as a colour source or tie the colours to the co-princes.",
+      "text": "Blue and red echo France, while yellow and red recall Catalonia and the old County of Foix. The central arms recall Andorra's two co-princes, the Bishop of Urgell and the French head of state. The motto means united virtue is stronger."
+    },
+    "at": {
+      "problem": "https://en.wikipedia.org/wiki/Flag_of_Austria: Leopold V legend is reported as legend, but the article says the origin of the red-white-red emblem has not been conclusively established (Babenberg link is likely, not certain).",
+      "text": "Legend says Duke Leopold V's white tunic was soaked in blood at the Siege of Acre in 1191, leaving a clean band where his belt had been. The colours are linked to the medieval arms of the Babenberg dukes, though their exact origin is uncertain."
+    },
+    "be": {
+      "problem": "https://en.wikipedia.org/wiki/Flag_of_Belgium: colours come from the arms of Brabant, but the vertical layout only \"may be based on\" the French flag, and stripes changed from horizontal to vertical on 23 January 1831, after the 1830 revolution.",
+      "text": "The colours come from the arms of the Duchy of Brabant, a gold lion with red claws on black. The upright stripes are thought to follow the French tricolour, and replaced horizontal stripes in 1831 after the revolution of 1830."
+    },
+    "bg": {
+      "problem": "https://en.wikipedia.org/wiki/Flag_of_Bulgaria: adopted in 1879 (Tarnovo Constitution, article 23). The article does not say it was modelled on the Russian flag; that link is a common but unsourced claim, so it is hedged.",
+      "text": "Adopted in 1879, soon after liberation from Ottoman rule, it is thought to be the Russian tricolour with the blue swapped for green. White is said to stand for peace, green for the land and red for the courage of its people."
+    },
+    "ch": {
+      "problem": "https://en.wikipedia.org/wiki/Flag_of_Switzerland: the article says the white cross was a field mark of Confederate troops and a Christian symbol; Schwyz flag only \"appears much like\" the later flag, not that the flag grew from it.",
+      "text": "The white cross was the field sign of the old Swiss Confederacy and is also a Christian symbol. The red field resembles Schwyz's flag. It is one of only two square national flags, and the Red Cross emblem reverses its colours in honour of Switzerland."
+    },
+    "dk": {
+      "problem": "https://en.wikipedia.org/wiki/Flag_of_Denmark: the cross design \"was subsequently adopted by other Nordic countries\" (Sweden, Norway, Finland, Iceland, Faroes); it does not say it inspired every Nordic flag.",
+      "text": "Legend says this flag fell from the sky during a battle in Estonia in 1219 and turned the fight for the Danes. It is thought to be the oldest national flag still in use, and its off-centre cross was later copied by other Nordic countries."
+    },
+    "fi": {
+      "problem": "https://en.wikipedia.org/wiki/Flag_of_Finland: \"according to tradition\" the design was by Topelius about 1860; the article does not say he suggested blue and white in 1862. Adopted 28 May 1918.",
+      "text": "Tradition credits the poet Zachris Topelius with the blue and white, for the lakes and sky and the snow of Finland. The sideways cross follows the other Nordic flags. It was adopted in 1918, soon after independence from Russia."
+    },
+    "ie": {
+      "problem": "https://en.wikipedia.org/wiki/Flag_of_Ireland: an Irish tricolour flew at Enniscorthy on 7 March 1848; Meagher presented it and explained the white in April 1848, not first flew it.",
+      "text": "Green stands for the Gaelic and Catholic tradition and orange for Protestant supporters of William of Orange, with white for lasting peace between them. Thomas Francis Meagher presented it in 1848, in the spirit of revolutionary France."
+    },
+    "xk": {
+      "problem": "https://en.wikipedia.org/wiki/Flag_of_Kosovo: \"The stars are officially meant to symbolize Kosovo's six major ethnic groups\"; contest rules excluded solely red and black (Albania) or red, blue and white (Serbia). Nothing about peace.",
+      "text": "Chosen in a 2007 design contest that ruled out red and black like Albania's flag and red, blue and white like Serbia's. The gold map shows the country's shape, and the six stars officially stand for its six main ethnic groups."
+    },
+    "lt": {
+      "problem": "https://en.wikipedia.org/wiki/Flag_of_Lithuania: flag adopted 25 April 1918 and restored on 18 November 1988, not 1989.",
+      "text": "Adopted in 1918 and restored in 1988. Yellow is commonly said to be the sun and prosperity, green the forests and hope, and red the blood shed for freedom. The colours were picked from those common in Lithuanian folk weaving."
+    },
+    "mc": {
+      "problem": "https://en.wikipedia.org/wiki/Flag_of_Monaco and https://en.wikipedia.org/wiki/Flag_of_Indonesia: they differ in shade of red and proportions (4:5 vs 2:3), not only shape; Monaco complained after Indonesian independence was recognised (complaint largely ignored), not specifically in 1945.",
+      "text": "Red and white are the heraldic colours of the Grimaldi family, who have ruled Monaco since the 1290s. It is almost identical to Indonesia's flag, which differs only in proportions and a slightly different red. Monaco complained, but was largely ignored."
+    },
+    "md": {
+      "problem": "https://en.wikipedia.org/wiki/Flag_of_Moldova: the aurochs head is on a shield on the eagle's chest, not under the eagle.",
+      "text": "It closely resembles Romania's flag because Moldovans and Romanians share a language and history. The emblem shows an eagle holding an Orthodox cross, with a shield on its chest bearing the aurochs head, the old symbol of Moldavia."
+    },
+    "nl": {
+      "problem": "https://en.wikipedia.org/wiki/Flag_of_the_Netherlands: red gradually replaced orange (1630 to 1660) \"as a sign of political change and growing dissociation of the Republic from the House of Orange\"; the faded dye story is only one popular explanation.",
+      "text": "It grew from the orange, white and blue flag of William of Orange, who led the revolt against Spain. Red gradually replaced orange in the 1600s, perhaps as orange dye faded or to break from the House of Orange. It is often called the oldest tricolour."
+    },
+    "pt": {
+      "problem": "https://en.wikipedia.org/wiki/Flag_of_Portugal: red and green were already the colours of the Republican Party after the 1891 uprising; the flag was adopted after the 5 October 1910 revolution.",
+      "text": "Green and red were the colours of the Republican Party, and the flag was adopted after the 1910 revolution ended the monarchy, replacing royal blue and white. The yellow sphere is a navigation instrument honouring the age of discovery."
+    },
+    "ro": {
+      "problem": "https://en.wikipedia.org/wiki/Flag_of_Romania: the colours appear on flags and arms of Romanian lands as far back as the 14th century; the first tricolour dates from 1834 and was used in 1848. The union of 1859 used horizontal stripes.",
+      "text": "The blue, yellow and red appear on old arms of Wallachia and Moldavia, and a tricolour was raised in the 1848 revolution. In 1989 people cut the communist emblem out of flags, leaving a hole. It is nearly identical to Chad's flag."
+    },
+    "ru": {
+      "problem": "https://en.wikipedia.org/wiki/Flag_of_Russia: Peter modelled the naval flag on a Dutch-built frigate's banner during his 1693 and 1694 visits to Arkhangelsk; the article does not say he was learning shipbuilding in the Netherlands.",
+      "text": "Tradition says Peter the Great based it on a Dutch flag in the 1690s, when he was building a Russian navy. Its white, blue and red later inspired the pan-Slavic colours used by many other Slavic nations."
+    },
+    "se": {
+      "problem": "https://en.wikipedia.org/wiki/Flag_of_Sweden: blue and yellow are Swedish colours at least since Magnus III's arms of 1275, earlier than the 1400s; the Danish influence on the cross is only \"most likely\"; the Eric IX legend is folklore.",
+      "text": "Blue and gold go back to the Swedish royal arms of the 1200s and 1300s, and the cross was most likely influenced by the Danish flag. Legend says King Eric IX saw a golden cross in the sky on a crusade in 1157, but that is folklore."
+    },
+    "si": {
+      "problem": "https://en.wikipedia.org/wiki/Flag_of_Slovenia: the colours derive from the arms of the Duchy of Carniola and are only \"considered\" pan-Slavic.",
+      "text": "The white, blue and red come from the arms of the Duchy of Carniola and also match the pan-Slavic colours. The shield shows Mount Triglav, with wavy lines for the sea and rivers, and three gold stars from the Counts of Celje, a powerful medieval family."
+    },
+    "va": {
+      "problem": "https://en.wikipedia.org/wiki/Flag_of_Vatican_City: Pius VII replaced red with white in 1808; the yellow and white bicolour was first used by the Papal States in 1825. Yellow and white became papal colours later than a flat 1808.",
+      "text": "Gold and silver stand for the keys of St Peter, said to be the keys to heaven given by Christ, shown with the papal crown. White joined papal colours in 1808 and the yellow and white flag dates from 1825. Like Switzerland's flag it is square."
+    },
+    "ar": {
+      "problem": "https://en.wikipedia.org/wiki/Flag_of_Argentina: the origin of the light blue and white is \"cannot be accurately established\"; the Sun of May is a replica of an engraving on the first Argentine coin of 1813 (the 25 May 1810 sun story is a legend).",
+      "text": "Sky blue and white were worn on cockades around the May Revolution of 1810 against Spain, though their exact origin is uncertain. The Sun of May, an Inca-style sun, recalls the sun said to have broken through the clouds over Buenos Aires on 25 May 1810."
+    },
+    "cl": {
+      "problem": "https://en.wikipedia.org/wiki/Flag_of_Chile: the article does not say the flag was modelled on the US flag, and gives the colour meanings as general interpretations (CIA World Factbook), not official ones.",
+      "text": "Adopted in 1817. The lone star is said to be a guide to progress and honour. Blue is usually read as the sky, white as the snow of the Andes and red as the blood shed for independence."
+    },
+    "cu": {
+      "problem": "https://en.wikipedia.org/wiki/Flag_of_Cuba: designed in 1849 by Miguel Teurbe Tolon alongside Narciso Lopez; the red triangle is \"a symbol of strength, constancy, and Mason influences\" and \"triangles are Masonic symbols for equality\"; the star recognises Lopez taking the first step towards freedom.",
+      "text": "Designed in 1849 by Narciso Lopez with the poet Miguel Teurbe Tolon. The three blue stripes are the three departments Cuba was then divided into, the red triangle recalls Masonic ideas of strength and equality, and the lone star marks a step towards freedom."
+    },
+    "dm": {
+      "problem": "https://en.wikipedia.org/wiki/Flag_of_Dominica: the cross represents the Trinity and Christianity; the three colours symbolise the native people, the fertile soil and the pure water, not the Trinity.",
+      "text": "The parrot is the sisserou, a national bird found only on Dominica. The ten stars stand for the island's ten parishes, and the cross stands for Christianity and the Holy Trinity, while its three colours stand for the native people, rich soil and clean water."
+    },
+    "do": {
+      "problem": "https://en.wikipedia.org/wiki/Flag_of_the_Dominican_Republic: the article gives the white cross as the peace and unity of the people; the Bible sits in the arms. Other sources read it as salvation, so hedged.",
+      "text": "The white cross is a Christian symbol, read as salvation or as peace and unity. The arms hold a Bible open at John 8:32, the truth shall make you free, and it is one of very few flags to show a Bible. It was designed by founding father Juan Pablo Duarte."
+    },
+    "fm": {
+      "problem": "https://en.wikipedia.org/wiki/Flag_of_the_Federated_States_of_Micronesia: the star arrangement is \"an echo of U.S. heraldic practice\"; the UN link is only that the 1962 Trust Territory flag used a blue based on the UN flag.",
+      "text": "The four stars are the four states: Chuuk, Kosrae, Pohnpei and Yap. The blue is the Pacific, and an earlier flag of the islands used UN blue because they were a United Nations trust territory run by the US."
+    },
+    "gd": {
+      "problem": "https://en.wikipedia.org/wiki/Flag_of_Grenada (and gov.gd, WorldAtlas, FOTW): the centre star is disputed; Wikipedia says it is Carriacou and Petite Martinique, FOTW and WorldAtlas say St George's, the official site only says seven parishes.",
+      "text": "The seven stars stand for the seven parishes, and the centre star is linked either to St George's, the capital, or to the sister islands of Carriacou and Petite Martinique. The nutmeg recalls Grenada's nickname, the Isle of Spice."
+    },
+    "kn": {
+      "problem": "https://en.wikipedia.org/wiki/Flag_of_Saint_Kitts_and_Nevis: \"The two stars on the black band symbolise the two islands as well as hope and liberty.\"",
+      "text": "Green is for the fertile land, yellow for sunshine, black for African heritage and red for the struggle against slavery and colonialism. The two stars stand for hope and liberty, and also for the two islands of St Kitts and Nevis."
+    },
+    "mh": {
+      "problem": "https://en.wikipedia.org/wiki/Flag_of_the_Marshall_Islands: the rising diagonal band is the equator, white is the Ratak (sunrise) chain and orange the Ralik (sunset) chain; the article does not say the band widens to show growth.",
+      "text": "The rising diagonal band is the Equator, split into white for the Ratak chain, the sunrise islands, and orange for the Ralik chain, the sunset islands. The star sits above it for the northern islands, and its 24 points are for the electoral districts."
+    },
+    "pg": {
+      "problem": "https://en.wikipedia.org/wiki/Flag_of_Papua_New_Guinea: \"Red and black have long been traditional colours of many Papua New Guinean tribes\"; local art is not mentioned.",
+      "text": "Designed in 1971 by Susan Karike, a 15-year-old schoolgirl, who won a national contest. The bird of paradise stands for the nation emerging, the stars are the Southern Cross, and red and black are traditional colours of many local tribes."
+    },
+    "sb": {
+      "problem": "https://en.wikipedia.org/wiki/Flag_of_the_Solomon_Islands: the colour meanings are not official designations, and the stars were meant to symbolise the provinces (Central, Western, Eastern, Malaita, Honiara capital). Adopted 18 November 1977.",
+      "text": "Blue is for the water, green for the land and yellow for sunshine and its rays. The five stars first stood for the five provinces the islands were split into when the flag was adopted in 1977, just before independence."
+    },
+    "sr": {
+      "problem": "https://en.wikipedia.org/wiki/Flag_of_Suriname: red is given as progress and hope on Wikipedia but progress and love in other sources; hedged. Adopted at independence on 25 November 1975 after a nationwide contest.",
+      "text": "Adopted at independence in 1975 after a national contest, to unite a mixed population. Green is for fertile land, white for justice and freedom, red for progress, and the yellow star for unity and a golden future."
+    },
+    "to": {
+      "problem": "https://en.wikipedia.org/wiki/Flag_of_Tonga: the king worked with Shirley Waldemar Baker; Prince Uelingatoni Ngu Tupoumalohi is credited as chief designer (Whitney Smith); Article 47 says the flag can never be altered.",
+      "text": "The red cross reflects the kingdom's Christian faith and the blood of Christ. King George Tupou I had the flag designed with the missionary Shirley Baker, and the 1875 constitution says it may never be altered."
+    },
+    "ve": {
+      "problem": "https://en.wikipedia.org/wiki/Flag_of_Venezuela: the seven stars were added later (not part of Miranda's 1806 design) for the seven signatory provinces; the eighth star was Bolivar's 1817 decree, restored in 2006.",
+      "text": "Yellow, blue and red come from Francisco de Miranda's 1806 flag, shared with Colombia and Ecuador. Seven stars stand for the provinces that declared independence in 1811, and an eighth was added in 2006 under Hugo Chavez, following an 1817 decree by Bolivar."
+    },
+    "vu": {
+      "problem": "https://en.wikipedia.org/wiki/Flag_of_Vanuatu: the boar's tusk is \"the symbol of customs and tradition but also prosperity\"; the namele leaves have 39 leaflets for the original 39 members of parliament.",
+      "text": "The Y follows the shape of the island chain. The curled boar's tusk is a symbol of tradition and prosperity, and the two crossed namele leaves stand for peace, their 39 leaflets for the original members of parliament."
+    },
+    "ws": {
+      "problem": "https://en.wikipedia.org/wiki/Flag_of_Samoa: the flag was approved in 1948 with four stars; the fifth star was added in 1949 (adopted 24 February 1949).",
+      "text": "The five stars are the Southern Cross, showing Samoa's place in the southern seas. Red is said to stand for courage, blue for freedom and white for purity. It was approved in 1948 with four stars under New Zealand, and the fifth star was added in 1949."
+    }
+  },
+  "unverified": []
+}
