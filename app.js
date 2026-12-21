@@ -270,7 +270,7 @@ function miniMap(c) {
   let land = draw(world.other);
   for (const code in world.shapes) if (code !== c.c) land += draw(world.shapes[code]);
   const here = world.shapes[c.c] ? draw(world.shapes[c.c]) : "";
-  const box = el("div", "map");
+  const box = el("span", "map");
   box.setAttribute("role", "img");
   box.setAttribute("aria-label", `Map: ${c.n} is in ${c.s}`);
   box.innerHTML = `<svg viewBox="${-w / 2} ${-h / 2} ${w} ${h}" preserveAspectRatio="xMidYMid slice"><path class="land" d="${land}"/>`
@@ -278,30 +278,28 @@ function miniMap(c) {
     + (small || !here ? `<circle class="ring" r="${h * 0.075}"/>` : "") + "</svg>";
   return box;
 }
-// Under the name: one card, the map on the left and the facts on the right. "Why this flag" turns the card over
-// to say why the flag looks the way it does, in the same space, so nothing else on the screen moves or resizes.
+// Under the name: one card that fills the room left on the screen. Its front is the map with the capital and
+// region in a row beneath; a tap anywhere on it turns it over to say why the flag looks the way it does, and a
+// tap turns it back. It turns in its own space, so nothing else on the screen moves or resizes.
 // (Earlier tries, all 21 Dec 2026: a popup, which covered the flag; an (i) beside the name opening a panel,
-// which squeezed the flag; the map sharing the flag's box, which moved the flag.)
+// which squeezed the flag; the map sharing the flag's box, which moved the flag; a small two-column card with a
+// "Why this flag" button, which was cramped. Seb liked the tap to turn it, and wanted no (i) and no hint: as
+// clean as possible.)
 function infoCard(c, state) {
-  const fact = (label, value) => value && el("p", "fact", el("span", null, label), el("b", null, value));
-  const facts = el("div", "facts", fact("Capital", c.cap), fact("Region", c.s));
-  const front = el("div", "front", miniMap(c), facts);
-  const card = el("div", "infocard", front);
-  if (!c.w) return card;
-  const back = el("button", "back", el("span", "why", c.w), el("span", "hint", "Tap to go back to the map"));
-  back.type = "button";
-  const more = button("more", null, () => turn(true));
-  more.append(el("span", "i", "i"), "Why this flag");
-  facts.append(more);
-  card.append(back);
+  const fact = (label, value) => value && el("span", "fact", el("span", null, label), el("b", null, value));
+  const front = el("span", "front", miniMap(c), el("span", "facts", fact("Capital", c.cap), fact("Region", c.s)));
+  if (!c.w) return el("div", "infocard", front);
+  const back = el("span", "back", el("span", "why", c.w));
+  const card = button("infocard", null, () => turn(!state.why));
+  card.append(front, back);
   function turn(over) {
     state.why = over;
     front.hidden = over; back.hidden = !over;
-    // The keyboard goes back to Next (or to the button that turns the card), so Enter still moves on.
-    ($("main").querySelector("[data-focus]") || (over ? back : more)).focus({ preventScroll: true });
+    card.setAttribute("aria-label", over ? `Why ${c.n}'s flag looks the way it does. ${c.w} Press to show the map.` : `Map, capital and region of ${c.n}. Press to read why the flag looks the way it does.`);
+    // The keyboard stays on Next, so Enter still moves on.
+    $("main").querySelector("[data-focus]")?.focus({ preventScroll: true });
   }
-  back.onclick = () => turn(false);
-  front.hidden = !!state.why; back.hidden = !state.why;
+  turn(!!state.why);
   card.turn = () => turn(!state.why);
   return card;
 }

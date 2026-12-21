@@ -100,26 +100,22 @@ main > section { background: var(--card); border-radius: var(--R); padding: var(
 .stage { position: relative; container-type: size; display: grid; place-items: center; height: 216px; padding: 24px; border-radius: var(--r); background: var(--paper); text-align: center; }
 /* On the stage and in a choice the flag also gives way to the height of its box, so it shrinks with it. */
 .stage .flag, .choice .flag { width: min(100cqw, calc(100cqh * var(--ar)), calc(var(--h) * var(--ar))); }
-/* Under the name: one card, map on the left, facts on the right. "Why this flag" turns it over in place. */
-.infocard { position: relative; flex: none; height: 160px; border-radius: var(--r); background: var(--paper); overflow: hidden; }
-.front { display: grid; grid-template-columns: 44% 1fr; height: 100%; }
+/* Under the name: one card. Front: the map, with the capital and region in a row beneath. A tap turns it over. */
+.infocard { position: relative; flex: none; display: block; width: 100%; height: 250px; padding: 0; border: 0; border-radius: var(--r); background: var(--paper); color: inherit; font: inherit; text-align: left; overflow: hidden; }
+button.infocard { cursor: pointer; }
+.front { display: flex; flex-direction: column; height: 100%; }
 .front[hidden], .back[hidden] { display: none; }
-.map { position: relative; min-width: 0; height: 100%; }
+.map { position: relative; display: block; flex: 1; min-height: 0; }
 .map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .map .land { fill: color-mix(in srgb, var(--muted) 34%, var(--paper)); stroke: var(--paper); stroke-width: 0.75; vector-effect: non-scaling-stroke; }
 .map .here { fill: var(--signal); stroke: var(--ink); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .map .ring { fill: none; stroke: var(--signal); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
-.facts { display: flex; flex-direction: column; justify-content: center; gap: 8px; min-width: 0; padding: 12px 14px; border-left: 1px solid var(--line); text-align: left; }
-.fact { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.facts { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 12px 16px; border-top: 1px solid var(--line); }
+.fact { display: flex; flex-direction: column; gap: 2px; min-width: 0; line-height: 1.25; }
 .fact span { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
-.fact b { font-weight: 600; overflow-wrap: anywhere; }
-.more { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; height: 36px; margin-top: 2px; padding: 0 14px 0 7px; border-radius: 18px; border: 1.5px solid var(--line); background: var(--card); font-size: 0.875rem; font-weight: 600; cursor: pointer; white-space: nowrap; transition: transform 0.08s, border-color 0.15s; }
-.more:hover { border-color: var(--ink); }
-.more:active { transform: scale(0.97); }
-.more .i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: var(--paper); font: italic 700 0.875rem/1 Georgia, "Times New Roman", serif; }
-.back { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 100%; padding: 10px 16px; border: 0; background: none; color: inherit; cursor: pointer; text-align: center; overflow-y: auto; }
-.why { font-size: 0.9375rem; line-height: 1.4; text-wrap: pretty; }
-.hint2, .back .hint { min-height: 0; margin: 0; font-size: 0.75rem; color: var(--muted); }
+.fact b { font-size: 1.0625rem; font-weight: 600; overflow-wrap: anywhere; }
+.back { display: grid; place-items: center; height: 100%; padding: 20px; overflow-y: auto; }
+.why { display: block; max-width: 44ch; font-size: 1.0625rem; line-height: 1.5; text-align: center; text-wrap: pretty; }
 /* The strip across the top of a card. */
 .strip { display: flex; align-items: center; justify-content: center; gap: 8px; height: 48px; margin: calc(-1 * var(--pad)) calc(-1 * var(--pad)) 0; padding: 0 var(--pad); border-bottom: 1px solid var(--line); font-size: 0.875rem; font-weight: 600; letter-spacing: 0.02em; color: var(--muted); text-align: center; }
 .strip.good { background: var(--good-bg); color: var(--good); border-color: transparent; font-size: 1rem; }
@@ -271,7 +267,9 @@ main > .legend { margin-top: -8px; }
   body.learning .body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   body.learning .body > * { flex-shrink: 0; }
   body.learning .body > .stage { flex: 1 1 216px; min-height: 96px; max-height: 216px; padding: 12px; }
-  body.learning .body > .infocard { flex: 0 1000 160px; min-height: 124px; }
+  /* The card takes whatever height is left over, so the screen is filled and never cramped. */
+  body.learning .body > .infocard { flex: 1 1000 220px; min-height: 150px; max-height: 340px; }
+  body.learning .feedback .body { gap: 14px; }
   /* After the answer the stage keeps the height it had in the question, so the flag doesn't move or change
      size. Only when the answer has more to show than fits (a miss with look-alikes to compare) does the card
      give up a little height, and then the stage. */

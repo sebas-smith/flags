@@ -20,12 +20,13 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
   The look-alikes shown are only ones already met, the note on a whole set waits until all of it has been
   met, and the next card is never a country the answer screen has just named: otherwise the answer screen
   gives away questions still to come (Seb noticed this on day one).
-- **The answer screen is the flag, the name straight under it, then one card to glance at**: a small map of
-  where the country is on the left; the capital, the region and "Why this flag" on the right. Nothing on it
-  is asked (map and capital cards may come later; Seb, 21 Dec 2026: flags only for now).
-- **"Why this flag" turns the card over** to say what the colours and symbols stand for and where the design
-  came from (`tools/why/*.json`), in the same space, so the flag never moves, shrinks or gets covered. The
-  texts were written from memory, then all checked against Wikipedia (70 of 197 corrected;
+- **The answer screen is the flag, the name straight under it, then one card to glance at**, which fills the
+  room that is left: a map of where the country is, with the capital and region in a row beneath. Nothing on
+  it is asked (map and capital cards may come later; Seb, 21 Dec 2026: flags only for now).
+- **A tap on the card turns it over** to say what the colours and symbols stand for and where the design came
+  from (`tools/why/*.json`); a tap turns it back. It turns in its own space, so the flag never moves, shrinks
+  or gets covered. There is no button or hint for it, on purpose (Seb: as clean as possible). On a keyboard,
+  i turns it. The texts were written from memory, then all checked against Wikipedia (70 of 197 corrected;
   `tools/apply-why-fixes.mjs` puts a checker's corrections in). What is on the flag is not described.
 - **The flag keeps its place and size from question to answer.** Only a miss with look-alikes to compare,
   on a phone, makes it smaller, so that everything still fits one screen.
