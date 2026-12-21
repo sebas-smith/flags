@@ -16,11 +16,13 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
   first has stuck, and a country's two cards never come up on the same day.
 - **Flag to name is typed**, with small slips let through but never one that lands on another country
   (Niger and Nigeria). **Name to flag** is "picture it, then pick" from six flags, the look-alikes first.
-- **Every answer shows the right flag, what was said instead, and how to tell it from its look-alikes.**
-  A wrong answer is named in words, and its flag is shown once, first among the look-alikes at the bottom
-  (never as a third flag beside the answer's). The other look-alikes shown are only ones already met, the
-  note on a whole set waits until all of it has been met, and the next card is never a country the answer screen has just named: otherwise the answer screen
-  gives away questions still to come (Seb noticed this on day one).
+- **Every answer shows the right flag, what was said instead, and the flags it gets confused with.**
+  A wrong answer is named in words in the strip ("Incorrect · you said Germany"), and its flag is shown once,
+  first and marked in the row of look-alikes at the bottom (never as a third flag beside the answer's). The
+  other look-alikes in the row are only ones already met, and the next card is never a country the row has
+  just named: otherwise the answer screen gives away questions still to come (Seb noticed this on day one).
+  The row is flags and names only; the notes on how a set differs are in All flags, for looking up. It is the
+  one block that comes and goes, and the card gives it the room, so the flag, the name and Next stay put.
 - **The answer screen is the flag, the name straight under it, then one card to glance at**, which fills the
   room that is left: a map of where the country is, with the capital and region in a row beneath. Nothing on
   it is asked (map and capital cards may come later; Seb, 21 Dec 2026: flags only for now).
