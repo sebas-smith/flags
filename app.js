@@ -1,6 +1,7 @@
 // The page: Today, the learning session, All flags, Progress and Settings. The rules live in core.js.
 import { DB } from "./config.js";
 import * as core from "./core.js";
+import world from "./data/map.js";
 const { countries, groups, byCode, cid, parts } = core;
 
 // ---- Progress, kept on this device (and in the database, see "Two devices" below) ----
@@ -244,20 +245,58 @@ function mark(cur, ok, extra) {
   render();
 }
 
-// The (i) in the corner of the stage: why this flag looks the way it does.
-function infoButton(c) {
-  const b = button("info", "i", () => showWhy(c, b));
+// The (i) beside the country's name: opens, in place under the name, why this flag looks the way it does. Neither
+// it nor what it opens ever covers the flag (Seb, 21 Dec 2026: a popup that hid the flag it was explaining made no sense).
+function infoButton(panel, opened) {
+  const b = button("info", "i", () => {
+    panel.hidden = !panel.hidden;
+    b.setAttribute("aria-expanded", !panel.hidden);
+    opened?.(!panel.hidden);
+    if (!panel.hidden) panel.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  });
   b.setAttribute("aria-label", "Why it looks like this");
+  b.setAttribute("aria-expanded", !panel.hidden);
   b.title = "Why it looks like this (press i)";
   return b;
 }
-function showWhy(c, from) {
-  const d = $("why"), close = button("btn primary", "Got it", () => d.close());
-  d.replaceChildren(el("p", "eyebrow", "Why it looks like this"), el("h2", "whyname", c.n), el("p", "why", c.w), close);
-  // Closing hands the keyboard back to Next, so Enter still moves on.
-  d.onclose = () => ($("main").querySelector("[data-focus]") || from)?.focus({ preventScroll: true });
-  d.showModal();
+
+// Where the country is: a small map of its surroundings with the country lit up. The view is centred on the
+// country; land is drawn flat (longitude squeezed by the latitude, so shapes look right where the country is).
+// A country too small to see, or with no outline at this scale, gets a ring round its position.
+function miniMap(c) {
+  const [lon0, lat0, h, small] = c.mv, k = Math.cos((lat0 * Math.PI) / 180), w = h * 2.2;
+  const draw = (polys) => {
+    let d = "";
+    for (const poly of polys) for (const r of poly) {
+      // Longitudes are counted from the centre of the view, and each point from the one before it, so a ring
+      // that reaches the far side of the world (Russia's far east, Fiji) is drawn in one piece and not as a
+      // line right across the map.
+      let x = r[0] + Math.round((lon0 - r[0]) / 360) * 360;
+      if (Math.abs(x - lon0) * k > w / 2 + 200 * k) continue;
+      for (let i = 0; i < r.length; i += 2) {
+        if (i) x += r[i] - r[i - 2] - Math.round((r[i] - r[i - 2]) / 360) * 360;
+        d += (i ? "L" : "M") + ((x - lon0) * k).toFixed(2) + " " + (lat0 - r[i + 1]).toFixed(2);
+      }
+      d += "Z";
+    }
+    return d;
+  };
+  let land = draw(world.other);
+  for (const code in world.shapes) if (code !== c.c) land += draw(world.shapes[code]);
+  const here = world.shapes[c.c] ? draw(world.shapes[c.c]) : "";
+  const box = el("div", "map");
+  box.setAttribute("role", "img");
+  box.setAttribute("aria-label", `Map: ${c.n} is in ${c.s}`);
+  box.innerHTML = `<svg viewBox="${-w / 2} ${-h / 2} ${w} ${h}" preserveAspectRatio="xMidYMid slice"><path class="land" d="${land}"/>`
+    + (here ? `<path class="here" d="${here}"/>` : `<circle class="here" r="${h * 0.012}"/>`)
+    + (small || !here ? `<circle class="ring" r="${h * 0.075}"/>` : "") + "</svg>";
+  return box;
 }
+// The answer's stage: two equal panes, the flag and where it is.
+function duo(c, h) {
+  return el("div", "stage duo", el("div", "pane", flag(c.c, h, c.n)), el("div", "pane", miniMap(c), el("span", "maplabel", c.s)));
+}
+const capital = (c) => c.cap && el("p", "where", "Capital: ", el("b", null, c.cap));
 
 // A row of small flags with their names, each in a box the same size.
 function alikeRow(codes, press) {
@@ -277,13 +316,17 @@ function feedback(cur, now) {
   const out = el("div", "feedback " + tone);
   const verdict = strip(tone, cur.ok ? (cur.fresh ? "Right first time" : "Right") : cur.fresh ? "New flag" : "Not this time");
   if (cur.ok) verdict.insertAdjacentHTML("afterbegin", TICK);
-  const main = body(stage(flag(c.c, 168, c.n), c.w && infoButton(c)), el("div", "who", el("h1", "name", c.n), el("p", "where", c.s)));
+  const why = el("p", "why", c.w);
+  why.hidden = !cur.why;
+  // The (i) sits beside the name, clear of the flag.
+  const main = body(duo(c, 168), el("div", "who", el("div", "namerow", el("h1", "name", c.n), c.w && infoButton(why, (open) => { cur.why = open; })), capital(c)));
   out.append(verdict, main);
   if (cur.spelt) main.append(el("p", "said", `Close enough. It is spelt ${c.n}.`));
   if (cur.other) {
     const o = byCode.get(cur.other);
     main.append(el("div", "said", el("span", "fbox", flag(o.c, 40, o.n)), el("span", null, cur.dir === "f" ? `You said ${o.n}, which is this one.` : `You picked ${o.n}.`)));
   } else if (!cur.ok && cur.typed) main.append(el("p", "said", `You typed "${cur.typed}".`));
+  if (c.w) main.append(why);
 
   // The look-alikes, but only the ones already met: naming a flag that hasn't come up yet would give away a
   // question still to come. The note on how to tell the set apart names all of its members, so it waits until
@@ -313,7 +356,7 @@ function feedback(cur, now) {
 // Number keys pick a flag; after an answer, i opens why the flag looks the way it does.
 addEventListener("keydown", (e) => {
   const cur = session?.cur;
-  if (!cur || e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]")) return;
+  if (!cur || e.ctrlKey || e.metaKey || e.altKey || $("detail").open) return;
   if (cur.phase === "done" && e.key.toLowerCase() === "i") { e.preventDefault(); $("main").querySelector(".info")?.click(); return; }
   if (cur.phase !== "choose") return;
   const n = +e.key;
@@ -369,8 +412,8 @@ function showDetail(code) {
   const line = (label, r) => el("p", "sched", el("b", null, label), !r ? "not started" : r.s === 2 ? `next review in ${span(Math.max(0, r.d - now))}` : "learning today");
   const close = button("quiet close", "Close", () => d.close());
   d.replaceChildren(close,
-    stage(flag(c.c, 150, `Flag of ${c.n}`)),
-    el("div", "who", el("h1", "name", c.n), el("p", "where", c.s)),
+    duo(c, 150),
+    el("div", "who", el("h1", "name", c.n), capital(c)),
     c.w && el("p", "why", c.w),
     c.sim.length ? el("div", "alikebox", el("p", "eyebrow", "Don't confuse with"), alikeRow(c.sim.slice(0, 6), showDetail), ...c.g.map((i) => el("p", "groupnote", groups[i].note))) : null,
     el("div", "scheds", line("Flag to name: ", store.cards[cid("f", c.c)]), line("Name to flag: ", store.cards[cid("n", c.c)])));
@@ -378,7 +421,7 @@ function showDetail(code) {
   d.scrollTop = 0;
 }
 // A tap outside the box closes it (the backdrop counts as the dialog itself, and so does its own padding).
-for (const id of ["detail", "why"]) $(id).addEventListener("click", (e) => {
+for (const id of ["detail"]) $(id).addEventListener("click", (e) => {
   const d = e.currentTarget, r = d.getBoundingClientRect();
   if (e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) d.close();
 });
@@ -481,7 +524,7 @@ function viewSettings() {
   out.push(erase);
 
   out.push(el("section", "set about", el("h2", null, "About"),
-    el("p", "help", "Reviews are timed by FSRS-6 (ts-fsrs), aiming for 9 in 10 remembered. Flag images come from flagcdn.com. Country names and regions come from the mledoze/countries dataset (ODbL).")));
+    el("p", "help", "Reviews are timed by FSRS-6 (ts-fsrs), aiming for 9 in 10 remembered. Flag images come from flagcdn.com. Country names, capitals and regions come from the mledoze/countries dataset (ODbL). The map outlines are Natural Earth's, by way of world-atlas.")));
   return out;
 }
 function exportFile() {

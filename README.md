@@ -20,8 +20,12 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
   The look-alikes shown are only ones already met, the note on a whole set waits until all of it has been
   met, and the next card is never a country the answer screen has just named: otherwise the answer screen
   gives away questions still to come (Seb noticed this on day one).
-- **An (i) on the answer says why the flag looks the way it does** (`tools/why/*.json`): what the colours and
-  symbols stand for and where the design came from. What is on the flag is not described; you can see it.
+- **An (i) beside the name says why the flag looks the way it does** (`tools/why/*.json`): what the colours
+  and symbols stand for and where the design came from. It opens in place and never covers the flag. What is
+  on the flag is not described; you can see it. The texts were written from memory and then checked against
+  Wikipedia by a second pass (`tools/apply-why-fixes.mjs` puts a checker's corrections in).
+- **The answer also shows, without asking anything, the capital and a small map of where the country is.**
+  These are there to be glanced at; map and capital cards may come later (Seb, 21 Dec 2026: flags only for now).
 - **Look-alikes are taught together**: twins (Chad and Romania, Indonesia and Monaco) come up in the same lesson.
 - **Ten new flags a day** (changeable in Settings), in order of region, starting with Europe. Reviews come
   before new flags, so a backlog holds new ones back.
@@ -35,6 +39,7 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
 | `core.js` | The rules: reading a typed answer, which card is next, scheduling, merging two devices |
 | `config.js` | The address of the progress database |
 | `data/data.js` | The countries in teaching order, and the look-alike groups. Written by the build |
+| `data/map.js` | The world's outlines for the locator map. Written by the build from `raw/world-110m.json` |
 | `flags/*.svg` | The flag images, from flagcdn.com |
 | `sw.js`, `sw-assets.js` | Keeps the site on the device for offline use. The build writes `sw-assets.js` and the `// version:` line in `sw.js` |
 | `tools/content.json` | The look-alike groups, checked against the images (its one-line "tells" are no longer shown) |
@@ -84,7 +89,8 @@ and pasting the sync link brings it back, which is why the link is worth keeping
 
 ## Sources
 
-Flag images: flagcdn.com (Flagpedia). Country data: mledoze/countries, ODbL. Scheduler: ts-fsrs 5.4.2, MIT.
+Flag images: flagcdn.com (Flagpedia). Country data: mledoze/countries, ODbL. Map outlines: Natural Earth
+(public domain), from world-atlas 2.0.2. Scheduler: ts-fsrs 5.4.2, MIT.
 Fonts: Bricolage Grotesque and Instrument Sans, SIL Open Font License.
 
 ## The database

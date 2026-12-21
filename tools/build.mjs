@@ -4,7 +4,9 @@
 //                        each flag are no longer shown: Seb, 21 Dec 2026, "I can see that")
 //   tools/why/*.json     why each flag looks the way it does, shown from the (i) button
 //   flags/<cc>.svg       the flag images (flagcdn.com), at their true proportions
-// Writes data/data.js (the countries in the order they are taught, and the groups) and sw-assets.js (the list
+//   raw/world-110m.json  the world's outlines (world-atlas 2.0.2, from Natural Earth), for the locator map
+// Writes data/data.js (the countries in the order they are taught, and the groups), data/map.js (the outlines)
+// and sw-assets.js (the list
 // of files the service worker keeps for offline use, with a version that changes whenever any of them does).
 import fs from "node:fs";
 import path from "node:path";
@@ -99,12 +101,56 @@ function ratio(code) {
   return +(p[2] / p[3]).toFixed(3);
 }
 
+// ---- The locator map ----
+// The outlines come as TopoJSON: shared border lines ("arcs") stored once as steps from point to point. Each
+// country is rebuilt as polygons of [lon, lat] rings. 30 of the 197 are too small to have an outline at this
+// scale (Malta, Singapore, the island states); the page marks those with a ring at their position instead.
+const topo = read("raw/world-110m.json");
+const [sx, sy] = topo.transform.scale, [tx, ty] = topo.transform.translate;
+const arcs = topo.arcs.map((arc) => { let x = 0, y = 0; return arc.map(([dx, dy]) => [(x += dx) * sx + tx, (y += dy) * sy + ty]); });
+const ring = (list) => {
+  const pts = [];
+  for (const i of list) { const a = i < 0 ? [...arcs[~i]].reverse() : arcs[i]; pts.push(...(pts.length ? a.slice(1) : a)); }
+  return pts;
+};
+const byNumber = new Map(raw.map((c) => [c.ccn3, c.cca2.toLowerCase()]));
+const shapes = {}, otherLand = [];
+for (const g of topo.objects.countries.geometries) {
+  if (g.properties.name === "Antarctica") continue;
+  const polys = (g.type === "Polygon" ? [g.arcs] : g.arcs).map((p) => p.map(ring));
+  const code = g.properties.name === "Kosovo" ? "xk" : byNumber.get(g.id);   // Kosovo has no number in the file
+  if (code) shapes[code] = polys; else otherLand.push(...polys);
+}
+// What the map shows for a country: [centre lon, centre lat, degrees of latitude from top to bottom, 1 if the
+// country is too small to see and needs a ring round it]. Centred on the country's usual centre point, and
+// tall enough to show the country with its surroundings, counting only the pieces near that centre (so France
+// isn't sized by French Guiana, nor the United States by Alaska).
+function mapView(c) {
+  const [lat, lon] = c.latlng, code = c.cca2.toLowerCase(), k = Math.cos((lat * Math.PI) / 180);
+  const near = (x) => x + Math.round((lon - x) / 360) * 360;   // the same longitude, counted on the centre's side of the world
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const [outer] of shapes[code] || []) {
+    const xs = outer.map((p) => near(p[0])), ys = outer.map((p) => p[1]);
+    const a = Math.min(...xs), b = Math.max(...xs), lo = Math.min(...ys), hi = Math.max(...ys);
+    if (Math.abs((a + b) / 2 - lon) > 28 || Math.abs((lo + hi) / 2 - lat) > 20) continue;
+    x0 = Math.min(x0, a); x1 = Math.max(x1, b); y0 = Math.min(y0, lo); y1 = Math.max(y1, hi);
+  }
+  const size = x1 > x0 ? Math.max(y1 - y0, ((x1 - x0) * k) / 1.5) : 0;
+  const h = Math.min(160, Math.max(40, size * 3.6));   // the country takes about a quarter of the height: enough round it to see where it is
+  return [+lon.toFixed(1), +lat.toFixed(1), +h.toFixed(1), size / h < 0.12 ? 1 : 0];
+}
+const flat = (polys) => polys.map((p) => p.map((r) => r.flatMap(([x, y]) => [+x.toFixed(2), +y.toFixed(2)])));
+fs.mkdirSync(path.join(root, "data"), { recursive: true });
+fs.writeFileSync(path.join(root, "data/map.js"),
+  "// Written by tools/build.mjs: don't edit by hand. Outlines as polygons of rings of lon, lat, lon, lat, ...\nexport default " +
+  JSON.stringify({ shapes: Object.fromEntries(Object.entries(shapes).map(([k, v]) => [k, flat(v)])), other: flat(otherLand) }).replace(/"([a-z]{2})":\[\[\[/g, "\n\"$1\":[[[") + ";\n");
+
 const countries = order.map((code) => {
   const c = byCode.get(code), CC = c.cca2;
   const name = NAME[CC] || c.name.common;
   const names = [name, c.name.common, c.name.official, ...(c.altSpellings || []).filter((a) => a.length > 3), ...(ALIASES[CC] || [])];
   return {
-    c: code, n: name, r: c.region, s: c.subregion, ar: ratio(code),
+    c: code, n: name, r: c.region, s: c.subregion, ar: ratio(code), cap: (c.capital || [])[0] || "", mv: mapView(c),
     a: [...new Set(names.map(norm).filter((a) => a && !(NOT[CC] || []).includes(a)))],
     w: why[code] || "",
     sim: lookalikes(code),
@@ -134,7 +180,7 @@ fs.writeFileSync(path.join(root, "data/data.js"),
 
 // Everything the page needs offline, and a version made from all of it.
 const files = [
-  "index.html", "style.css", "app.js", "core.js", "config.js", "data/data.js", "vendor/ts-fsrs.js", "manifest.webmanifest",
+  "index.html", "style.css", "app.js", "core.js", "config.js", "data/data.js", "data/map.js", "vendor/ts-fsrs.js", "manifest.webmanifest",
   ...fs.readdirSync(path.join(root, "fonts")).map((f) => "fonts/" + f),
   ...fs.readdirSync(path.join(root, "icons")).map((f) => "icons/" + f),
   ...countries.map((c) => `flags/${c.c}.svg`),

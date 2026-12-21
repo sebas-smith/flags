@@ -1,0 +1,146 @@
+{
+  "checked": 102,
+  "fixes": {
+    "ae": {
+      "problem": "Said the red band recalls plain red Gulf banners; the article only says the red stripe represents energy and the sacrifices of the people. The 19-year-old designer and the contest are right. Source: https://en.wikipedia.org/wiki/Flag_of_the_United_Arab_Emirates",
+      "text": "Uses the pan-Arab colours of the 1916 Arab Revolt. The red band next to the pole is said to stand for the energy and sacrifices of the people, and the design won a public competition in 1971 entered by a 19-year-old."
+    },
+    "cn": {
+      "problem": "Mao did not explain or design the flag (Zeng Liansong did); the four classes come from a Mao essay, and the article gives no reason for the stars pointing at the big one. Source: https://en.wikipedia.org/wiki/Flag_of_China",
+      "text": "Red stands for the communist revolution. The large star is the Communist Party. The four small stars were first described as four social classes in a Mao essay, and now stand for the people united under the Party."
+    },
+    "ge": {
+      "problem": "Article does not say the small crosses recall ancient Christian roots; it says the five crosses are sometimes read as the Five Holy Wounds or Christ and the four Evangelists. Source: https://en.wikipedia.org/wiki/Flag_of_Georgia_(country)",
+      "text": "Revived from a medieval Georgian banner and adopted in 2004 after the Rose Revolution. The large red cross is St George's, after the patron saint, and the five crosses together are read as Christ and the four Evangelists or the Five Holy Wounds."
+    },
+    "in": {
+      "problem": "Article gives green as faith and chivalry (some readings: the soil), not growth. Source: https://en.wikipedia.org/wiki/Flag_of_India",
+      "text": "Saffron stands for courage and sacrifice, white for truth and peace, and green for faith and chivalry, though some readings link green to the soil. The 24-spoke wheel comes from Ashoka's lion pillar at Sarnath and replaced Gandhi's spinning wheel in 1947."
+    },
+    "ir": {
+      "problem": "The 22 Allahu Akbar is only said to be reminiscent of 22 Bahman (citation needed in the article), so it should be hedged. Source: https://en.wikipedia.org/wiki/Flag_of_Iran",
+      "text": "Adopted after the 1979 revolution. The red emblem is a stylised word Allah that also looks like a tulip, a traditional symbol of martyrs. Allahu Akbar is written 22 times along the stripes, said to recall the revolution's date, 22 Bahman."
+    },
+    "iq": {
+      "problem": "Kufic rewrite was in 2004 (replacing Saddam handwriting); 2008 removed the three stars and corrected the spelling. Saddam added the takbir in January 1991 during the Gulf War. Current stripes come from the Arab Liberation Flag, so Arab Revolt colours is only true of the 1921 flag. Source: https://en.wikipedia.org/wiki/Flag_of_Iraq",
+      "text": "Uses the pan-Arab colours. Saddam Hussein added Allahu Akbar in January 1991, during the Gulf War. In 2004 it was rewritten in old Kufic script, partly because the earlier text was in Saddam's own handwriting."
+    },
+    "mm": {
+      "problem": "Article does not support echoing the 1943 State of Burma flag (it says the tricolour honours those of the independence struggle); official meanings differ: yellow unity/wisdom, green peace and fertility, red bravery, star purity. Source: https://en.wikipedia.org/wiki/Flag_of_Myanmar",
+      "text": "Adopted in 2010 under a new constitution. The yellow, green and red stripes recall the tricolours of the independence struggle. Officially, yellow is unity, green peace and fertile land, red bravery, and the white star purity."
+    },
+    "mn": {
+      "problem": "Red is lasting prosperity/thriving for eternity, not progress; yellow (Buddhism) was missing; \"wish the nation long life\" is an invented gloss. Source: https://en.wikipedia.org/wiki/Flag_of_Mongolia and https://en.wikipedia.org/wiki/Soyombo_symbol",
+      "text": "The golden Soyombo symbol was created in 1686 by the Buddhist monk Zanabazar, and stands for fire, sun, moon, earth and water. Blue is the eternal blue sky, red is lasting prosperity, and yellow is Buddhism."
+    },
+    "mv": {
+      "problem": "Article says green stands for peace and prosperity (coconut palms are on the emblem, not the flag); earliest flag was plain red; crescent and green panel came in the 1920s-30s. The ships claim is not in the article. Source: https://en.wikipedia.org/wiki/Flag_of_the_Maldives",
+      "text": "The earliest Maldivian flag was plain red, and red stands for the blood of national heroes. A crescent for Islam was added in the 1920s or 30s, along with a green panel that stands for peace and prosperity."
+    },
+    "np": {
+      "problem": "Himalayas/Hinduism-Buddhism meanings attach to the moon and sun, not the two pennants; pennants come from the two stacked pennons of rival branches of the ruling family. Source: https://en.wikipedia.org/wiki/Flag_of_Nepal",
+      "text": "Two stacked pennants, once flown by rival branches of the ruling family, make it the only non-rectangular national flag. The sun and moon are said to stand for Hinduism and Buddhism and for Nepal lasting as long as they do."
+    },
+    "ao": {
+      "problem": "Soviet link is only an observation (Whitney Smith) that the charge resembles the hammer and sickle; not \"modelled on\". Source: https://en.wikipedia.org/wiki/Flag_of_Angola",
+      "text": "Red and black come from the MPLA independence movement: red for blood shed in the struggle, black for Africa. The half cogwheel and machete stand for workers and peasants, and the star for progress. The emblem resembles the Soviet hammer and sickle."
+    },
+    "bw": {
+      "problem": "Zebra link is not in the article, only an informal reading elsewhere; hedge it. Source: https://en.wikipedia.org/wiki/Flag_of_Botswana",
+      "text": "Light blue stands for water, above all rain, echoing the national motto \"Pula\", which means rain. The black stripe edged in white shows people of different races living side by side. It is also often linked to the zebra, the national animal."
+    },
+    "cf": {
+      "problem": "Article says the star stands for a vibrant future, African unity, progress and tolerance, not \"a guide to independence\"; red is unity and shared blood of Africans and Europeans. Source: https://en.wikipedia.org/wiki/Flag_of_the_Central_African_Republic",
+      "text": "Barthélemy Boganda designed it to join France's blue and white with the pan-African green and yellow. The red stripe crossing them all stands for unity and the blood shared by Africans and Europeans, and the star for a hopeful future."
+    },
+    "dj": {
+      "problem": "Article says the layout and colours came from the FLCS flag; it does not say it was the LPAI flag. Source: https://en.wikipedia.org/wiki/Flag_of_Djibouti",
+      "text": "Light blue stands for the Somali people (the Issa), the sea and the sky, and green for the Afar people and the land. White is peace, and the red star is unity and the blood of independence martyrs. The layout comes from the FLCS independence flag."
+    },
+    "eg": {
+      "problem": "Article gives the Free Officers meanings as red for blood shed against colonial rule, white for purity of hearts, black for darkness overcome; the bloodless-revolution reading is common elsewhere, so hedge. Source: https://en.wikipedia.org/wiki/Flag_of_Egypt",
+      "text": "Pan-Arab colours from the 1952 revolution. Red is usually said to stand for the blood shed against colonial rule, white for purity or a bloodless revolution, black for the end of oppression. The golden eagle is the Eagle of Saladin."
+    },
+    "et": {
+      "problem": "Italy occupied Ethiopia 1936-41, so \"never colonised\" is too flat; article says the colours honour its resistance to foreign occupation. (Original also started with the country name.) Source: https://en.wikipedia.org/wiki/Flag_of_Ethiopia",
+      "text": "Its green, yellow and red, kept through Ethiopia's resistance to foreign rule, became the model for the pan-African colours across the continent. The blue disc with a star was added in 1996 and is said to stand for peace and the equality of its peoples."
+    },
+    "lr": {
+      "problem": "Article says the star represents the first independent republic in Africa; \"only free republic\" is not supported. Source: https://en.wikipedia.org/wiki/Flag_of_Liberia",
+      "text": "Modelled on the American flag because the country was settled by freed Black Americans. The 11 stripes honour the men who signed the 1847 Declaration of Independence, and the single star marks the first independent republic in Africa."
+    },
+    "ly": {
+      "problem": "The three-regions reading is only an echo of the regional flags, uncited; the designer family gave different meanings in 2011. Source: https://en.wikipedia.org/wiki/Flag_of_Libya",
+      "text": "First flown at independence in 1951, replaced by Gaddafi's plain green flag in 1977 and restored by the 2011 rebels. The red, black and green stripes are often said to echo the old flags of Fezzan, Cyrenaica and Tripolitania."
+    },
+    "ne": {
+      "problem": "Article says the meanings are common interpretations not confirmed officially; hope belongs to green, white is purity. Source: https://en.wikipedia.org/wiki/Flag_of_Niger",
+      "text": "Orange is usually read as the Sahara in the north, white as purity, and green as hope and the fertile south near the Niger River, though official meanings are unconfirmed. The orange disc is the sun. India's flag looks similar but is unrelated."
+    },
+    "ng": {
+      "problem": "The competition was set up in 1958 but Akinkunmi won in 1959; the article says the sun was removed by the committee after acceptance. Source: https://en.wikipedia.org/wiki/Flag_of_Nigeria",
+      "text": "Designed by Michael Taiwo Akinkunmi, a student, who won a national competition in 1959. Green stands for farming and white for peace and unity. His entry also had a red sun with rays on the white stripe, which the committee removed."
+    },
+    "so": {
+      "problem": "Article says blue was chosen in tribute to the UN, not copied from the UN flag. Source: https://en.wikipedia.org/wiki/Flag_of_Somalia",
+      "text": "Designed by Mohammed Awale Liban in 1954. The blue was chosen in tribute to the UN, which guided Somalia towards independence. The star's five points stand for the five regions where Somalis live, including Djibouti and parts of Ethiopia and Kenya."
+    },
+    "st": {
+      "problem": "Stars as the two islands is one reading (Whitney Smith says they represent the African population); red is equality (and independence), per the article. Source: https://en.wikipedia.org/wiki/Flag_of_S%C3%A3o_Tom%C3%A9_and_Pr%C3%ADncipe",
+      "text": "Based on the flag of the MLSTP independence party. The two black stars are said to stand for the two islands, São Tomé and Príncipe. Green is the lush plants, yellow the tropical sun and cocoa, and the red triangle equality and independence."
+    },
+    "td": {
+      "problem": "Article: blue is Lake Chad and Black African heritage, yellow the Sahara sands, red the bloodshed for independence; \"progress\" is not given. Hedged. Source: https://en.wikipedia.org/wiki/Flag_of_Chad",
+      "text": "Joins the French tricolour with pan-African colours. Blue is said to stand for the sky, hope and Lake Chad, yellow for the sun and Sahara sands, and red for the sacrifice for independence. It is almost identical to Romania's flag."
+    },
+    "tg": {
+      "problem": "Presidency meanings: green forests, farming and hope; yellow natural resources and faith; red blood for independence; white star peace and enlightenment. Entry misassigned hope and purity. Source: https://en.wikipedia.org/wiki/Flag_of_Togo",
+      "text": "Designed by artist Paul Ahyi. The five stripes stand for the five regions. Green is forests, farming and hope, yellow natural resources and faith, red the blood shed for independence, and the white star peace and enlightenment."
+    },
+    "ug": {
+      "problem": "Article never says the crane was the badge of soldiers; it was the main feature of the colonial badge (Protectorate Blue Ensign). Source: https://en.wikipedia.org/wiki/Flag_of_Uganda",
+      "text": "Based on the flag of the Uganda People's Congress, which led the country to independence. Black stands for the people, yellow for sunshine and red for brotherhood. The crowned crane was the main feature of the British colonial badge."
+    },
+    "zw": {
+      "problem": "Article says the star officially stands for the nation's aspirations (commonly read as socialism/communism), not flatly revolution. Source: https://en.wikipedia.org/wiki/Flag_of_Zimbabwe",
+      "text": "Uses the colours of the ruling party, ZANU-PF. The bird is the Zimbabwe Bird, a soapstone carving from the ruins of Great Zimbabwe, which gave the country its name. The white triangle is peace, and the red star officially the nation's aspirations."
+    },
+    "rw": {
+      "problem": "Article says the whole old flag had become associated with the genocide, not only its red. Source: https://en.wikipedia.org/wiki/Flag_of_Rwanda",
+      "text": "Adopted in 2001 to leave behind the old flag, which had become linked with the 1994 genocide. Blue stands for happiness and peace, yellow for economic growth, green for prosperity, and the sun for enlightenment."
+    },
+    "qa": {
+      "problem": "Article says maroon was standardised in 1936 (not 1949) and grew out of the purple dye tradition and a fading red dye; the \"set apart from Bahrain\" motive is not supported. Source: https://en.wikipedia.org/wiki/Flag_of_Qatar",
+      "text": "Maroon grew out of Qatar's purple dye tradition and was fixed as the standard in 1936, after a poor red dye kept fading in the sun. The nine points mark Qatar as the ninth reconciled emirate to sign treaties with Britain."
+    },
+    "sa": {
+      "problem": "Article says the sword stands for safety and justice and was added in 1921 by Abdulaziz Al Saud; it does not say the sword stands for the family. Source: https://en.wikipedia.org/wiki/Flag_of_Saudi_Arabia",
+      "text": "The Arabic text is the Islamic declaration of faith, and the sword, added in 1921 by the Al Saud king, stands for justice. Because the text is holy, the flag is never flown at half mast and reads correctly from both sides."
+    },
+    "sy": {
+      "problem": "Dated 1930 decree under the French mandate (early 1930s), independence flag from 1946; made official by the Constitutional Declaration of March 2025, not December 2024 (used de facto from 8 Dec 2024). Source: https://en.wikipedia.org/wiki/Flag_of_Syria",
+      "text": "Used under the French mandate from the early 1930s, it became the flag of independent Syria in 1946 and of the uprising against Assad from 2011. It was made official in March 2025. The three red stars first stood for three districts."
+    },
+    "th": {
+      "problem": "The white elephant flag dates from 1855 and a red flag with white stripes was used 1916-17; blue is mainly Saturday (the king's birth day) and also solidarity with the Allies. Source: https://en.wikipedia.org/wiki/Flag_of_Thailand",
+      "text": "Red, white and blue are said to stand for nation, religion and king. The stripes were adopted in 1917 in place of the old white elephant flag, and the blue is said to honour the king's Saturday birthday and Thailand's wartime allies."
+    },
+    "tm": {
+      "problem": "Five regions for the stars is attributed to a Russian vexillology centre; no official explanation exists, so hedge. Olive branches added 1997. Source: https://en.wikipedia.org/wiki/Flag_of_Turkmenistan",
+      "text": "The five carpet patterns next to the pole belong to the five main Turkmen tribes, as carpets are a national pride. Olive branches were added in 1997 for the country's neutrality, and the five stars are said to stand for its five regions."
+    },
+    "tl": {
+      "problem": "The 2002 constitution gives black as obscurantism to overcome, red as the struggle for liberation, white star as peace, yellow as national wealth; yellow as traces of colonialism was the 1975 meaning. Source: https://en.wikipedia.org/wiki/Flag_of_Timor-Leste",
+      "text": "First raised at the 1975 independence declaration and restored in 2002. Black stands for the obscurantism to be overcome, red for the struggle for liberation and the white star for peace. Yellow is national wealth, once read as colonial traces."
+    },
+    "uz": {
+      "problem": "Article says there is no official symbolism; stars represent provinces or months; Timur banner not in the article; red lines are the power of life. Source: https://en.wikipedia.org/wiki/Flag_of_Uzbekistan",
+      "text": "Blue recalls the sky, clear water and the Turkic peoples, white means peace and green means nature. Thin red lines stand for the power of life. The crescent marks a new nation, and the 12 stars are said to stand for provinces or months."
+    },
+    "vn": {
+      "problem": "Article lists the points as intellectuals, farmers, workers, entrepreneurs and soldiers; \"young people\" is not given. Source: https://en.wikipedia.org/wiki/Flag_of_Vietnam",
+      "text": "Red stands for revolution and bloodshed, and the five points of the yellow star are said to stand for workers, farmers, soldiers, intellectuals and traders. It began as the flag of a failed 1940 uprising in southern Vietnam."
+    }
+  },
+  "unverified": []
+}
