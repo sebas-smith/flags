@@ -418,7 +418,8 @@ function matches(c) { const q = core.norm(browse.find); return !q || core.norm(c
 function flagTile(c) {
   const b = button("ftile", null, () => showDetail(c.c));
   const st = status(c.c);   // a flag not met yet has no dot: most of the grid, at the start
-  b.append(st !== "none" && el("span", "dot " + st), el("span", "fbox", flag(c.c, 48, "")), el("span", "fname", c.n));
+  if (st !== "none") b.append(el("span", "dot " + st));
+  b.append(el("span", "fbox", flag(c.c, 48, "")), el("span", "fname", c.n));
   return b;
 }
 function listRegions() {
