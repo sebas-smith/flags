@@ -2,3 +2,4 @@ raw/fc/
 raw/png/
 raw/codes.txt
 __pycache__/
+*.stackdump

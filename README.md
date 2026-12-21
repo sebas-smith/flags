@@ -17,8 +17,9 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
 - **Flag to name is typed**, with small slips let through but never one that lands on another country
   (Niger and Nigeria). **Name to flag** is "picture it, then pick" from six flags, the look-alikes first.
 - **Every answer shows the right flag, what was said instead, and how to tell it from its look-alikes.**
-  The look-alikes shown are only ones already met, the note on a whole set waits until all of it has been
-  met, and the next card is never a country the answer screen has just named: otherwise the answer screen
+  A wrong answer is named in words, and its flag is shown once, first among the look-alikes at the bottom
+  (never as a third flag beside the answer's). The other look-alikes shown are only ones already met, the
+  note on a whole set waits until all of it has been met, and the next card is never a country the answer screen has just named: otherwise the answer screen
   gives away questions still to come (Seb noticed this on day one).
 - **The answer screen is the flag, the name straight under it, then one card to glance at**, which fills the
   room that is left: a map of where the country is, with the capital and region in a row beneath. Nothing on

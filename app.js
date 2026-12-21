@@ -356,8 +356,10 @@ function feedback(cur, now) {
   // question still to come. The note on how to tell the set apart names all of its members, so it waits until
   // every one of them has been met. (All flags shows everything; that is for looking things up.)
   const met = (code) => !!store.cards[cid("f", code)];
-  // The country that was said instead comes first, whether or not it is one of the usual look-alikes.
-  const alike = [...new Set([cur.other, ...c.sim])].filter((code) => code && met(code)).slice(0, 4);
+  // The country that was said instead always comes first, whether or not it is one of the usual look-alikes
+  // and whether or not it has been met: it was asked for by name, so its flag is the answer to "what does that
+  // one look like, then?". (It is kept off the next card, like everything else this row names.)
+  const alike = [...new Set([cur.other, ...c.sim])].filter((code) => code && (code === cur.other || met(code))).slice(0, 4);
   const g = c.g.map((i) => groups[i]).filter((g) => g.codes.every(met)).find((g) => !cur.other || g.codes.includes(cur.other));
   if (alike.length) main.append(el("div", "alikebox", el("p", "eyebrow", "Don't confuse with"), alikeRow(alike), g && el("p", "groupnote", g.note)));
   // Whatever this screen names besides the answer is kept off the next card.
