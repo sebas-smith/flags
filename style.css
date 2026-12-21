@@ -72,9 +72,13 @@ button, input, select { font: inherit; color: inherit; }
 @media (min-width: 600px) { body { padding-bottom: 48px; } }
 
 /* How far through the session: a thin bar that only shows while learning. */
-#meter { max-width: 560px; margin: 0 auto 12px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; display: none; }
-#meterfill { display: block; height: 100%; width: 0; border-radius: 3px; background: var(--signal); transition: width 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
-body.learning #meter { display: block; }
+#learnbar { max-width: 560px; margin: 0 auto 12px; display: none; align-items: center; gap: 12px; height: 44px; }
+body.learning #learnbar { display: flex; }
+.closex { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-left: -11px; border-radius: 50%; color: var(--muted); }
+.closex:hover { color: var(--ink); }
+#leftcount { flex: none; min-width: 44px; text-align: right; font-size: 0.875rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+#meter { flex: 1; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+#meterfill { display: block; height: 100%; width: 0; border-radius: 4px; background: var(--signal); transition: width 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
 
 main { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--gap); }
 
@@ -93,7 +97,7 @@ input:focus-visible, select:focus-visible { border-color: var(--ink); outline-of
 main > section { background: var(--card); border-radius: var(--R); padding: var(--pad); }
 
 /* A flag keeps its own proportions: as tall as --h, unless that would make it wider than its box. */
-.flag { display: block; aspect-ratio: var(--ar); width: min(100%, calc(var(--h) * var(--ar))); height: auto; border-radius: 2px; background: #fff; box-shadow: 0 0 0 1px rgb(120 130 150 / 0.5); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 20%, transparent), 0 8px 18px -10px rgb(16 27 45 / 0.55); }
+.flag { display: block; aspect-ratio: var(--ar); width: min(100%, calc(var(--h) * var(--ar))); height: auto; background: #fff; box-shadow: 0 0 0 1px rgb(127 137 153 / 0.28); }   /* a hairline, so a white or black edge doesn't vanish into the background; no shadow (it read as a dark outline) */
 /* The box a small flag sits centred in, whatever its shape. */
 .fbox { display: grid; place-items: center; width: 100%; height: 48px; }
 /* The stage: the one large thing on a card. Always the same size, so the blocks under it never move. */
@@ -112,7 +116,7 @@ button.infocard { cursor: pointer; }
 .map .ring { fill: none; stroke: var(--signal); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
 .facts { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 12px 16px; border-top: 1px solid var(--line); }
 .fact { display: flex; flex-direction: column; gap: 2px; min-width: 0; line-height: 1.25; }
-.fact span { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.fact span { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .fact b { font-size: 1.0625rem; font-weight: 600; overflow-wrap: anywhere; }
 .back { display: grid; place-items: center; height: 100%; padding: 20px; overflow-y: auto; }
 .why { display: block; max-width: 44ch; font-size: 1.0625rem; line-height: 1.5; text-align: center; text-wrap: pretty; }
@@ -129,7 +133,7 @@ button.infocard { cursor: pointer; }
 .lede { color: var(--muted); }
 .hero .btn { width: 100%; margin-top: 12px; }
 main > .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; background: none; padding: 0; border-radius: 0; }
-.tile { background: var(--card); border-radius: var(--R); height: 96px; padding: 0 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; min-width: 0; }
+.tile { background: var(--card); border-radius: var(--R); height: 104px; padding: 20px 8px 0; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; min-width: 0; }   /* numbers on one line across the three, however the words under them wrap */
 .tile b { font: 700 1.75rem/1 var(--display); font-variant-numeric: tabular-nums; }
 .tile span { font-size: 0.8125rem; color: var(--muted); line-height: 1.25; }
 .note { display: flex; flex-direction: column; gap: 8px; }
@@ -138,7 +142,6 @@ main > .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
 main > .syncline { font-size: 0.8125rem; color: var(--muted); text-align: center; }
 
 /* ---- Learning ---- */
-.learnhead { display: flex; justify-content: space-between; align-items: center; height: 24px; margin-top: -4px; }
 .left { font-size: 0.875rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .card { overflow: hidden; }
 .ask, .feedback, .card.rest, .body, .foot { display: flex; flex-direction: column; gap: var(--gap); }
@@ -168,7 +171,8 @@ main > .syncline { font-size: 0.8125rem; color: var(--muted); text-align: center
 .alikeitem .fbox { height: 44px; }
 button.alikeitem { cursor: pointer; }
 .groupnote { font-size: 0.9375rem; color: var(--muted); text-wrap: pretty; }
-.when { font-size: 0.875rem; color: var(--muted); text-align: center; margin: -4px 0; }
+.strip .later { font-weight: 500; opacity: 0.8; }
+.strip .later::before { content: "\00b7"; margin: 0 8px 0 2px; }
 
 /* ---- All flags ---- */
 .tools { display: grid; grid-template-columns: 1fr auto; gap: 12px; }
@@ -187,7 +191,7 @@ button.alikeitem { cursor: pointer; }
 .list h2 { display: flex; align-items: baseline; justify-content: space-between; margin-top: 8px; }
 .list h2 .n { font: 400 0.8125rem var(--body); color: var(--muted); }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
-.ftile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; height: 124px; padding: 16px 8px 8px; border-radius: var(--r); border: 0; background: var(--card); cursor: pointer; min-width: 0; text-align: center; transition: transform 0.08s; }
+.ftile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; height: 116px; padding: 18px 8px 8px; border-radius: var(--r); border: 0; background: var(--card); cursor: pointer; min-width: 0; text-align: center; transition: transform 0.08s; }
 .ftile:active { transform: scale(0.97); }
 .ftile .dot { position: absolute; top: 8px; right: 8px; }
 .ftile .fbox { width: 72px; }   /* every flag in the grid fits the same 72 by 48 box */
@@ -256,19 +260,19 @@ main > .legend { margin-top: -8px; }
    when it is up). The top bar goes; the card fills the rest; the stage gives up height first, and the foot
    with the field and buttons is always in view. Only a very long answer scrolls, and only inside the card. */
 @media (max-width: 599px) {
-  body.learning { height: 100dvh; overflow: hidden; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  /* The page itself is the card: no box round the session, so the flag's stage is the only inset surface. */
+  body.learning { height: 100dvh; overflow: hidden; display: flex; flex-direction: column; background: var(--card); padding: env(safe-area-inset-top) 0 max(16px, env(safe-area-inset-bottom)); }
   body.learning .top { display: none; }
-  body.learning #meter { flex: none; width: 100%; margin: 12px 0 8px; }
+  body.learning #learnbar { flex: none; width: 100%; margin: 4px 0; padding: 0 16px; }
   body.learning main { flex: 1; min-height: 0; width: 100%; gap: 8px; }
-  body.learning .learnhead { flex: none; margin: 0; height: 28px; }
-  body.learning .card { --pad: 16px; --gap: 12px; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  body.learning .card { --pad: 16px; --gap: 12px; flex: 1; min-height: 0; display: flex; flex-direction: column; border-radius: 0; background: none; padding-bottom: 0; overflow: visible; }
   body.learning .card > .ask, body.learning .card > .feedback { flex: 1; min-height: 0; }
   body.learning .strip { flex: none; height: 40px; }
   body.learning .body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   body.learning .body > * { flex-shrink: 0; }
   body.learning .body > .stage { flex: 1 1 216px; min-height: 96px; max-height: 216px; padding: 12px; }
   /* The card takes whatever height is left over, so the screen is filled and never cramped. */
-  body.learning .body > .infocard { flex: 1 1000 220px; min-height: 150px; max-height: 340px; }
+  body.learning .body > .infocard { flex: 1 1000 220px; min-height: 150px; }
   body.learning .feedback .body { gap: 14px; }
   /* After the answer the stage keeps the height it had in the question, so the flag doesn't move or change
      size. Only when the answer has more to show than fits (a miss with look-alikes to compare) does the card
@@ -283,7 +287,7 @@ main > .legend { margin-top: -8px; }
   body.learning .name { font-size: clamp(1.5rem, 7vw, 2rem); }
   body.learning .alikeitem { padding: 8px 2px; font-size: 0.75rem; gap: 6px; }
   body.learning .body { scrollbar-width: none; }
-  body.learning .when, body.learning .hint { margin: 0; }
+  body.learning .hint { margin: 0; }
   body.learning .alikebox { padding-top: 12px; gap: 8px; }
   body.learning .groupnote { font-size: 0.875rem; line-height: 1.4; }
   body.learning #toast { bottom: 50%; }

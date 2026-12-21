@@ -160,15 +160,15 @@ function viewLearn() {
   }
   const cur = session.cur, q = core.today(store, now), left = q.left + q.later.length;
   meter(left);
-  const head = el("div", "learnhead", el("span", "left", `${left} left`), link("quiet", "Stop", "#today"));
   const body = cur.phase === "done" ? feedback(cur, now) : cur.dir === "f" ? askName(cur) : askFlag(cur);
-  return [head, el("section", "card " + cur.phase, body)];
+  return [el("section", "card " + cur.phase, body)];
 }
 // The bar under the top of the page: how far through today's session. A miss adds the card back to what is
 // left, so the bar slows down but never goes backwards.
 function meter(left) {
   const done = session?.done || 0;
   $("meterfill").style.width = (done + left ? (done / (done + left)) * 100 : 100) + "%";
+  $("leftcount").textContent = left ? `${left} left` : "";
 }
 
 // Nothing is due this minute.
@@ -190,7 +190,7 @@ function viewRest(now) {
     box.append(done, body(stage(el("p", "bignum", day?.n ? `${day.c} of ${day.n}` : "0")),
       el("p", "tell", day?.n ? "right today. Come back tomorrow for the next ones." : "Nothing is due.")), foot(back));
   }
-  return [el("div", "learnhead", el("span", "left", q.later.length ? `${q.later.length} left` : ""), link("quiet", "Stop", "#today")), box];
+  return [box];
 }
 
 // A flag is showing: type the country.
@@ -320,8 +320,10 @@ function feedback(cur, now) {
   const c = byCode.get(cur.code), rec = store.cards[cur.id];
   const tone = cur.ok ? "good" : cur.fresh ? "new" : "bad";
   const out = el("div", "feedback " + tone);
+  // The strip says how it went and when the flag comes round again: one line, not two.
   const verdict = strip(tone, cur.ok ? "Correct" : cur.fresh ? "New flag" : "Incorrect");
   if (cur.ok) verdict.insertAdjacentHTML("afterbegin", TICK);
+  verdict.append(el("span", "later", rec.s === 2 ? `next in ${span(rec.d - now)}` : `back in ${span(rec.d - now)}`));
   // The flag stays exactly where it was in the question, at the size it was (the stage keeps the height it
   // had), with the name straight under it: those two are the pair being learnt. Then what was said instead,
   // then the card of things to glance at.
@@ -346,7 +348,6 @@ function feedback(cur, now) {
   // Whatever this screen names besides the answer is kept off the next card.
   cur.shown = [...alike, cur.other].filter(Boolean);
 
-  main.append(el("p", "when", rec.s === 2 ? `Next review in ${span(rec.d - now)}` : `Comes back in ${span(rec.d - now)}`));
   const next = button("btn primary", "Next", () => { session.last = cur.id; session.avoid = new Set(cur.shown); session.cur = null; render(); });
   next.dataset.focus = "";
   if (!cur.ok && cur.dir === "f" && cur.typed && !cur.other) out.append(foot(pair(button("btn", "I knew it", () => {
