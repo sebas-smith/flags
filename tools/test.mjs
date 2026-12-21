@@ -90,6 +90,20 @@ assert.equal(store.cards[some].s, 3); assert.equal(store.cards[some].l, before.l
 core.undo(store, some, undo, now);
 assert.deepEqual(store.cards[some], before, "undo puts the card back");
 
+// The card after an answer is never a country that the answer screen has just named.
+{
+  const s = core.emptyStore(); let t = new Date(2026, 11, 21, 9, 0).getTime();
+  for (const code of ["fr", "nl", "lu", "ru"]) core.answer(s, "f_" + code, true, t);
+  t = Math.max(...Object.values(s.cards).map((r) => r.d)) + 1000;
+  for (let i = 0; i < 40; i++) {
+    const id = core.pick(s, t, false, "f_fr", new Set(["nl", "lu"]));
+    assert.ok(id === "f_ru" || !s.cards[id], `picked ${id}, which was just named`);
+  }
+  assert.equal(core.pick(s, t, false, "f_fr", new Set(["nl", "lu", "ru"])).slice(0, 2), "f_", "with nothing else due it still gives a card");
+  const fresh = core.emptyStore(), first = core.countries[0].c, second = core.countries[1].c;
+  assert.equal(core.pick(fresh, t, false, null, new Set([first])), "f_" + second, "a new flag that was just named waits a turn");
+}
+
 // ---- Two devices ----
 const phone = core.emptyStore(), laptop = core.emptyStore();
 core.answer(phone, "f_fr", true, 1000); core.answer(phone, "f_de", true, 2000);

@@ -148,13 +148,20 @@ export function today(store, now) {
 
 // The next card: what was forgotten first, then today's reviews in no order, then new material (the older
 // kind first). `ahead` also takes learning cards before their ten minutes are up, for when nothing else is left.
-export function pick(store, now, ahead, last) {
+// It is never the card just answered, nor a country in `avoid` (the ones the last answer screen showed by name,
+// which would give the answer away), unless nothing else is left in that queue.
+export function pick(store, now, ahead, last, avoid) {
   const q = today(store, now);
-  const not = (list) => (list.length > 1 ? list.filter((id) => id !== last) : list);
+  const not = (list) => {
+    const clear = list.filter((id) => id !== last && !avoid?.has(id.slice(2)));
+    if (clear.length) return clear;
+    const other = list.filter((id) => id !== last);
+    return other.length ? other : list;
+  };
   if (q.learning.length) return not(q.learning)[0];
   if (q.reviews.length) { const r = not(q.reviews); return r[Math.floor(Math.random() * r.length)]; }
-  if (q.reverse.length) return q.reverse[0];
-  if (q.fresh.length) return q.fresh[0];
+  if (q.reverse.length) return not(q.reverse)[0];
+  if (q.fresh.length) return not(q.fresh)[0];
   if (ahead && q.later.length) return not(q.later.map((x) => x[0]))[0];
   return null;
 }

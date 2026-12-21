@@ -17,6 +17,11 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
 - **Flag to name is typed**, with small slips let through but never one that lands on another country
   (Niger and Nigeria). **Name to flag** is "picture it, then pick" from six flags, the look-alikes first.
 - **Every answer shows the right flag, what was said instead, and how to tell it from its look-alikes.**
+  The look-alikes shown are only ones already met, the note on a whole set waits until all of it has been
+  met, and the next card is never a country the answer screen has just named: otherwise the answer screen
+  gives away questions still to come (Seb noticed this on day one).
+- **An (i) on the answer says why the flag looks the way it does** (`tools/why/*.json`): what the colours and
+  symbols stand for and where the design came from. What is on the flag is not described; you can see it.
 - **Look-alikes are taught together**: twins (Chad and Romania, Indonesia and Monaco) come up in the same lesson.
 - **Ten new flags a day** (changeable in Settings), in order of region, starting with Europe. Reviews come
   before new flags, so a backlog holds new ones back.
@@ -32,7 +37,8 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
 | `data/data.js` | The countries in teaching order, and the look-alike groups. Written by the build |
 | `flags/*.svg` | The flag images, from flagcdn.com |
 | `sw.js`, `sw-assets.js` | Keeps the site on the device for offline use. The build writes `sw-assets.js` and the `// version:` line in `sw.js` |
-| `tools/content.json` | A one-line tell for every flag and the look-alike groups, checked against the images |
+| `tools/content.json` | The look-alike groups, checked against the images (its one-line "tells" are no longer shown) |
+| `tools/why/*.json` | Why each flag looks the way it does, a region to a file |
 | `tools/build.mjs` | Builds `data/data.js` and `sw-assets.js` |
 | `tools/test.mjs` | Checks the rules in `core.js` |
 | `tools/icons.mjs` | Draws the app icons |

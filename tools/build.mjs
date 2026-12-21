@@ -1,6 +1,8 @@
 // Builds what the site loads, from the raw inputs. Run from the project folder:  node tools/build.mjs
 //   raw/countries.json   mledoze/countries (ODbL): names, alternative spellings, regions
-//   tools/content.json   one-line tells and look-alike groups, checked against the flag images
+//   tools/content.json   look-alike groups, checked against the flag images (its one-line "tells" of what is on
+//                        each flag are no longer shown: Seb, 21 Dec 2026, "I can see that")
+//   tools/why/*.json     why each flag looks the way it does, shown from the (i) button
 //   flags/<cc>.svg       the flag images (flagcdn.com), at their true proportions
 // Writes data/data.js (the countries in the order they are taught, and the groups) and sw-assets.js (the list
 // of files the service worker keeps for offline use, with a version that changes whenever any of them does).
@@ -49,6 +51,11 @@ const ORDER = [
   "Australia and New Zealand", "Melanesia", "Micronesia", "Polynesia",
 ];
 for (const c of raw) if (!ORDER.includes(c.subregion)) throw new Error(`No place in the order for ${c.subregion} (${c.cca2})`);
+
+// Why each flag looks the way it does: tools/why/<region>.json, each a map of code -> a few sentences.
+const why = {};
+const whyDir = path.join(root, "tools/why");
+for (const f of fs.existsSync(whyDir) ? fs.readdirSync(whyDir).filter((f) => f.endsWith(".json")) : []) Object.assign(why, read("tools/why/" + f));
 
 const inScope = new Set(raw.map((c) => c.cca2.toLowerCase()));
 const groups = content.groups.map((g) => ({ id: g.id, codes: g.codes, note: g.note, twins: !!g.twins }));
@@ -99,7 +106,7 @@ const countries = order.map((code) => {
   return {
     c: code, n: name, r: c.region, s: c.subregion, ar: ratio(code),
     a: [...new Set(names.map(norm).filter((a) => a && !(NOT[CC] || []).includes(a)))],
-    t: content.tells[code] || "",
+    w: why[code] || "",
     sim: lookalikes(code),
     g: groups.map((g, i) => (g.codes.includes(code) ? i : -1)).filter((i) => i >= 0).sort((a, b) => groups[b].twins - groups[a].twins),
   };
@@ -117,7 +124,7 @@ for (const [a, list] of owners) {
 
 for (const c of countries) {
   if (!fs.existsSync(path.join(root, "flags", c.c + ".svg"))) throw new Error(`No flag image for ${c.c}`);
-  if (!c.t) console.warn(`no tell for ${c.c}`);
+  if (!c.w) console.warn(`no "why" for ${c.c}`);
 }
 
 fs.mkdirSync(path.join(root, "data"), { recursive: true });

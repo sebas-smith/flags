@@ -151,7 +151,7 @@ const foot = (...kids) => el("div", "foot", kids);
 function viewLearn() {
   const now = Date.now();
   if (!session.cur) {
-    const id = core.pick(store, now, session.ahead, session.last);
+    const id = core.pick(store, now, session.ahead, session.last, session.avoid);
     if (!id) return viewRest(now);
     const { dir, code } = parts(id);
     session.cur = { id, dir, code, fresh: !store.cards[id], phase: "ask", hint: "" };
@@ -244,6 +244,21 @@ function mark(cur, ok, extra) {
   render();
 }
 
+// The (i) in the corner of the stage: why this flag looks the way it does.
+function infoButton(c) {
+  const b = button("info", "i", () => showWhy(c, b));
+  b.setAttribute("aria-label", "Why it looks like this");
+  b.title = "Why it looks like this (press i)";
+  return b;
+}
+function showWhy(c, from) {
+  const d = $("why"), close = button("btn primary", "Got it", () => d.close());
+  d.replaceChildren(el("p", "eyebrow", "Why it looks like this"), el("h2", "whyname", c.n), el("p", "why", c.w), close);
+  // Closing hands the keyboard back to Next, so Enter still moves on.
+  d.onclose = () => ($("main").querySelector("[data-focus]") || from)?.focus({ preventScroll: true });
+  d.showModal();
+}
+
 // A row of small flags with their names, each in a box the same size.
 function alikeRow(codes, press) {
   const row = el("div", "alike");
@@ -262,22 +277,26 @@ function feedback(cur, now) {
   const out = el("div", "feedback " + tone);
   const verdict = strip(tone, cur.ok ? (cur.fresh ? "Right first time" : "Right") : cur.fresh ? "New flag" : "Not this time");
   if (cur.ok) verdict.insertAdjacentHTML("afterbegin", TICK);
-  const main = body(stage(flag(c.c, 168, c.n)), el("div", "who", el("h1", "name", c.n), el("p", "where", c.s)));
+  const main = body(stage(flag(c.c, 168, c.n), c.w && infoButton(c)), el("div", "who", el("h1", "name", c.n), el("p", "where", c.s)));
   out.append(verdict, main);
   if (cur.spelt) main.append(el("p", "said", `Close enough. It is spelt ${c.n}.`));
   if (cur.other) {
     const o = byCode.get(cur.other);
     main.append(el("div", "said", el("span", "fbox", flag(o.c, 40, o.n)), el("span", null, cur.dir === "f" ? `You said ${o.n}, which is this one.` : `You picked ${o.n}.`)));
   } else if (!cur.ok && cur.typed) main.append(el("p", "said", `You typed "${cur.typed}".`));
-  if (c.t) main.append(el("p", "tell", c.t));
 
-  // The set it gets confused with: the one that holds what was said instead, if there is one.
-  const g = c.g.map((i) => groups[i]).find((g) => !cur.other || g.codes.includes(cur.other)) || groups[c.g[0]];
-  const alike = [...c.sim].sort((a, b) => (b === cur.other) - (a === cur.other)).slice(0, 4);
+  // The look-alikes, but only the ones already met: naming a flag that hasn't come up yet would give away a
+  // question still to come. The note on how to tell the set apart names all of its members, so it waits until
+  // every one of them has been met. (All flags shows everything; that is for looking things up.)
+  const met = (code) => !!store.cards[cid("f", code)];
+  const alike = c.sim.filter(met).sort((a, b) => (b === cur.other) - (a === cur.other)).slice(0, 4);
+  const g = c.g.map((i) => groups[i]).filter((g) => g.codes.every(met)).find((g) => !cur.other || g.codes.includes(cur.other));
   if (alike.length) main.append(el("div", "alikebox", el("p", "eyebrow", "Don't confuse with"), alikeRow(alike), g && el("p", "groupnote", g.note)));
+  // Whatever this screen names besides the answer is kept off the next card.
+  cur.shown = [...alike, cur.other].filter(Boolean);
 
   main.append(el("p", "when", rec.s === 2 ? `Next review in ${span(rec.d - now)}` : `Comes back in ${span(rec.d - now)}`));
-  const next = button("btn primary", "Next", () => { session.last = cur.id; session.cur = null; render(); });
+  const next = button("btn primary", "Next", () => { session.last = cur.id; session.avoid = new Set(cur.shown); session.cur = null; render(); });
   next.dataset.focus = "";
   if (!cur.ok && cur.dir === "f" && cur.typed && !cur.other) out.append(foot(pair(button("btn", "I knew it", () => {
     core.undo(store, cur.id, cur.before, cur.at);
@@ -291,10 +310,12 @@ function feedback(cur, now) {
   return out;
 }
 
-// Number keys pick a flag.
+// Number keys pick a flag; after an answer, i opens why the flag looks the way it does.
 addEventListener("keydown", (e) => {
   const cur = session?.cur;
-  if (!cur || cur.phase !== "choose" || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!cur || e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]")) return;
+  if (cur.phase === "done" && e.key.toLowerCase() === "i") { e.preventDefault(); $("main").querySelector(".info")?.click(); return; }
+  if (cur.phase !== "choose") return;
   const n = +e.key;
   if (n >= 1 && n <= cur.options.length) { e.preventDefault(); $("main").querySelectorAll(".choice")[n - 1]?.click(); }
 });
@@ -350,14 +371,14 @@ function showDetail(code) {
   d.replaceChildren(close,
     stage(flag(c.c, 150, `Flag of ${c.n}`)),
     el("div", "who", el("h1", "name", c.n), el("p", "where", c.s)),
-    c.t && el("p", "tell", c.t),
+    c.w && el("p", "why", c.w),
     c.sim.length ? el("div", "alikebox", el("p", "eyebrow", "Don't confuse with"), alikeRow(c.sim.slice(0, 6), showDetail), ...c.g.map((i) => el("p", "groupnote", groups[i].note))) : null,
     el("div", "scheds", line("Flag to name: ", store.cards[cid("f", c.c)]), line("Name to flag: ", store.cards[cid("n", c.c)])));
   if (!d.open) d.showModal();
   d.scrollTop = 0;
 }
 // A tap outside the box closes it (the backdrop counts as the dialog itself, and so does its own padding).
-$("detail").addEventListener("click", (e) => {
+for (const id of ["detail", "why"]) $(id).addEventListener("click", (e) => {
   const d = e.currentTarget, r = d.getBoundingClientRect();
   if (e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) d.close();
 });
