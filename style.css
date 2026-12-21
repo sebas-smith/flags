@@ -8,6 +8,7 @@
 :root {
   --paper: #eef1f4;
   --card: #ffffff;
+  --well: #eef1f4;   /* boxes set into a card: the flag's stage, the map card, a choice. Dark mode: a shade lighter than the card, not darker, or they read as black slabs behind the flags (Seb, 21 Dec 2026) */
   --ink: #101b2d;
   --muted: #566176;
   --line: #d2d8e0;
@@ -33,6 +34,7 @@
   :root {
     --paper: #0d1420;
     --card: #172131;
+    --well: #223049;
     --ink: #e9edf3;
     --muted: #9aa6b8;
     --line: #2c394c;
@@ -73,7 +75,7 @@ button, input, select { font: inherit; color: inherit; }
 @media (max-width: 599px) {
   #nav { position: fixed; z-index: 5; left: 0; right: 0; bottom: 0; background: var(--card); border-top: 1px solid var(--line); gap: 0; padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); }
   #nav a { flex: 1; height: 48px; padding: 0; font-size: 0.875rem; }
-  #nav a.on { background: var(--paper); }
+  #nav a.on { background: var(--well); }
   body.learning #nav { display: none; }
   body.learning { padding-bottom: 24px; }
 }
@@ -112,25 +114,30 @@ main > section { background: var(--card); border-radius: var(--R); padding: var(
 /* The box a small flag sits centred in, whatever its shape. */
 .fbox { display: grid; place-items: center; width: 100%; height: 48px; }
 /* The stage: the one large thing on a card. Always the same size, so the blocks under it never move. */
-.stage { position: relative; container-type: size; display: grid; place-items: center; height: 216px; padding: 24px; border-radius: var(--r); background: var(--paper); text-align: center; }
+.stage { position: relative; container-type: size; display: grid; place-items: center; height: 216px; padding: 24px; border-radius: var(--r); background: var(--well); text-align: center; }
 /* On the stage and in a choice the flag also gives way to the height of its box, so it shrinks with it. */
 .stage .flag, .choice .flag { width: min(100cqw, calc(100cqh * var(--ar)), calc(var(--h) * var(--ar))); }
 /* Under the name: one card. Front: the map, with the capital and region in a row beneath. A tap turns it over. */
-.infocard { position: relative; flex: none; display: block; width: 100%; height: 250px; padding: 0; border: 0; border-radius: var(--r); background: var(--paper); color: inherit; font: inherit; text-align: left; overflow: hidden; }
+.infocard { position: relative; flex: none; display: block; width: 100%; height: 250px; padding: 0; border: 0; border-radius: var(--r); background: var(--well); color: inherit; font: inherit; text-align: left; overflow: hidden; }
 button.infocard { cursor: pointer; transition: transform 0.08s; }
 button.infocard:active { transform: scale(0.985); }
 .front { display: flex; flex-direction: column; height: 100%; }
 .front[hidden], .back[hidden] { display: none; }
 .map { position: relative; display: block; flex: 1; min-height: 0; }
 .map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.map .land { fill: color-mix(in srgb, var(--muted) 34%, var(--paper)); stroke: var(--paper); stroke-width: 0.75; vector-effect: non-scaling-stroke; }
+.map .land { fill: color-mix(in srgb, var(--muted) 34%, var(--well)); stroke: var(--well); stroke-width: 0.75; vector-effect: non-scaling-stroke; }
 .map .here { fill: var(--signal); stroke: var(--ink); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .map .ring { fill: none; stroke: var(--mark); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
 .facts { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 12px 16px; border-top: 1px solid var(--line); }
 .fact { display: flex; flex-direction: column; gap: 2px; min-width: 0; line-height: 1.25; }
 .fact span { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .fact b { font-size: 1.0625rem; font-weight: 600; overflow-wrap: anywhere; }
-.back { display: grid; place-items: center; height: 100%; padding: 20px; overflow-y: auto; }
+.back { display: flex; flex-direction: column; height: 100%; overflow-y: auto; scrollbar-width: none; }
+.whybox { flex: 1 0 auto; display: grid; place-items: center; padding: 14px 20px; }
+.back .alikebox { flex: none; padding: 10px 12px 8px; border-top: 1px solid var(--line); }
+.back .eyebrow { display: block; }
+.back .alikeitem { padding: 6px 2px; }
+.back .alikeitem:not(.wrong) { background: none; }
 .why { display: block; max-width: 44ch; font-size: 1.0625rem; line-height: 1.5; text-align: start; text-wrap: pretty; }
 /* The strip across the top of a card. */
 .strip { display: flex; align-items: center; justify-content: center; gap: 8px; height: 48px; margin: calc(-1 * var(--pad)) calc(-1 * var(--pad)) 0; padding: 0 var(--pad); border-bottom: 1px solid var(--line); font-size: 0.875rem; font-weight: 600; letter-spacing: 0.02em; color: var(--muted); text-align: center; }
@@ -159,14 +166,14 @@ main > .syncline { font-size: 0.8125rem; color: var(--muted); text-align: center
 .ask, .feedback, .card.rest, .body, .foot { display: flex; flex-direction: column; gap: var(--gap); }
 .foot { gap: 12px; }
 .hint:empty { display: none; }
-.ask input { text-align: center; font-weight: 600; background: var(--paper); border-color: transparent; }
+.ask input { text-align: center; font-weight: 600; background: var(--well); border-color: transparent; }
 .ask input::placeholder { font-weight: 400; }
 .name { font: 800 clamp(1.75rem, 7.5vw, 2.5rem)/1.05 var(--display); letter-spacing: -0.025em; text-wrap: balance; text-align: center; overflow-wrap: anywhere; }
 .bignum { font: 800 3rem/1 var(--display); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .hint { color: var(--muted); font-size: 0.9375rem; min-height: 1.5em; text-align: center; margin: -4px 0; }
 .choices { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
 @media (min-width: 480px) { .choices { grid-template-columns: repeat(3, 1fr); } }
-.choice { container-type: size; position: relative; display: grid; place-items: center; height: 112px; padding: 16px; border-radius: var(--r); border: 1.5px solid transparent; background: var(--paper); cursor: pointer; transition: transform 0.08s, border-color 0.15s; }
+.choice { container-type: size; position: relative; display: grid; place-items: center; height: 112px; padding: 16px; border-radius: var(--r); border: 1.5px solid transparent; background: var(--well); cursor: pointer; transition: transform 0.08s, border-color 0.15s; }
 .choice:hover { border-color: var(--ink); }
 .choice:active { transform: scale(0.97); }
 .choice kbd { position: absolute; left: 8px; top: 6px; font: 600 0.75rem var(--body); color: var(--muted); }
@@ -175,7 +182,7 @@ main > .syncline { font-size: 0.8125rem; color: var(--muted); text-align: center
 .tell { font-size: 1.0625rem; text-align: center; text-wrap: balance; max-width: 46ch; align-self: center; }
 .alikebox { display: flex; flex-direction: column; gap: 8px; text-align: center; }
 .alike { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.alikeitem { flex: 0 1 calc((100% - 24px) / 4); display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 6px; border-radius: var(--r); border: 0; background: var(--paper); font-size: 0.8125rem; line-height: 1.25; color: var(--muted); text-align: center; min-width: 0; overflow-wrap: anywhere; }
+.alikeitem { flex: 0 1 calc((100% - 24px) / 4); display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 6px; border-radius: var(--r); border: 0; background: var(--well); font-size: 0.8125rem; line-height: 1.25; color: var(--muted); text-align: center; min-width: 0; overflow-wrap: anywhere; }
 .alikeitem .fbox { height: 44px; }
 button.alikeitem { cursor: pointer; }
 .alikeitem.wrong { background: var(--bad-bg); color: var(--bad); }   /* the one that was said instead */
@@ -188,7 +195,7 @@ button.alikeitem { cursor: pointer; }
 .tools { display: grid; grid-template-columns: 1fr auto; gap: 12px; }
 .seg { display: flex; height: var(--ctl); border: 1.5px solid var(--line); border-radius: var(--r); overflow: hidden; background: var(--card); }
 .seg button { border: 0; background: none; padding: 0 16px; cursor: pointer; font-weight: 500; color: var(--muted); }
-.seg button.on { background: var(--paper); color: var(--ink); font-weight: 600; }
+.seg button.on { background: var(--well); color: var(--ink); font-weight: 600; }
 @media (max-width: 440px) { .tools { grid-template-columns: 1fr; } .seg button { flex: 1; } }
 .legend { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 6px; font-size: 0.8125rem; color: var(--muted); }
 .legend .dot { margin-left: 10px; }
@@ -209,7 +216,7 @@ button.alikeitem { cursor: pointer; }
 .miss { font-size: 0.75rem; line-height: 1.2; color: var(--bad); }
 .set { display: flex; flex-direction: column; gap: 12px; }
 .setcard { background: var(--card); border-radius: var(--R); padding: var(--gap); }
-.setcard .ftile { background: var(--paper); }
+.setcard .ftile { background: var(--well); }
 .setcard .groupnote { text-align: center; padding: 0 4px; }
 .empty { color: var(--muted); text-align: center; }
 
@@ -219,7 +226,7 @@ dialog::backdrop { background: rgb(8 13 22 / 0.6); }
 dialog .stage { height: 196px; flex: none; }
 .close { align-self: flex-end; margin: -12px 0 -12px; }
 .scheds { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.sched { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 8px; border-radius: var(--r); background: var(--paper); font-size: 0.8125rem; color: var(--muted); text-align: center; }
+.sched { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 8px; border-radius: var(--r); background: var(--well); font-size: 0.8125rem; color: var(--muted); text-align: center; }
 .sched b { color: var(--ink); font-weight: 600; }
 
 /* ---- Progress ---- */
@@ -230,12 +237,12 @@ dialog .stage { height: 196px; flex: none; }
 .bar .mature { background: var(--good); color: var(--card); }
 .bar .young { background: color-mix(in srgb, var(--good) 45%, var(--card)); }
 .bar .learning { background: var(--signal); color: #101b2d; }
-.bar .none { background: var(--paper); color: var(--muted); }
+.bar .none { background: var(--well); color: var(--muted); }
 .dayrow { display: grid; grid-template-columns: 96px 1fr 32px; gap: 12px; align-items: center; height: 24px; font-size: 0.875rem; }
-.track { height: 12px; background: var(--paper); border-radius: 6px; overflow: hidden; }
+.track { height: 12px; background: var(--well); border-radius: 6px; overflow: hidden; }
 .fill { display: block; height: 100%; background: var(--ink); border-radius: 6px; }
 .daycount { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
-.bars .ftile { background: var(--paper); height: 148px; }
+.bars .ftile { background: var(--well); height: 148px; }
 .bars .legend { justify-content: flex-start; }
 main > .legend { margin-top: -8px; }
 

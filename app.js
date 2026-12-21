@@ -297,17 +297,22 @@ function miniMap(c) {
 // which squeezed the flag; the map sharing the flag's box, which moved the flag; a small two-column card with a
 // "Why this flag" button, which was cramped. Seb liked the tap to turn it, and wanted no (i) and no hint: as
 // clean as possible.)
-function infoCard(c, state) {
+// The back also carries the look-alikes, when there are any, in a row under the explanation the way the capital
+// and region sit under the map. They were a block of their own above Next, which took room from the card
+// whenever it appeared; behind the tap the screen is the same every time (Seb, 21 Dec 2026).
+function infoCard(c, state, alike = [], said) {
   const fact = (label, value) => value && el("span", "fact", el("span", null, label), el("b", null, value));
   const front = el("span", "front", miniMap(c), el("span", "facts", fact("Capital", c.cap), fact("Region", c.s)));
-  if (!c.w) return el("div", "infocard", front);
-  const back = el("span", "back", el("span", "why", c.w));
+  if (!c.w && !alike.length) return el("div", "infocard", front);
+  const back = el("span", "back", el("span", "whybox", el("span", "why", c.w || "")));
+  if (alike.length) back.append(el("span", "alikebox", el("span", "eyebrow", "Don't confuse with"), alikeRow(alike, null, said, "span")));
+  const names = alike.length ? ` Don't confuse with ${alike.map((code) => byCode.get(code).n).join(", ")}.` : "";
   const card = button("infocard", null, () => turn(!state.why));
   card.append(front, back);
   function turn(over) {
     state.why = over;
     front.hidden = over; back.hidden = !over;
-    card.setAttribute("aria-label", over ? `Why ${c.n}'s flag looks the way it does. ${c.w} Press to show the map.` : `Map, capital and region of ${c.n}. Press to read why the flag looks the way it does.`);
+    card.setAttribute("aria-label", over ? `Why ${c.n}'s flag looks the way it does. ${c.w || ""}${names} Press to show the map.` : `Map, capital and region of ${c.n}. Press to read why the flag looks the way it does.`);
     // The keyboard stays on Next, so Enter still moves on.
     focusMain();
   }
@@ -317,10 +322,10 @@ function infoCard(c, state) {
 }
 
 // A row of small flags with their names, each in a box the same size.
-function alikeRow(codes, press, said) {
-  const row = el("div", "alike");
+function alikeRow(codes, press, said, tag = "div") {
+  const row = el(tag, "alike");
   for (const code of codes) {
-    const item = press ? button("alikeitem", null, () => press(code)) : el("div", "alikeitem" + (code === said ? " wrong" : ""));
+    const item = press ? button("alikeitem", null, () => press(code)) : el(tag, "alikeitem" + (code === said ? " wrong" : ""));
     item.append(el("span", "fbox", flag(code, 44, "")), el("span", null, byCode.get(code).n));
     row.append(item);
   }
@@ -345,23 +350,20 @@ function feedback(cur, now) {
       : rec.s === 2 ? `next in ${span(rec.d - now)}` : `back in ${span(rec.d - now)}`));
 
   // The screen is always the same blocks in the same places: the flag (where it was in the question, at the
-  // size it was), the name straight under it, the card, and Next at the bottom. The one thing that comes and
-  // goes is a row of look-alikes above Next; the card gives it the room, and nothing else moves.
-  const flagStage = stage(flag(c.c, 200, c.n));
-  if (cur.keep) flagStage.style.setProperty("--keep", cur.keep + "px");
-  const main = body(flagStage, el("h1", "name", c.n), infoCard(c, cur));
-  out.append(verdict, main);
-
-  // The row: the country that was said instead, first and marked, whether or not it is a usual look-alike and
+  // size it was), the name straight under it, the card, and Next at the bottom. Nothing comes and goes: the
+  // look-alikes are on the back of the card.
+  // The look-alikes: the country that was said instead, first and marked, whether or not it is a usual look-alike and
   // whether or not it has been met (it was asked for by name, so "what does that one look like, then?" gets
   // an answer); then the usual look-alikes, but only ones already met, because naming a flag that hasn't come
   // up yet would give away a question still to come. Just the flags and their names: no third flag beside the
   // answer's and no paragraph on how they differ (Seb, 21 Dec 2026). All flags has the notes, for looking up.
   const met = (code) => !!store.cards[cid("f", code)];
   const alike = [...new Set([cur.other, ...c.sim])].filter((code) => code && (code === cur.other || met(code))).slice(0, 4);
-  if (alike.length) main.append(el("div", "alikebox", el("p", "eyebrow", "Don't confuse with"), alikeRow(alike, null, cur.other)));
   // Whatever this screen names besides the answer is kept off the next card.
   cur.shown = alike;
+  const flagStage = stage(flag(c.c, 200, c.n));
+  if (cur.keep) flagStage.style.setProperty("--keep", cur.keep + "px");
+  out.append(verdict, body(flagStage, el("h1", "name", c.n), infoCard(c, cur, alike, cur.other)));
 
   const next = button("btn primary", "Next", () => { session.last = cur.id; session.avoid = new Set(cur.shown); session.cur = null; render(); });
   next.dataset.focus = "";
