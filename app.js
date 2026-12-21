@@ -143,6 +143,10 @@ const TICK = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"
 const stage = (...kids) => el("div", "stage", kids);
 const strip = (cls, text) => el("p", "strip " + cls, text);
 const pair = (...kids) => el("div", "pair", kids);
+// A card is three parts: the strip, the body (which gives up height first, and scrolls only if it must) and
+// the foot, which holds the controls and is always in view. On a phone the card fills the space above the keyboard.
+const body = (...kids) => el("div", "body", kids);
+const foot = (...kids) => el("div", "foot", kids);
 
 function viewLearn() {
   const now = Date.now();
@@ -174,16 +178,16 @@ function viewRest(now) {
   if (q.later.length) {
     const go = button("btn primary", "Do them now", () => { session.ahead = true; render(); });
     go.dataset.focus = "";
-    box.append(strip("", "A short break"), stage(el("p", "bignum", span(q.later[0][1] - now))),
-      el("p", "tell", `${plural(q.later.length, "flag")} from this session ${q.later.length === 1 ? "comes" : "come"} back then. A short gap before seeing them again is what makes them stick.`),
-      pair(link("btn", "Finish for now", "#today"), go));
+    box.append(strip("", "A short break"), body(stage(el("p", "bignum", span(q.later[0][1] - now))),
+      el("p", "tell", `${plural(q.later.length, "flag")} from this session ${q.later.length === 1 ? "comes" : "come"} back then. A short gap before seeing them again is what makes them stick.`)),
+      foot(pair(link("btn", "Finish for now", "#today"), go)));
   } else {
     const day = store.days[core.dayKey(now)], back = link("btn primary", "Back to Today", "#today");
     back.dataset.focus = "";
     const done = strip("good", "Done for today");
     done.insertAdjacentHTML("afterbegin", TICK);
-    box.append(done, stage(el("p", "bignum", day?.n ? `${day.c} of ${day.n}` : "0")),
-      el("p", "tell", day?.n ? "right today. Come back tomorrow for the next ones." : "Nothing is due."), back);
+    box.append(done, body(stage(el("p", "bignum", day?.n ? `${day.c} of ${day.n}` : "0")),
+      el("p", "tell", day?.n ? "right today. Come back tomorrow for the next ones." : "Nothing is due.")), foot(back));
   }
   return [el("div", "learnhead", el("span", "left", q.later.length ? `${q.later.length} left` : ""), link("quiet", "Stop", "#today")), box];
 }
@@ -206,9 +210,8 @@ function askName(cur) {
   };
   form.append(
     strip("", cur.fresh ? "New flag: have a guess" : "Which country?"),
-    stage(flag(cur.code, 168)),
-    input, hint,
-    pair(button("btn", "Don't know", () => mark(cur, false, { typed: "" })), el("button", "btn primary", "Check")));
+    body(stage(flag(cur.code, 200))),
+    foot(hint, input, pair(button("btn", "Don't know", () => mark(cur, false, { typed: "" })), el("button", "btn primary", "Check"))));
   return form;
 }
 
@@ -220,18 +223,17 @@ function askFlag(cur) {
     show.dataset.focus = "";
     return el("div", "ask",
       strip("", cur.fresh ? "New this way round: picture its flag" : "Picture its flag"),
-      stage(el("h1", "name", name)),
-      el("p", "hint", "Get it clear in your head first, then look."),
-      pair(button("btn", "Don't know", () => mark(cur, false, {})), show));
+      body(stage(el("h1", "name", name)), el("p", "hint", "Get it clear in your head first, then look.")),
+      foot(pair(button("btn", "Don't know", () => mark(cur, false, {})), show)));
   }
   const grid = el("div", "choices");
   cur.options.forEach((code, i) => {
     const b = button("choice", null, () => mark(cur, code === cur.code, { other: code === cur.code ? undefined : code }));
-    b.append(flag(code, 72), el("kbd", null, String(i + 1)));
+    b.append(flag(code, 96), el("kbd", null, String(i + 1)));
     b.setAttribute("aria-label", `Flag ${i + 1}`);
     grid.append(b);
   });
-  return el("div", "ask", strip("", "Which is the flag of"), el("h1", "name", name), grid);
+  return el("div", "ask", strip("", "Which is the flag of"), body(el("h1", "name", name), grid));
 }
 
 function mark(cur, ok, extra) {
@@ -260,31 +262,32 @@ function feedback(cur, now) {
   const out = el("div", "feedback " + tone);
   const verdict = strip(tone, cur.ok ? (cur.fresh ? "Right first time" : "Right") : cur.fresh ? "New flag" : "Not this time");
   if (cur.ok) verdict.insertAdjacentHTML("afterbegin", TICK);
-  out.append(verdict, stage(flag(c.c, 168, c.n)), el("div", "who", el("h1", "name", c.n), el("p", "where", c.s)));
-  if (cur.spelt) out.append(el("p", "said", `Close enough. It is spelt ${c.n}.`));
+  const main = body(stage(flag(c.c, 168, c.n)), el("div", "who", el("h1", "name", c.n), el("p", "where", c.s)));
+  out.append(verdict, main);
+  if (cur.spelt) main.append(el("p", "said", `Close enough. It is spelt ${c.n}.`));
   if (cur.other) {
     const o = byCode.get(cur.other);
-    out.append(el("div", "said", el("span", "fbox", flag(o.c, 40, o.n)), el("span", null, cur.dir === "f" ? `You said ${o.n}, which is this one.` : `You picked ${o.n}.`)));
-  } else if (!cur.ok && cur.typed) out.append(el("p", "said", `You typed "${cur.typed}".`));
-  if (c.t) out.append(el("p", "tell", c.t));
+    main.append(el("div", "said", el("span", "fbox", flag(o.c, 40, o.n)), el("span", null, cur.dir === "f" ? `You said ${o.n}, which is this one.` : `You picked ${o.n}.`)));
+  } else if (!cur.ok && cur.typed) main.append(el("p", "said", `You typed "${cur.typed}".`));
+  if (c.t) main.append(el("p", "tell", c.t));
 
   // The set it gets confused with: the one that holds what was said instead, if there is one.
   const g = c.g.map((i) => groups[i]).find((g) => !cur.other || g.codes.includes(cur.other)) || groups[c.g[0]];
   const alike = [...c.sim].sort((a, b) => (b === cur.other) - (a === cur.other)).slice(0, 4);
-  if (alike.length) out.append(el("div", "alikebox", el("p", "eyebrow", "Don't confuse with"), alikeRow(alike), g && el("p", "groupnote", g.note)));
+  if (alike.length) main.append(el("div", "alikebox", el("p", "eyebrow", "Don't confuse with"), alikeRow(alike), g && el("p", "groupnote", g.note)));
 
-  out.append(el("p", "when", rec.s === 2 ? `Next review in ${span(rec.d - now)}` : `Comes back in ${span(rec.d - now)}`));
+  main.append(el("p", "when", rec.s === 2 ? `Next review in ${span(rec.d - now)}` : `Comes back in ${span(rec.d - now)}`));
   const next = button("btn primary", "Next", () => { session.last = cur.id; session.cur = null; render(); });
   next.dataset.focus = "";
-  if (!cur.ok && cur.dir === "f" && cur.typed && !cur.other) out.append(pair(button("btn", "I knew it", () => {
+  if (!cur.ok && cur.dir === "f" && cur.typed && !cur.other) out.append(foot(pair(button("btn", "I knew it", () => {
     core.undo(store, cur.id, cur.before, cur.at);
     Object.assign(cur, { ok: true, other: undefined, before: core.answer(store, cur.id, true, cur.at) });
     // Stamped now, not at the first answer: the wrong answer may already be in the database with that time,
     // and only a later one replaces it there and on the other device.
     store.cards[cur.id].t = store.days[core.dayKey(cur.at)].t = Date.now();
     save(); pushSoon(); render();
-  }), next));
-  else out.append(next);
+  }), next)));
+  else out.append(foot(next));
   return out;
 }
 

@@ -36,6 +36,7 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
 | `tools/build.mjs` | Builds `data/data.js` and `sw-assets.js` |
 | `tools/test.mjs` | Checks the rules in `core.js` |
 | `tools/icons.mjs` | Draws the app icons |
+| `tools/phone.html` | Shows the session in frames the size of a Pixel 10, with and without the keyboard (open it from the local server) |
 | `raw/countries.json` | The mledoze/countries dataset (ODbL): names, spellings, regions |
 
 There is no build step for the page itself: it is plain HTML, CSS and JavaScript modules.

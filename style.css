@@ -97,7 +97,9 @@ main > section { background: var(--card); border-radius: var(--R); padding: var(
 /* The box a small flag sits centred in, whatever its shape. */
 .fbox { display: grid; place-items: center; width: 100%; height: 48px; }
 /* The stage: the one large thing on a card. Always the same size, so the blocks under it never move. */
-.stage { display: grid; place-items: center; height: 216px; padding: 24px; border-radius: var(--r); background: var(--paper); text-align: center; }
+.stage { container-type: size; display: grid; place-items: center; height: 216px; padding: 24px; border-radius: var(--r); background: var(--paper); text-align: center; }
+/* On the stage and in a choice the flag also gives way to the height of its box, so it shrinks with it. */
+.stage .flag, .choice .flag { width: min(100cqw, calc(100cqh * var(--ar)), calc(var(--h) * var(--ar))); }
 /* The strip across the top of a card. */
 .strip { display: flex; align-items: center; justify-content: center; gap: 8px; height: 48px; margin: calc(-1 * var(--pad)) calc(-1 * var(--pad)) 0; padding: 0 var(--pad); border-bottom: 1px solid var(--line); font-size: 0.875rem; font-weight: 600; letter-spacing: 0.02em; color: var(--muted); text-align: center; }
 .strip.good { background: var(--good-bg); color: var(--good); border-color: transparent; font-size: 1rem; }
@@ -123,7 +125,9 @@ main > .syncline { font-size: 0.8125rem; color: var(--muted); text-align: center
 .learnhead { display: flex; justify-content: space-between; align-items: center; height: 24px; margin-top: -4px; }
 .left { font-size: 0.875rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .card { overflow: hidden; }
-.ask, .feedback, .card.rest { display: flex; flex-direction: column; gap: var(--gap); }
+.ask, .feedback, .card.rest, .body, .foot { display: flex; flex-direction: column; gap: var(--gap); }
+.foot { gap: 12px; }
+.hint:empty { display: none; }
 .ask input { text-align: center; font-weight: 600; }
 .ask input::placeholder { font-weight: 400; }
 .name { font: 800 clamp(1.75rem, 7.5vw, 2.5rem)/1.05 var(--display); letter-spacing: -0.025em; text-wrap: balance; text-align: center; overflow-wrap: anywhere; }
@@ -131,7 +135,7 @@ main > .syncline { font-size: 0.8125rem; color: var(--muted); text-align: center
 .hint { color: var(--muted); font-size: 0.9375rem; min-height: 1.5em; text-align: center; margin: -4px 0; }
 .choices { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
 @media (min-width: 480px) { .choices { grid-template-columns: repeat(3, 1fr); } }
-.choice { position: relative; display: grid; place-items: center; height: 112px; padding: 16px; border-radius: var(--r); border: 1.5px solid transparent; background: var(--paper); cursor: pointer; transition: transform 0.08s, border-color 0.15s; }
+.choice { container-type: size; position: relative; display: grid; place-items: center; height: 112px; padding: 16px; border-radius: var(--r); border: 1.5px solid transparent; background: var(--paper); cursor: pointer; transition: transform 0.08s, border-color 0.15s; }
 .choice:hover { border-color: var(--ink); }
 .choice:active { transform: scale(0.97); }
 .choice kbd { position: absolute; left: 8px; top: 6px; font: 600 0.75rem var(--body); color: var(--muted); }
@@ -145,8 +149,8 @@ main > .syncline { font-size: 0.8125rem; color: var(--muted); text-align: center
 .good .said { background: var(--paper); color: var(--muted); }
 .tell { font-size: 1.0625rem; text-align: center; text-wrap: balance; max-width: 46ch; align-self: center; }
 .alikebox { border-top: 1px solid var(--line); padding-top: var(--gap); display: flex; flex-direction: column; gap: 12px; text-align: center; }
-.alike { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 116px)); justify-content: center; gap: 8px; }
-.alikeitem { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 6px; border-radius: var(--r); border: 0; background: var(--paper); font-size: 0.8125rem; line-height: 1.25; color: var(--muted); text-align: center; min-width: 0; overflow-wrap: anywhere; }
+.alike { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.alikeitem { flex: 0 1 calc((100% - 24px) / 4); display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 6px; border-radius: var(--r); border: 0; background: var(--paper); font-size: 0.8125rem; line-height: 1.25; color: var(--muted); text-align: center; min-width: 0; overflow-wrap: anywhere; }
 .alikeitem .fbox { height: 44px; }
 button.alikeitem { cursor: pointer; }
 .groupnote { font-size: 0.9375rem; color: var(--muted); text-wrap: pretty; }
@@ -219,8 +223,7 @@ main > .legend { margin-top: -8px; }
 
 /* ---- Movement: a card settles in, a right answer ticks, the bar glides ---- */
 @media (prefers-reduced-motion: no-preference) {
-  .card > * > :not(.strip) { animation: settle 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
-  .card.rest > :not(.strip) { animation: settle 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+  .card .body > *, .card .foot { animation: settle 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
   .strip.good, .strip.bad, .strip.new { animation: drop 0.2s ease-out; }
   .strip svg path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 0.3s 0.1s ease-out forwards; }
   .feedback.good .stage .flag { animation: pop 0.3s cubic-bezier(0.3, 1.5, 0.5, 1); }
@@ -232,4 +235,35 @@ main > .legend { margin-top: -8px; }
   @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(5px); } }
 }
 /* Going from question to answer the stage stays exactly where it is; only what is on it moves. */
-@media (prefers-reduced-motion: no-preference) { .card.done > * > .stage { animation: none; } }
+@media (prefers-reduced-motion: no-preference) { .card.done .stage { animation: none; } }
+
+/* ---- A session on a phone: one screen, no scrolling ----
+   The page is exactly as tall as what can be seen (the viewport tag makes that the space above the keyboard
+   when it is up). The top bar goes; the card fills the rest; the stage gives up height first, and the foot
+   with the field and buttons is always in view. Only a very long answer scrolls, and only inside the card. */
+@media (max-width: 599px) {
+  body.learning { height: 100dvh; overflow: hidden; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  body.learning .top { display: none; }
+  body.learning #meter { flex: none; width: 100%; margin: 12px 0 8px; }
+  body.learning main { flex: 1; min-height: 0; width: 100%; gap: 8px; }
+  body.learning .learnhead { flex: none; margin: 0; height: 28px; }
+  body.learning .card { --pad: 16px; --gap: 12px; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  body.learning .card > .ask, body.learning .card > .feedback { flex: 1; min-height: 0; }
+  body.learning .strip { flex: none; height: 40px; }
+  body.learning .body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  body.learning .body > * { flex-shrink: 0; }
+  body.learning .body > .stage { flex: 1 1 216px; min-height: 80px; max-height: 216px; padding: 12px; }
+  /* A question's stage may grow a little into spare height, and sits in the middle of what is left. */
+  body.learning .ask .body > .stage, body.learning .rest .body > .stage { max-height: 320px; }
+  body.learning .ask .body, body.learning .rest .body { justify-content: center; }
+  body.learning .foot { flex: none; }
+  body.learning .body > .choices { flex: 0 1 auto; min-height: 252px; grid-template-rows: repeat(3, minmax(76px, 148px)); }
+  body.learning .choice { height: auto; padding: 10px; }
+  body.learning .name { font-size: clamp(1.5rem, 7vw, 2rem); }
+  body.learning .alikeitem { padding: 8px 2px; font-size: 0.75rem; gap: 6px; }
+  body.learning .body { scrollbar-width: none; }
+  body.learning .when, body.learning .hint { margin: 0; }
+  body.learning .alikebox { padding-top: 12px; gap: 8px; }
+  body.learning .groupnote { font-size: 0.875rem; line-height: 1.4; }
+  body.learning #toast { bottom: 50%; }
+}
