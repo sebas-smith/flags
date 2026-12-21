@@ -125,17 +125,11 @@ button.infocard:has(.map.live:active) { transform: none; }   /* a finger on the 
 .front { display: flex; flex-direction: column; height: 100%; }
 .front[hidden], .back[hidden] { display: none; }
 .map { position: relative; display: block; flex: 1; min-height: 0; }
-.map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.map .land { fill: color-mix(in srgb, var(--muted) 34%, var(--well)); stroke: var(--well); stroke-width: 0.75; vector-effect: non-scaling-stroke; }
-.map .here { fill: var(--signal); stroke: var(--ink); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.map .dot { fill: none; stroke: var(--mark); stroke-width: 9; stroke-linecap: round; vector-effect: non-scaling-stroke; }   /* a point that stays the same size at any zoom */
-.map.live { touch-action: none; }
-.map.live { overflow: hidden; }
-.map.live > svg { inset: -100%; width: 300%; height: 300%; will-change: transform; }   /* three times its window, so a drag has picture to slide into */   /* two fingers zoom it, one drags it; the page doesn't scroll here */
+.map canvas { position: absolute; inset: 0; width: 100%; height: 100%; }   /* app.js paints it, in the page's colours */
+.map.live { touch-action: none; }   /* two fingers zoom it, one drags it; the page doesn't scroll here */
 /* A country too small to see: a round, magnified view of it in the corner. */
 .lens { position: absolute; top: 10px; right: 10px; height: 46%; max-height: 132px; aspect-ratio: 1; border-radius: 50%; overflow: hidden; background: var(--well); box-shadow: 0 0 0 2px var(--mark), 0 4px 14px -4px rgb(0 0 0 / 0.45); pointer-events: none; }
 .lens[hidden] { display: none; }
-.lens svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .facts { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 12px 16px; border-top: 1px solid var(--line); }
 .fact { display: flex; flex-direction: column; gap: 2px; min-width: 0; line-height: 1.25; }
 .fact span { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }

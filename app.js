@@ -262,22 +262,14 @@ function mark(cur, ok, extra) {
 // country (longitude squeezed by its latitude, so shapes look right where the country is).
 // A country too small to see at that scale has a dot at its place and a lens in the corner: a round, magnified
 // view of it. No rings (Seb, 21 Dec 2026: the outline is clear enough, zoom in or use a lens for the tiny).
-// When `live`, two fingers zoom it and one drags it (a mouse: wheel and drag); a plain tap is left alone, so it
-// still turns the card. Nothing is added to the screen for this. It is meant to feel like any map app: the
-// land follows the finger exactly, and a flick glides to a stop. While fingers are down nothing is redrawn at
-// all: the picture is three times the size of its window, and a gesture only slides and scales that picture (which the phone does without repainting); when
-// the fingers lift, or the picture's edge or its sharpness runs out, it is drawn once at the new place. Moving
-// the window over the drawing on every frame redrew every outline each time, and lagged (Seb, 21 Dec 2026).
-function ringBox(r) {   // how far the ring reaches, east-west counted from its first point so it is in one piece
-  if (r.b) return r.b;
-  let x = 0, lo = 0, hi = 0, s = r[1], n = r[1];
-  for (let i = 2; i < r.length; i += 2) {
-    x += r[i] - r[i - 2] - Math.round((r[i] - r[i - 2]) / 360) * 360;
-    if (x < lo) lo = x; else if (x > hi) hi = x;
-    if (r[i + 1] < s) s = r[i + 1]; else if (r[i + 1] > n) n = r[i + 1];
-  }
-  return (r.b = [lo, hi, s, n]);
-}
+// When `live`, two fingers zoom it and one drags it anywhere in the world (a mouse: wheel and drag), and a flick
+// glides to a stop; a plain tap is left alone, so it still turns the card. Nothing is added to the screen for
+// this. It is meant to feel like any map app (Seb: "just like google maps panning wise").
+// It is painted on a canvas, afresh on every frame of a gesture: only the countries in view, at a grain to suit
+// the zoom, which takes a few thousandths of a second. Two earlier ways, both 21 Dec 2026: an SVG whose window
+// moved on each frame (every outline was redrawn each time: laggy), then an SVG picture three times the
+// window's size that was slid about and redrawn only now and then (smooth until a redraw, and the redraw came
+// just as a swipe was let go: a hitch every time). Painting every frame has no such moment.
 // The outlines at a coarser grain, for when the map is zoomed out: points within `tol` degrees of the line
 // between their neighbours are dropped, and pieces smaller than that are left out. Made once for each grain.
 // Drawing every point of the whole world when a pixel is half a degree across is what made redraws slow.
@@ -321,106 +313,117 @@ function miniMap(c, live) {
   const [lon0, lat0, h, lens] = c.mv, k = Math.cos((lat0 * Math.PI) / 180), ASPECT = 2.2;
   const NORTH = 85, SOUTH = -60, HALF = 180 * k;   // the edges of the world that is drawn (no Antarctica), and half its width in drawn units
   // Drawn units: x is degrees east of the country's centre, squeezed by k; y is degrees south of it.
-  // The land within rx of cx and ry of cy, as one path.
-  const draw = (polys, cx, cy, rx, ry) => {
-    let d = "";
-    for (const poly of polys) for (const r of poly) {
-      const b = ringBox(r), x1 = r[0] + Math.round((lon0 - r[0]) / 360) * 360;
-      if ((x1 + b[0] - lon0) * k - cx > rx || (x1 + b[1] - lon0) * k - cx < -rx || lat0 - b[3] - cy > ry || lat0 - b[2] - cy < -ry) continue;
-      let x = x1;
-      for (let i = 0; i < r.length; i += 2) {
-        if (i) x += r[i] - r[i - 2] - Math.round((r[i] - r[i - 2]) / 360) * 360;
-        d += (i ? "L" : "M") + ((x - lon0) * k).toFixed(2) + " " + (lat0 - r[i + 1]).toFixed(2);
+  // Each country's outline as a shape ready to paint, with the box it fills, made once for each grain.
+  const built = new Map();
+  const build = (tol) => {
+    if (built.has(tol)) return built.get(tol);
+    const set = grain(tol), list = [];
+    const add = (polys, here) => {
+      const path = new Path2D();
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (const poly of polys) for (const r of poly) {
+        // East-west is counted from the centre, and each point from the one before it, so a ring that reaches
+        // the far side of the world (Russia's far east, Fiji) is in one piece and not a line across the map.
+        let x = r[0] + Math.round((lon0 - r[0]) / 360) * 360;
+        for (let i = 0; i < r.length; i += 2) {
+          if (i) x += r[i] - r[i - 2] - Math.round((r[i] - r[i - 2]) / 360) * 360;
+          const px = (x - lon0) * k, py = lat0 - r[i + 1];
+          if (i) path.lineTo(px, py); else path.moveTo(px, py);
+          if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py;
+        }
+        path.closePath();
       }
-      d += "Z";
-    }
-    return d;
+      if (x1 >= x0) list.push({ path, x0, x1, y0, y1, here });
+    };
+    for (const poly of set.other) add([poly], false);
+    for (const code in set.shapes) if (code !== c.c) add(set.shapes[code], false);
+    add(world.shapes[c.c] || [], true);   // the country itself is always at full detail
+    built.set(tol, list);
+    return list;
   };
-  // The land and the country for a view of height vh centred on cx, cy, reaching rx and ry: finer the closer in.
-  const paths = (cx, cy, rx, ry, vh) => {
-    const set = grain(GRAINS.find(([upTo]) => vh <= upTo)[1]);
-    let land = draw(set.other, cx, cy, rx, ry);
-    for (const code in set.shapes) if (code !== c.c) land += draw(set.shapes[code], cx, cy, rx, ry);
-    return [land, draw(world.shapes[c.c] || [], cx, cy, rx, ry)];
+  const tone = {};
+  const tones = (node) => {   // the page's colours, which a canvas can't take from the stylesheet itself
+    const css = getComputedStyle(node), get = (name) => css.getPropertyValue(name).trim();
+    const rgb = (hex) => (/^#[0-9a-f]{6}$/i.test(hex) ? [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) : null);
+    const muted = rgb(get("--muted")), well = rgb(get("--well"));
+    tone.well = get("--well"); tone.here = get("--signal"); tone.ink = get("--ink"); tone.mark = get("--mark");
+    tone.land = muted && well ? `rgb(${muted.map((m, i) => Math.round(m * 0.34 + well[i] * 0.66)).join(",")})` : get("--muted");
+  };
+  const fit = (canvas) => {   // as many dots as the screen has, so it is sharp
+    const d = window.devicePixelRatio || 1, w = Math.round(canvas.clientWidth * d), t = Math.round(canvas.clientHeight * d);
+    if (!w || !t) return false;
+    if (canvas.width !== w || canvas.height !== t) { canvas.width = w; canvas.height = t; }
+    return true;
+  };
+  const paint = (canvas, v, dot) => {
+    const W = canvas.width, H = canvas.height;
+    if (!W || !H) return;
+    const ctx = canvas.getContext("2d"), s = Math.max(W / (v.h * ASPECT), H / v.h), hw = W / 2 / s, hh = H / 2 / s;
+    const px = (window.devicePixelRatio || 1) / s;   // one screen pixel, in drawn units
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H);
+    ctx.setTransform(s, 0, 0, s, W / 2 - v.x * s, H / 2 - v.y * s);
+    const seen = build(GRAINS.find(([upTo]) => v.h <= upTo)[1]).filter((o) => o.x1 > v.x - hw && o.x0 < v.x + hw && o.y1 > v.y - hh && o.y0 < v.y + hh);
+    ctx.lineJoin = "round";
+    ctx.fillStyle = tone.land; ctx.strokeStyle = tone.well; ctx.lineWidth = 0.75 * px;
+    for (const o of seen) if (!o.here) ctx.fill(o.path, "evenodd");
+    for (const o of seen) if (!o.here) ctx.stroke(o.path);
+    ctx.fillStyle = tone.here; ctx.strokeStyle = tone.ink; ctx.lineWidth = px;
+    for (const o of seen) if (o.here) { ctx.fill(o.path, "evenodd"); ctx.stroke(o.path); }
+    if (dot) { ctx.fillStyle = tone.mark; ctx.beginPath(); ctx.arc(0, 0, 4.5 * px, 0, 2 * Math.PI); ctx.fill(); }
   };
   const box = el("span", "map");
   box.setAttribute("role", "img");
   box.setAttribute("aria-label", `Map: ${c.n} is in ${c.s}`);
-  const view = { x: 0, y: 0, h };
-  const OVER = live ? 3 : 1;   // how many times bigger than its window the picture is
-  const frame = (v) => `${v.x - (v.h * ASPECT * OVER) / 2} ${v.y - (v.h * OVER) / 2} ${v.h * ASPECT * OVER} ${v.h * OVER}`;
-  box.innerHTML = `<svg preserveAspectRatio="xMidYMid slice"><path class="land"/><path class="here"/>${lens || !world.shapes[c.c] ? `<path class="dot" d="M0 0h0"/>` : ""}</svg>`;
-  const svg = box.firstChild, [landPath, herePath] = svg.children;
-  // Draw the picture centred on v: only the land that picture covers, so it is quick wherever it is.
-  const picture = (v) => {
-    const [land, here] = paths(v.x, v.y, (v.h * ASPECT * OVER) / 2 + 1, (v.h * OVER) / 2 + 1, v.h);
-    landPath.setAttribute("d", land); herePath.setAttribute("d", here);
-    svg.setAttribute("viewBox", frame(v));
-  };
-  picture(view);
-  let glass = null;
+  const view = { x: 0, y: 0, h }, canvas = document.createElement("canvas"), dot = !!lens || !world.shapes[c.c];
+  box.append(canvas);
+  let glass = null, glassCanvas = null, glassView = null;
   if (lens) {
-    const [llon, llat, lh] = lens, lx = (llon - lon0) * k, ly = lat0 - llat, [land, here] = paths(lx, ly, lh, lh, lh);
-    glass = el("span", "lens");
-    glass.innerHTML = `<svg viewBox="${lx - lh / 2} ${ly - lh / 2} ${lh} ${lh}" preserveAspectRatio="xMidYMid slice"><path class="land" d="${land}"/><path class="here" d="${here}"/></svg>`;
-    box.append(glass);
+    glassView = { x: (lens[0] - lon0) * k, y: lat0 - lens[1], h: lens[2] };
+    glass = el("span", "lens"); glassCanvas = document.createElement("canvas");
+    glass.append(glassCanvas); box.append(glass);
   }
+  const show = () => {
+    if (!fit(canvas)) return;   // not on the page, or the card is turned over
+    tones(box);
+    paint(canvas, view, dot);
+    if (glass && fit(glassCanvas)) paint(glassCanvas, glassView, false);
+  };
+  new ResizeObserver(show).observe(box);
   if (!live) return box;
 
   box.classList.add("live");
   const near = lens ? Math.min(h / 8, lens[2] * 1.5) : h / 8;   // the closest zoom in
-  const drawn = { ...view };   // where the picture was last drawn; `view` is where the gesture has got to
+  const wide = () => Math.min(ASPECT, box.clientWidth / (box.clientHeight || 1));   // how many times wider than tall the window shows
   const clamp = () => {   // the window stays on the world
-    const r = box.getBoundingClientRect(), wide = Math.min(ASPECT, r.width / (r.height || 1));   // how many times wider than tall the window shows
-    const far = Math.max(h, Math.min(NORTH - SOUTH, (2 * HALF) / wide));   // the furthest zoom out: the whole world's height, or its width if that runs out first
+    const far = Math.max(h, Math.min(NORTH - SOUTH, (2 * HALF) / wide()));   // the furthest zoom out: the whole world's height, or its width if that runs out first
     view.h = Math.min(far, Math.max(near, view.h));
-    const w = view.h * wide, roomX = Math.max(0, HALF - w / 2);
+    const roomX = Math.max(0, HALF - (view.h * wide()) / 2);
     view.x = Math.min(roomX, Math.max(-roomX, view.x));
     const top = lat0 - NORTH + view.h / 2, bottom = lat0 - SOUTH - view.h / 2;
     view.y = top > bottom ? (top + bottom) / 2 : Math.min(bottom, Math.max(top, view.y));
   };
-  const drawAt = (v) => {   // draw the picture centred on v (the one thing here that repaints)
-    Object.assign(drawn, v);
-    picture(drawn);
+  const apply = () => {
+    clamp(); paint(canvas, view, dot);
     if (glass) glass.hidden = view.h < lens[2] * 5;   // zoomed in far enough to see it without the lens
   };
-  const settle = () => { clamp(); drawAt(view); svg.style.transform = ""; };
-  const apply = () => {    // slide and scale the picture already drawn
-    clamp();
-    const r = box.getBoundingClientRect(), u = Math.min((drawn.h * ASPECT) / r.width, drawn.h / r.height), z = drawn.h / view.h;
-    const tx = (z * (drawn.x - view.x)) / u, ty = (z * (drawn.y - view.y)) / u;
-    // Out of picture (slid past its spare edge, or zoomed out past it) or too blurred: draw afresh.
-    if (z > 3 || (r.width * OVER * z) / 2 - Math.abs(tx) < r.width / 2 || (r.height * OVER * z) / 2 - Math.abs(ty) < r.height / 2) return settle();
-    svg.style.transform = `translate(${tx}px, ${ty}px) scale(${z})`;
-  };
-  // Drawn units for each pixel, and the drawn point under a pixel.
-  const scale = () => { const r = box.getBoundingClientRect(); return Math.min((view.h * ASPECT) / r.width, view.h / r.height); };
-  const zoomAt = (px, py, factor) => {
+  const scale = () => Math.min((view.h * ASPECT) / box.clientWidth, view.h / box.clientHeight);   // drawn units for each pixel
+  const zoomAt = (px, py, factor) => {   // keeping the point under px, py where it is
     const r = box.getBoundingClientRect(), u = scale(), ox = (px - r.left - r.width / 2) * u, oy = (py - r.top - r.height / 2) * u;
     const before = view.h; view.h *= factor; clamp();
     const f = 1 - view.h / before; view.x += ox * f; view.y += oy * f;
   };
   const fingers = new Map();
-  let moved = false, travel = 0, queued = 0, rest = 0, glide = 0, trail = [];
-  const paint = () => { if (!queued) queued = requestAnimationFrame(() => { queued = 0; apply(); }); };
-  // Let go of a drag while still moving and the map carries on and slows to a stop, as maps do. The picture is
-  // drawn once as the finger lifts, centred halfway to where the glide will end, so the glide itself needs no
-  // redrawing and stays smooth.
+  let moved = false, travel = 0, queued = 0, glide = 0, trail = [];
+  const later = () => { if (!queued) queued = requestAnimationFrame(() => { queued = 0; apply(); }); };
+  // Let go of a drag while still moving and the map carries on at that speed and slows to a stop, as maps do.
   const fling = (vx, vy) => {   // px per ms
-    const TAU = 320, u = scale(), end = { ...view }, from = { ...view };
-    view.x -= vx * TAU * u; view.y -= vy * TAU * u; clamp();
-    Object.assign(end, view); Object.assign(view, from);
-    // Only if the glide would run off the picture already there (a small flick doesn't, and then nothing is redrawn until it stops).
-    const r = box.getBoundingClientRect(), z = drawn.h / view.h, ud = Math.min((drawn.h * ASPECT) / r.width, drawn.h / r.height);
-    const off = (v) => (r.width * OVER * z) / 2 - Math.abs((z * (drawn.x - v.x)) / ud) < r.width / 2 + 8 || (r.height * OVER * z) / 2 - Math.abs((z * (drawn.y - v.y)) / ud) < r.height / 2 + 8;
-    if (z !== 1 || off(end)) drawAt({ x: (from.x + end.x) / 2, y: (from.y + end.y) / 2, h: view.h });
-    apply();
+    const TAU = 400;
     let last = performance.now();
     const step = (now) => {
-      const dt = Math.min(50, now - last), f = Math.exp(-dt / TAU); last = now;
+      const dt = Math.max(0, Math.min(50, now - last)), f = Math.exp(-dt / TAU), u = scale(); last = now;
       view.x -= vx * u * TAU * (1 - f); view.y -= vy * u * TAU * (1 - f); vx *= f; vy *= f;
       apply();
-      glide = Math.hypot(vx, vy) > 0.02 ? requestAnimationFrame(step) : (settle(), 0);
+      glide = Math.hypot(vx, vy) > 0.02 ? requestAnimationFrame(step) : 0;
     };
     glide = requestAnimationFrame(step);
   };
@@ -448,22 +451,20 @@ function miniMap(c, live) {
       if (d0 > 0 && d1 > 0) zoomAt((e.clientX + other[0]) / 2, (e.clientY + other[1]) / 2, d0 / d1);
     }
     fingers.set(e.pointerId, [e.clientX, e.clientY]);
-    paint();
+    later();
   });
   const lift = (e) => {
     if (!fingers.delete(e.pointerId) || fingers.size) { trail = []; return; }
-    if (!moved) return;
-    cancelAnimationFrame(queued); queued = 0;
+    if (!moved || e.type !== "pointerup") return;
     // How fast it was going over its last tenth of a second; a finger that had stopped before lifting doesn't fling.
     const t = e.timeStamp, a = trail.find((p) => t - p[0] <= 100), b = trail[trail.length - 1];
-    if (e.type === "pointerup" && a && b && b[0] - a[0] >= 16 && t - b[0] < 60) {
+    if (a && b && b[0] - a[0] >= 16 && t - b[0] < 60) {
       const vx = (b[1] - a[1]) / (b[0] - a[0]), vy = (b[2] - a[2]) / (b[0] - a[0]);
-      if (Math.hypot(vx, vy) > 0.25) return fling(vx, vy);
+      if (Math.hypot(vx, vy) > 0.25) fling(vx, vy);
     }
-    settle();
   };
   box.addEventListener("pointerup", lift); box.addEventListener("pointercancel", lift);
-  box.addEventListener("wheel", (e) => { e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(e.deltaY * 0.0015)); paint(); clearTimeout(rest); rest = setTimeout(settle, 150); }, { passive: false });
+  box.addEventListener("wheel", (e) => { e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(e.deltaY * 0.0015)); later(); }, { passive: false });
   // The click that ends a drag or a pinch isn't a tap: don't let it turn the card.
   box.addEventListener("click", (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } });
   return box;

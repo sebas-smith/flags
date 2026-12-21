@@ -38,7 +38,9 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
   Somalia and Crimea into Ukraine (the source follows who holds the ground); Morocco still includes most of
   Western Sahara. On the answer screen two fingers zoom the map and one drags it anywhere in the world, and a
   flick carries on and slows to a stop (wheel and drag with a mouse); a
-  plain tap still turns the card, and nothing is added to the screen for it. In the All flags popup the map is
+  plain tap still turns the card, and nothing is added to the screen for it. It is painted on a canvas,
+  afresh on every frame of a gesture, and only the countries in view at a detail to suit the zoom; two SVG
+  versions before it lagged or hitched as a swipe was let go (the story is in the comment above `miniMap`). In the All flags popup the map is
   fixed, because the popup scrolls (Seb, 21 Dec 2026).
 - **Boxes set into a card** (the map card, a choice, a tile; not the main flag, which sits straight on the card with no box) use `--well`: in dark mode a shade
   lighter than the card, because darker read as a black slab behind the flag (Seb, 21 Dec 2026).
