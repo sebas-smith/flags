@@ -86,6 +86,10 @@ There is no build step for the page itself: it is plain HTML, CSS and JavaScript
 
 ## Changing it
 
+**Test mode** (`?test` on the address, or Settings → Test mode): a second, throwaway copy of progress kept
+under its own name on the device, never synced, with every flag on offer and no daily limit. Use it to try a
+change without touching real progress. "Start the test again" in Settings empties it.
+
 ```
 node tools/build.mjs     # after changing anything: rewrites data/data.js and sw-assets.js
 node tools/test.mjs      # the rules still hold

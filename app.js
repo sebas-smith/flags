@@ -1,18 +1,28 @@
 // The page: Today, the learning session, All flags, Progress and Settings. The rules live in core.js.
-import { DB } from "./config.js";
+import { DB as REAL_DB } from "./config.js";
 import * as core from "./core.js";
 import world from "./data/map.js";
 const { countries, groups, byCode, cid, parts } = core;
 
 // ---- Progress, kept on this device (and in the database, see "Two devices" below) ----
-const KEY = "flags-v1";
+// Test mode (the address ends ?test; Settings has the way in and out): a second, throwaway copy of progress that
+// is never synced and has no daily limit, for trying the site out without touching real progress or having to
+// ask for "5 more" (Seb, 23 Dec 2026). Everything else is the real page.
+const TEST = new URLSearchParams(location.search).has("test");
+const DB = TEST ? "" : REAL_DB;
+const KEY = TEST ? "flags-test" : "flags-v1";
 let store = load();
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
     if (s && typeof s.cards === "object") return { ...core.emptyStore(), ...s };
   } catch {}
-  return core.emptyStore();
+  return blank();
+}
+function blank() {
+  const s = core.emptyStore();
+  if (TEST) s.meta.newPerDay = countries.length;   // test mode: every flag is on offer straight away
+  return s;
 }
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(store)); }
@@ -142,6 +152,7 @@ function viewToday() {
       el("p", null, "A few minutes every day beats a long session once a week.")));
   }
   if (DB && (sync$.failed || !navigator.onLine)) out.push(el("p", "syncline", syncText()));
+  if (TEST) out.push(el("p", "syncline", "Test mode: nothing here counts. Leave it in Settings."));
   return out;
 }
 function link(cls, text, href) { const a = el("a", cls, text); a.href = href; return a; }
@@ -729,7 +740,7 @@ function viewSettings() {
   for (const n of [5, 10, 15, 20]) { const o = el("option", null, `${n} a day`); o.value = n; o.selected = (store.meta.newPerDay || 10) === n; pace.append(o); }
   pace.onchange = () => { store.meta = { newPerDay: +pace.value, t: Date.now() }; store.dirty.meta = 1; save(); pushSoon(); toast(`New flags: ${pace.value} a day. At that pace all ${countries.length} take about ${Math.ceil(countries.length / pace.value)} days to meet.`); };
   const paceLabel = el("label", null, "New flags"); paceLabel.htmlFor = "pace";
-  out.push(el("section", "set", el("h2", null, "Pace"), el("div", "field", paceLabel, pace),
+  if (!TEST) out.push(el("section", "set", el("h2", null, "Pace"), el("div", "field", paceLabel, pace),
     el("p", "help", "Ten a day gets through all 197 in about three weeks. Each new flag adds reviews on later days, so raise it only if the daily session feels short.")));
 
   const fb = el("select");
@@ -780,6 +791,14 @@ function viewSettings() {
     el("div", "row", button("btn danger", "Erase everything", eraseAll), button("btn", "Keep my progress", () => { confirmErase = false; render(); })));
   out.push(erase);
 
+  out.push(TEST
+    ? el("section", "set", el("h2", null, "Test mode"),
+      el("p", "help", "You are in test mode. Every flag is on offer with no daily limit, and nothing you do here touches your real progress or is synced."),
+      el("div", "row", button("btn", "Start the test again", () => { localStorage.removeItem(KEY); location.reload(); }), button("btn primary", "Leave test mode", () => { location.href = location.pathname; })))
+    : el("section", "set", el("h2", null, "Test mode"),
+      el("p", "help", "A separate, throwaway copy for trying things out: every flag on offer, no daily limit, and your real progress is left alone."),
+      el("div", "row", button("btn", "Open test mode", () => { location.href = location.pathname + "?test"; }))));
+
   out.push(el("section", "set about", el("h2", null, "About"),
     el("p", "help", "Reviews are timed by FSRS-6 (ts-fsrs), aiming for 9 in 10 remembered. Flag images come from flagcdn.com. Country names, capitals and regions come from the mledoze/countries dataset (ODbL). The map outlines are Natural Earth's, by way of world-atlas. The footballers' photos come from Wikimedia Commons, shrunk and cropped to fit the card."),
     // The photos' licences ask for the maker and the licence to be named, with a way to the original.
@@ -797,7 +816,7 @@ function exportFile() {
 }
 async function eraseAll() {
   const old = store.code;
-  store = { ...core.emptyStore(), code: newCode() };
+  store = { ...blank(), code: newCode() };
   save(); confirmErase = false;
   if (DB) fetch(`${DB}/v1/${old}.json`, { method: "DELETE" }).catch(() => {});
   render(); toast("Progress erased.");
