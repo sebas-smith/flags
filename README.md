@@ -31,13 +31,22 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
   or gets covered. There is no button or hint for it, on purpose (Seb: as clean as possible). On a keyboard,
   i turns it. The texts were written from memory, then all checked against Wikipedia (70 of 197 corrected;
   `tools/apply-why-fixes.mjs` puts a checker's corrections in). What is on the flag is not described.
-- **Famous footballer (a setting, off unless switched on; kept on the device, not synced).** For a country in
-  `tools/footballers.json`, the card shows a football card of its best-known player first (photo, position,
-  name); taps go on to the map, then the explanation, then back to the player (Seb, 23 Dec 2026). The players
-  were picked for whether an 18-year-old fan would know the name; countries with nobody that well known are
-  left out and show the map as usual. The photos are free-licence ones from Wikimedia Commons
-  (`node tools/players.mjs` fetches them into `players/` and writes `tools/player-credits.json`; Settings
-  lists the credits). The card is our own design: real FIFA cards are EA's artwork and aren't used.
+- **Famous footballer (a setting, off unless switched on; kept on the device, not synced).** The card shows a
+  football card of the country's player first (photo, our own rating, position, flag, name); taps go on to the
+  map, then the explanation, then back to the player (Seb, 23 Dec 2026). A second setting picks the **current
+  player or the legend**; where a country has only one, that one is shown, and the five with nobody (Vatican
+  City, Marshall Islands, Micronesia, Nauru, Palau) show the map as usual. `tools/footballers.json` has the
+  players (researched by region; the small nations' are obscure, and the ratings are estimates). The photos are
+  free-licence ones from Wikimedia Commons (`node tools/players.mjs`, then `python tools/shrink-players.py`;
+  credits in `tools/player-credits.json`, listed in Settings); a player with none gets a plain figure on the
+  card. The photos are not in the offline list: the service worker keeps each one the first time it is
+  fetched (cache `players-v1`; rename it in `sw.js` if photos are replaced), and the page fetches the chosen
+  set in the background when the setting is on. The card is our own design: real FIFA cards are EA's artwork.
+- **Nothing on the answer screen names a flag that still has a question to come today** (a review due later,
+  the other way round starting today, a ten-minute repeat): not the "Don't confuse with" row, not the strip
+  after a wrong pick, and the explanations don't name a look-alike's country. Before, a met flag was shown
+  whenever it was a look-alike, which let it be "recalled" without recalling it (Seb, 23 Dec 2026). On the
+  first days the row is often empty for this reason.
 - **The flag keeps its place and size from question to answer.**
 - **The map** is drawn from Natural Earth's 1:50m outlines (every country but Tuvalu has a shape). There are
   no rings: a country too small to see has a dot at its place and a round lens in the corner with it

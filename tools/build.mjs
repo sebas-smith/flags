@@ -59,6 +59,13 @@ for (const c of raw) if (!ORDER.includes(c.subregion)) throw new Error(`No place
 const footballers = read("tools/footballers.json");
 // Who made each photo and under which licence (written by tools/players.mjs); a player without a photo isn't shown.
 const credits = fs.existsSync(path.join(root, "tools/player-credits.json")) ? read("tools/player-credits.json") : {};
+const photo = (key) => (credits[key] && fs.existsSync(path.join(root, "players", key + ".jpg")) ? 1 : 0);
+// A country's cards: { now, legend }, each { n: name, pos, ovr: rating, img: 1 when there is a photo }.
+function card(code) {
+  const both = footballers[code], out = {};
+  for (const [kind, key] of [["now", code], ["legend", code + "-l"]]) if (both?.[kind]) out[kind] = { n: both[kind].n, pos: both[kind].pos, ovr: both[kind].ovr, img: photo(key) };
+  return Object.keys(out).length ? out : null;
+}
 const why = {};
 const whyDir = path.join(root, "tools/why");
 for (const f of fs.existsSync(whyDir) ? fs.readdirSync(whyDir).filter((f) => f.endsWith(".json")) : []) Object.assign(why, read("tools/why/" + f));
@@ -225,7 +232,7 @@ const countries = order.map((code) => {
     c: code, n: name, r: c.region, s: c.subregion, ar: ratio(code), cap: (c.capital || [])[0] || "", mv: mapView(c),
     a: [...new Set(names.map(norm).filter((a) => a && !(NOT[CC] || []).includes(a)))],
     w: why[code] || "",
-    ...(footballers[code] && credits[code] && fs.existsSync(path.join(root, "players", code + ".jpg")) ? { fb: { n: footballers[code].n, pos: footballers[code].pos, by: credits[code].by, lic: credits[code].licence, src: credits[code].page } } : {}),
+    ...(card(code) ? { fb: card(code) } : {}),
     sim: lookalikes(code),
     g: groups.map((g, i) => (g.codes.includes(code) ? i : -1)).filter((i) => i >= 0).sort((a, b) => groups[b].twins - groups[a].twins),
   };
@@ -242,6 +249,10 @@ for (const [a, list] of owners) {
 }
 
 for (const code of Object.keys(footballers)) if (code[0] !== "_" && !order.includes(code)) throw new Error(`tools/footballers.json names a country that isn't in the list: ${code}`);
+for (const c of countries) if (!c.fb) console.warn(`no footballer for ${c.c} ${c.n}`);
+// The photo credits, read by Settings when its list is opened: key -> [player, maker, licence, the photo's page].
+fs.writeFileSync(path.join(root, "data/credits.js"), "// Written by tools/build.mjs: don't edit by hand.\nexport default " +
+  JSON.stringify(Object.fromEntries(Object.entries(credits).filter(([k]) => photo(k)).sort().map(([k, c]) => [k, [c.n, c.by, c.licence, c.page]]))).replace(/\],"/g, '],\n"') + ";\n");
 for (const c of countries) {
   if (!fs.existsSync(path.join(root, "flags", c.c + ".svg"))) throw new Error(`No flag image for ${c.c}`);
   if (!c.w) console.warn(`no "why" for ${c.c}`);
@@ -254,11 +265,10 @@ fs.writeFileSync(path.join(root, "data/data.js"),
 
 // Everything the page needs offline, and a version made from all of it.
 const files = [
-  "index.html", "style.css", "app.js", "core.js", "config.js", "data/data.js", "data/map.js", "vendor/ts-fsrs.js", "manifest.webmanifest",
+  "index.html", "style.css", "app.js", "core.js", "config.js", "data/data.js", "data/map.js", "data/credits.js", "vendor/ts-fsrs.js", "manifest.webmanifest",
   ...fs.readdirSync(path.join(root, "fonts")).map((f) => "fonts/" + f),
   ...fs.readdirSync(path.join(root, "icons")).map((f) => "icons/" + f),
   ...countries.map((c) => `flags/${c.c}.svg`),
-  ...countries.filter((c) => c.fb).map((c) => `players/${c.c}.jpg`),
 ];
 const hash = crypto.createHash("sha256");
 const STAMP = /^\/\/ version: .*$/m;

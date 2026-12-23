@@ -1,7 +1,7 @@
 // Keeps the whole site on the device so it opens and works with no connection.
 // sw-assets.js (written by tools/build.mjs) lists the files and carries a version that changes whenever any
 // of them does: a new version is fetched in full, takes over at once, and the old copy is thrown away.
-// version: e7c7d1b7f7e6
+// version: be7bbdc0d915
 importScripts("sw-assets.js");
 const CACHE = "flags-" + self.VERSION;
 
@@ -29,6 +29,19 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
+  // The footballers' photos aren't in the list (there are hundreds, and most people never switch them on): each is
+  // kept the first time it is fetched, and the page fetches the whole chosen set when the setting is on.
+  if (url.pathname.includes("/players/")) {
+    e.respondWith((async () => {
+      const kept = await caches.open("players-v1");
+      const hit = await kept.match(e.request);
+      if (hit) return hit;
+      const r = await fetch(e.request);
+      if (r.ok) kept.put(e.request, r.clone());
+      return r;
+    })());
+    return;
+  }
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const hit = await cache.match(e.request, { ignoreSearch: true }) || (e.request.mode === "navigate" && await cache.match("./"));

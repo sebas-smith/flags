@@ -129,7 +129,17 @@ button.infocard:has(.map.live:active) { transform: none; }   /* a finger on the 
 .pcard { position: relative; display: block; container-type: inline-size; height: 100cqh; width: min(100cqw, 75cqh); border-radius: 14px; overflow: hidden; background: var(--card); box-shadow: 0 0 0 3px var(--mark), 0 10px 24px -12px rgb(0 0 0 / 0.6); }
 .pphoto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; }
 .pcard::after { content: ""; position: absolute; inset: 45% 0 0; background: linear-gradient(to bottom, transparent, rgb(8 13 22 / 0.92) 78%); }
-.ppos { position: absolute; z-index: 1; top: 8px; left: 8px; padding: 0.25em 0.55em; border-radius: 0.5em; background: var(--signal); color: #101b2d; font: 800 clamp(0.75rem, 7.5cqw, 1.125rem)/1.2 var(--display); letter-spacing: 0.02em; text-align: center; }
+/* Top left, as on a football card: the rating, the position and the flag, sized by the card. */
+.pside { position: absolute; z-index: 1; top: 5cqw; left: 5cqw; display: flex; flex-direction: column; align-items: center; gap: 1.5cqw; padding: 3cqw 3.5cqw 3.5cqw; border-radius: 4cqw; background: rgb(8 13 22 / 0.62); color: var(--signal); }
+.povr { font: 800 14cqw/0.95 var(--display); font-variant-numeric: tabular-nums; }
+.ppos { font: 700 6.5cqw/1 var(--display); letter-spacing: 0.04em; }
+.pflag { display: block; width: 11cqw; margin-top: 1cqw; border-radius: 1px; }
+/* No photo to be had (or not kept for offline yet): a plain figure on gold. */
+.pnone { position: absolute; inset: 0; background: radial-gradient(circle at 50% 40%, rgb(255 255 255 / 0.4) 0 16%, transparent 16.5%), radial-gradient(ellipse 40% 30% at 50% 96%, rgb(255 255 255 / 0.4) 0 99%, transparent 100%), linear-gradient(160deg, #f5c518, #9a6b00); }
+/* A legend's card is ivory where a current player's is gold. */
+.pcard.legend { box-shadow: 0 0 0 3px #efe6cf, 0 10px 24px -12px rgb(0 0 0 / 0.6); }
+.pcard.legend .pside { color: #efe6cf; }
+.pcard.legend .pnone { background: radial-gradient(circle at 50% 40%, rgb(255 255 255 / 0.5) 0 16%, transparent 16.5%), radial-gradient(ellipse 40% 30% at 50% 96%, rgb(255 255 255 / 0.5) 0 99%, transparent 100%), linear-gradient(160deg, #efe6cf, #8d8676); }
 .pname { position: absolute; z-index: 1; left: 8px; right: 8px; bottom: 10px; color: #fff; font: 800 clamp(0.75rem, 8cqw, 1.375rem)/1.1 var(--display); letter-spacing: 0.02em; text-transform: uppercase; text-align: center; text-wrap: balance; }   /* sized by the card, so the longest surname (Kvaratskhelia) stays on one line */
 .map { position: relative; display: block; flex: 1; min-height: 0; }
 .map canvas { position: absolute; inset: 0; width: 100%; height: 100%; }   /* app.js paints it, in the page's colours */

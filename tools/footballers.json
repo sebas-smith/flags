@@ -1,69 +1,755 @@
 {
- "_note": "The best-known footballer of each country's men's national team, picked for whether an 18-year-old fan in 2026 would know the name (Seb, 23 Dec 2026). A country with nobody that well known is left out on purpose: the card shows its region instead. Read by tools/build.mjs. n: name, pos: usual position, wiki: the English Wikipedia article when its title isn't the name (tools/players.mjs fetches the photos).",
- "al": { "n": "Armando Broja", "pos": "ST" },
- "ar": { "n": "Lionel Messi", "pos": "RW" },
- "am": { "n": "Henrikh Mkhitaryan", "pos": "CM" },
- "au": { "n": "Tim Cahill", "pos": "CAM" },
- "at": { "n": "David Alaba", "pos": "CB" },
- "be": { "n": "Kevin De Bruyne", "pos": "CM" },
- "bf": { "n": "Edmond Tapsoba", "pos": "CB" },
- "bd": { "n": "Hamza Choudhury", "pos": "CDM" },
- "bg": { "n": "Dimitar Berbatov", "pos": "ST" },
- "ba": { "n": "Edin Džeko", "pos": "ST" },
- "br": { "n": "Neymar", "pos": "LW" },
- "cf": { "n": "Geoffrey Kondogbia", "pos": "CDM" },
- "ca": { "n": "Alphonso Davies", "pos": "LB" },
- "ch": { "n": "Granit Xhaka", "pos": "CM" },
- "cl": { "n": "Alexis Sánchez", "pos": "ST" },
- "ci": { "n": "Didier Drogba", "pos": "ST" },
- "cm": { "n": "Samuel Eto'o", "pos": "ST" },
- "cd": { "n": "Yoane Wissa", "pos": "ST" },
- "co": { "n": "James Rodríguez", "pos": "CAM" },
- "cr": { "n": "Keylor Navas", "pos": "GK" },
- "cz": { "n": "Petr Čech", "pos": "GK" },
- "de": { "n": "Toni Kroos", "pos": "CM" },
- "dk": { "n": "Christian Eriksen", "pos": "CAM" },
- "dz": { "n": "Riyad Mahrez", "pos": "RW" },
- "ec": { "n": "Moisés Caicedo", "pos": "CDM" },
- "eg": { "n": "Mohamed Salah", "pos": "RW" },
- "es": { "n": "Lamine Yamal", "pos": "RW" },
- "fi": { "n": "Teemu Pukki", "pos": "ST" },
- "fr": { "n": "Kylian Mbappé", "pos": "ST" },
- "ga": { "n": "Pierre-Emerick Aubameyang", "pos": "ST" },
- "gb": { "n": "Harry Kane", "pos": "ST" },
- "ge": { "n": "Khvicha Kvaratskhelia", "pos": "LW" },
- "gh": { "n": "Mohammed Kudus", "pos": "RW" },
- "gn": { "n": "Serhou Guirassy", "pos": "ST" },
- "gr": { "n": "Kostas Tsimikas", "pos": "LB" },
- "hr": { "n": "Luka Modrić", "pos": "CM" },
- "hu": { "n": "Dominik Szoboszlai", "pos": "CAM" },
- "in": { "n": "Sunil Chhetri", "pos": "ST" },
- "ie": { "n": "Robbie Keane", "pos": "ST" },
- "ir": { "n": "Mehdi Taremi", "pos": "ST" },
- "is": { "n": "Gylfi Sigurðsson", "pos": "CAM" },
- "it": { "n": "Gianluigi Buffon", "pos": "GK" },
- "jm": { "n": "Leon Bailey", "pos": "RW" },
- "jp": { "n": "Kaoru Mitoma", "pos": "LW" },
- "kr": { "n": "Son Heung-min", "pos": "LW" },
- "lr": { "n": "George Weah", "pos": "ST" },
- "ma": { "n": "Achraf Hakimi", "pos": "RB" },
- "mx": { "n": "Javier Hernández", "pos": "ST" },
- "ml": { "n": "Yves Bissouma", "pos": "CM" },
- "ng": { "n": "Victor Osimhen", "pos": "ST" },
- "nl": { "n": "Virgil van Dijk", "pos": "CB" },
- "no": { "n": "Erling Haaland", "pos": "ST" },
- "nz": { "n": "Chris Wood", "pos": "ST", "wiki": "Chris Wood (footballer, born 1991)" },
- "pl": { "n": "Robert Lewandowski", "pos": "ST" },
- "pt": { "n": "Cristiano Ronaldo", "pos": "ST" },
- "py": { "n": "Miguel Almirón", "pos": "CAM" },
- "sn": { "n": "Sadio Mané", "pos": "LW" },
- "rs": { "n": "Dušan Vlahović", "pos": "ST" },
- "sk": { "n": "Milan Škriniar", "pos": "CB" },
- "si": { "n": "Jan Oblak", "pos": "GK" },
- "se": { "n": "Zlatan Ibrahimović", "pos": "ST" },
- "tr": { "n": "Arda Güler", "pos": "CAM" },
- "ua": { "n": "Oleksandr Zinchenko", "pos": "LB", "wiki": "Oleksandr Zinchenko (footballer)" },
- "uy": { "n": "Luis Suárez", "pos": "ST", "wiki": "Luis Suárez (Uruguayan footballer)" },
- "us": { "n": "Christian Pulisic", "pos": "LW" },
- "uz": { "n": "Abdukodir Khusanov", "pos": "CB" }
+ "_note": "A current player and a legend (retired) for each country's men's national team: n name, pos usual position, ovr our own estimate of a rating out of 99 (a legend's at his peak), wiki the English Wikipedia article (tools/players.mjs fetches its photo). Researched 23 Dec 2026 by region, small nations from Wikipedia; a country with nobody who has an article has none (Vatican City, Marshall Islands, Micronesia, Nauru, Palau). Read by tools/build.mjs.",
+ "af": {
+  "now": { "n": "Farshad Noor", "pos": "CAM", "ovr": 58, "wiki": "Farshad Noor" },
+  "legend": { "n": "Djelaludin Sharityar", "pos": "CM", "ovr": 55, "wiki": "Djelaludin Sharityar" }
+ },
+ "ao": {
+  "now": { "n": "Mabululu", "pos": "ST", "ovr": 68, "wiki": "Mabululu" },
+  "legend": { "n": "Akwá", "pos": "ST", "ovr": 74, "wiki": "Akwá" }
+ },
+ "al": {
+  "now": { "n": "Kristjan Asllani", "pos": "CM", "ovr": 79, "wiki": "Kristjan Asllani" },
+  "legend": { "n": "Lorik Cana", "pos": "CDM", "ovr": 79, "wiki": "Lorik Cana" }
+ },
+ "ad": {
+  "now": { "n": "Marc Pujol", "pos": "CB", "ovr": 52, "wiki": "Marc Pujol" },
+  "legend": { "n": "Ildefons Lima", "pos": "CB", "ovr": 55, "wiki": "Ildefons Lima" }
+ },
+ "ae": {
+  "now": { "n": "Ali Mabkhout", "pos": "ST", "ovr": 72, "wiki": "Ali Mabkhout" },
+  "legend": { "n": "Adnan Al Talyani", "pos": "ST", "ovr": 72, "wiki": "Adnan Al Talyani" }
+ },
+ "ar": {
+  "now": { "n": "Lionel Messi", "pos": "RW", "ovr": 93, "wiki": "Lionel Messi" },
+  "legend": { "n": "Diego Maradona", "pos": "CAM", "ovr": 97, "wiki": "Diego Maradona" }
+ },
+ "am": {
+  "now": { "n": "Henrikh Mkhitaryan", "pos": "CAM", "ovr": 79, "wiki": "Henrikh Mkhitaryan" },
+  "legend": { "n": "Yura Movsisyan", "pos": "ST", "ovr": 72, "wiki": "Yura Movsisyan" }
+ },
+ "ag": {
+  "now": { "n": "Peter Byers", "pos": "CM", "ovr": 52, "wiki": "Peter Byers (footballer)" },
+  "legend": { "n": "Mikele Leigertwood", "pos": "CM", "ovr": 68, "wiki": "Mikele Leigertwood" }
+ },
+ "au": {
+  "now": { "n": "Harry Souttar", "pos": "CB", "ovr": 78, "wiki": "Harry Souttar" },
+  "legend": { "n": "Tim Cahill", "pos": "CAM", "ovr": 82, "wiki": "Tim Cahill" }
+ },
+ "at": {
+  "now": { "n": "David Alaba", "pos": "CB", "ovr": 84, "wiki": "David Alaba" },
+  "legend": { "n": "Toni Polster", "pos": "ST", "ovr": 82, "wiki": "Toni Polster" }
+ },
+ "az": {
+  "now": { "n": "Mahir Emreli", "pos": "ST", "ovr": 68, "wiki": "Mahir Emreli" },
+  "legend": { "n": "Qurban Qurbanov", "pos": "ST", "ovr": 68, "wiki": "Qurban Qurbanov" }
+ },
+ "bi": {
+  "now": { "n": "Saido Berahino", "pos": "ST", "ovr": 66, "wiki": "Saido Berahino" },
+  "legend": { "n": "Cédric Amissi", "pos": "ST", "ovr": 62, "wiki": "Cédric Amissi" }
+ },
+ "be": {
+  "now": { "n": "Kevin De Bruyne", "pos": "CAM", "ovr": 88, "wiki": "Kevin De Bruyne" },
+  "legend": { "n": "Eden Hazard", "pos": "LW", "ovr": 91, "wiki": "Eden Hazard" }
+ },
+ "bj": {
+  "now": { "n": "Steve Mounié", "pos": "ST", "ovr": 72, "wiki": "Steve Mounié" },
+  "legend": { "n": "Stéphane Sessègnon", "pos": "CAM", "ovr": 78, "wiki": "Stéphane Sessègnon" }
+ },
+ "bf": {
+  "now": { "n": "Edmond Tapsoba", "pos": "CB", "ovr": 80, "wiki": "Edmond Tapsoba" },
+  "legend": { "n": "Jonathan Pitroipa", "pos": "RW", "ovr": 76, "wiki": "Jonathan Pitroipa" }
+ },
+ "bd": {
+  "now": { "n": "Hamza Choudhury", "pos": "CDM", "ovr": 70, "wiki": "Hamza Choudhury" },
+  "legend": { "n": "Kaiser Hamid", "pos": "ST", "ovr": 55, "wiki": "Kaiser Hamid" }
+ },
+ "bg": {
+  "now": { "n": "Kiril Despodov", "pos": "LW", "ovr": 69, "wiki": "Kiril Despodov" },
+  "legend": { "n": "Hristo Stoichkov", "pos": "ST", "ovr": 91, "wiki": "Hristo Stoichkov" }
+ },
+ "bh": {
+  "now": { "n": "Mohamed Marhoon", "pos": "LW", "ovr": 62, "wiki": "Mohamed Marhoon" },
+  "legend": { "n": "A'ala Hubail", "pos": "ST", "ovr": 68, "wiki": "A'ala Hubail" }
+ },
+ "bs": {
+  "now": { "n": "Lesly St. Fleur", "pos": "ST", "ovr": 50, "wiki": "Lesly St. Fleur" },
+  "legend": { "n": "Wood Julmis", "pos": "ST", "ovr": 48, "wiki": "Wood Julmis" }
+ },
+ "ba": {
+  "now": { "n": "Edin Džeko", "pos": "ST", "ovr": 80, "wiki": "Edin Džeko" },
+  "legend": { "n": "Miralem Pjanić", "pos": "CM", "ovr": 86, "wiki": "Miralem Pjanić" }
+ },
+ "by": {
+  "now": { "n": "Maksim Skavysh", "pos": "ST", "ovr": 62, "wiki": "Maksim Skavysh" },
+  "legend": { "n": "Alexander Hleb", "pos": "CM", "ovr": 84, "wiki": "Alexander Hleb" }
+ },
+ "bz": {
+  "now": { "n": "Deon McCaulay", "pos": "ST", "ovr": 55, "wiki": "Deon McCaulay" }
+ },
+ "bo": {
+  "now": { "n": "Miguel Terceros", "pos": "CAM", "ovr": 70, "wiki": "Miguel Terceros" },
+  "legend": { "n": "Marco Etcheverry", "pos": "CAM", "ovr": 80, "wiki": "Marco Etcheverry" }
+ },
+ "br": {
+  "now": { "n": "Vinícius Júnior", "pos": "LW", "ovr": 90, "wiki": "Vinícius Júnior" },
+  "legend": { "n": "Pelé", "pos": "ST", "ovr": 98, "wiki": "Pelé" }
+ },
+ "bb": {
+  "now": { "n": "Hallam Hope", "pos": "ST", "ovr": 55, "wiki": "Hallam Hope" },
+  "legend": { "n": "Gregory Goodridge", "pos": "RW", "ovr": 65, "wiki": "Gregory Goodridge" }
+ },
+ "bn": {
+  "now": { "n": "Azwan Ali Rahman", "pos": "ST", "ovr": 50, "wiki": "Azwan Ali Rahman" },
+  "legend": { "n": "Hendra Azam Idris", "pos": "ST", "ovr": 50, "wiki": "Hendra Azam Idris" }
+ },
+ "bt": {
+  "now": { "n": "Chencho Gyeltshen", "pos": "ST", "ovr": 55, "wiki": "Chencho Gyeltshen" },
+  "legend": { "n": "Wangay Dorji", "pos": "ST", "ovr": 48, "wiki": "Wangay Dorji" }
+ },
+ "bw": {
+  "now": { "n": "Thatayaone Ditlhokwe", "pos": "CB", "ovr": 58, "wiki": "Thatayaone Ditlhokwe" },
+  "legend": { "n": "Dipsy Selolwane", "pos": "ST", "ovr": 62, "wiki": "Dipsy Selolwane" }
+ },
+ "cf": {
+  "now": { "n": "Geoffrey Kondogbia", "pos": "CDM", "ovr": 80, "wiki": "Geoffrey Kondogbia" },
+  "legend": { "n": "Foxi Kéthévoama", "pos": "CM", "ovr": 60, "wiki": "Foxi Kéthévoama" }
+ },
+ "ca": {
+  "now": { "n": "Alphonso Davies", "pos": "LB", "ovr": 84, "wiki": "Alphonso Davies" },
+  "legend": { "n": "Dwayne De Rosario", "pos": "CAM", "ovr": 70, "wiki": "Dwayne De Rosario" }
+ },
+ "ch": {
+  "now": { "n": "Granit Xhaka", "pos": "CM", "ovr": 84, "wiki": "Granit Xhaka" },
+  "legend": { "n": "Alexander Frei", "pos": "ST", "ovr": 80, "wiki": "Alexander Frei" }
+ },
+ "cl": {
+  "now": { "n": "Alexis Sánchez", "pos": "LW", "ovr": 78, "wiki": "Alexis Sánchez" },
+  "legend": { "n": "Iván Zamorano", "pos": "ST", "ovr": 86, "wiki": "Iván Zamorano" }
+ },
+ "cn": {
+  "now": { "n": "Wu Lei", "pos": "ST", "ovr": 72, "wiki": "Wu Lei" },
+  "legend": { "n": "Fan Zhiyi", "pos": "CB", "ovr": 72, "wiki": "Fan Zhiyi" }
+ },
+ "ci": {
+  "now": { "n": "Franck Kessié", "pos": "CM", "ovr": 81, "wiki": "Franck Kessié" },
+  "legend": { "n": "Didier Drogba", "pos": "ST", "ovr": 91, "wiki": "Didier Drogba" }
+ },
+ "cm": {
+  "now": { "n": "Bryan Mbeumo", "pos": "RW", "ovr": 84, "wiki": "Bryan Mbeumo" },
+  "legend": { "n": "Samuel Eto'o", "pos": "ST", "ovr": 92, "wiki": "Samuel Eto'o" }
+ },
+ "cd": {
+  "now": { "n": "Yoane Wissa", "pos": "ST", "ovr": 80, "wiki": "Yoane Wissa" },
+  "legend": { "n": "Shabani Nonda", "pos": "ST", "ovr": 80, "wiki": "Shabani Nonda" }
+ },
+ "cg": {
+  "now": { "n": "Silvère Ganvoula", "pos": "ST", "ovr": 68, "wiki": "Silvère Ganvoula" },
+  "legend": { "n": "Christopher Samba", "pos": "CB", "ovr": 78, "wiki": "Christopher Samba" }
+ },
+ "co": {
+  "now": { "n": "Luis Díaz", "pos": "LW", "ovr": 87, "wiki": "Luis Díaz (footballer, born 1997)" },
+  "legend": { "n": "Carlos Valderrama", "pos": "CAM", "ovr": 86, "wiki": "Carlos Valderrama" }
+ },
+ "km": {
+  "now": { "n": "Youssouf M'Changama", "pos": "LW", "ovr": 68, "wiki": "Youssouf M'Changama" },
+  "legend": { "n": "Nadjim Abdou", "pos": "CDM", "ovr": 65, "wiki": "Nadjim Abdou" }
+ },
+ "cv": {
+  "now": { "n": "Logan Costa", "pos": "CB", "ovr": 76, "wiki": "Logan Costa" },
+  "legend": { "n": "Garry Rodrigues", "pos": "RW", "ovr": 68, "wiki": "Garry Rodrigues" }
+ },
+ "cr": {
+  "now": { "n": "Keylor Navas", "pos": "GK", "ovr": 80, "wiki": "Keylor Navas" },
+  "legend": { "n": "Paulo Wanchope", "pos": "ST", "ovr": 78, "wiki": "Paulo Wanchope" }
+ },
+ "cu": {
+  "now": { "n": "Luis Paradela", "pos": "LW", "ovr": 62, "wiki": "Luis Paradela" }
+ },
+ "cy": {
+  "now": { "n": "Pieros Sotiriou", "pos": "ST", "ovr": 63, "wiki": "Pieros Sotiriou" },
+  "legend": { "n": "Michalis Konstantinou", "pos": "ST", "ovr": 62, "wiki": "Michalis Konstantinou" }
+ },
+ "cz": {
+  "now": { "n": "Patrik Schick", "pos": "ST", "ovr": 83, "wiki": "Patrik Schick" },
+  "legend": { "n": "Pavel Nedvěd", "pos": "CM", "ovr": 92, "wiki": "Pavel Nedvěd" }
+ },
+ "de": {
+  "now": { "n": "Florian Wirtz", "pos": "CAM", "ovr": 87, "wiki": "Florian Wirtz" },
+  "legend": { "n": "Franz Beckenbauer", "pos": "CB", "ovr": 95, "wiki": "Franz Beckenbauer" }
+ },
+ "dj": {
+  "now": { "n": "Warsama Hassan", "pos": "CB", "ovr": 52, "wiki": "Warsama Hassan" }
+ },
+ "dm": {
+  "now": { "n": "Shamal George", "pos": "GK", "ovr": 50, "wiki": "Shamal George" },
+  "legend": { "n": "Paul Victor", "pos": "ST", "ovr": 48, "wiki": "Paul Victor (footballer)" }
+ },
+ "dk": {
+  "now": { "n": "Christian Eriksen", "pos": "CAM", "ovr": 80, "wiki": "Christian Eriksen" },
+  "legend": { "n": "Peter Schmeichel", "pos": "GK", "ovr": 90, "wiki": "Peter Schmeichel" }
+ },
+ "do": {
+  "now": { "n": "Mariano Díaz", "pos": "ST", "ovr": 72, "wiki": "Mariano Díaz" }
+ },
+ "dz": {
+  "now": { "n": "Riyad Mahrez", "pos": "RW", "ovr": 84, "wiki": "Riyad Mahrez" },
+  "legend": { "n": "Rabah Madjer", "pos": "ST", "ovr": 86, "wiki": "Rabah Madjer" }
+ },
+ "ec": {
+  "now": { "n": "Moisés Caicedo", "pos": "CDM", "ovr": 85, "wiki": "Moisés Caicedo" },
+  "legend": { "n": "Álex Aguinaga", "pos": "CAM", "ovr": 80, "wiki": "Álex Aguinaga" }
+ },
+ "eg": {
+  "now": { "n": "Mohamed Salah", "pos": "RW", "ovr": 90, "wiki": "Mohamed Salah" },
+  "legend": { "n": "Mohamed Aboutrika", "pos": "CAM", "ovr": 82, "wiki": "Mohamed Aboutrika" }
+ },
+ "er": {
+  "now": { "n": "Robel Teklemichael", "pos": "CM", "ovr": 50, "wiki": "Robel Teklemichael" }
+ },
+ "es": {
+  "now": { "n": "Lamine Yamal", "pos": "RW", "ovr": 93, "wiki": "Lamine Yamal" },
+  "legend": { "n": "Andrés Iniesta", "pos": "CM", "ovr": 93, "wiki": "Andrés Iniesta" }
+ },
+ "ee": {
+  "now": { "n": "Rauno Sappinen", "pos": "ST", "ovr": 63, "wiki": "Rauno Sappinen" },
+  "legend": { "n": "Mart Poom", "pos": "GK", "ovr": 78, "wiki": "Mart Poom" }
+ },
+ "et": {
+  "now": { "n": "Getaneh Kebede", "pos": "ST", "ovr": 62, "wiki": "Getaneh Kebede" },
+  "legend": { "n": "Saladin Said", "pos": "CAM", "ovr": 62, "wiki": "Saladin Said" }
+ },
+ "fi": {
+  "now": { "n": "Teemu Pukki", "pos": "ST", "ovr": 72, "wiki": "Teemu Pukki" },
+  "legend": { "n": "Jari Litmanen", "pos": "CAM", "ovr": 86, "wiki": "Jari Litmanen" }
+ },
+ "fj": {
+  "now": { "n": "Roy Krishna", "pos": "ST", "ovr": 66, "wiki": "Roy Krishna" },
+  "legend": { "n": "Esala Masi", "pos": "ST", "ovr": 58, "wiki": "Esala Masi" }
+ },
+ "fr": {
+  "now": { "n": "Kylian Mbappé", "pos": "ST", "ovr": 91, "wiki": "Kylian Mbappé" },
+  "legend": { "n": "Zinedine Zidane", "pos": "CAM", "ovr": 96, "wiki": "Zinedine Zidane" }
+ },
+ "ga": {
+  "now": { "n": "Pierre-Emerick Aubameyang", "pos": "ST", "ovr": 80, "wiki": "Pierre-Emerick Aubameyang" },
+  "legend": { "n": "Daniel Cousin", "pos": "ST", "ovr": 70, "wiki": "Daniel Cousin" }
+ },
+ "gb": {
+  "now": { "n": "Jude Bellingham", "pos": "CM", "ovr": 90, "wiki": "Jude Bellingham" },
+  "legend": { "n": "David Beckham", "pos": "RW", "ovr": 90, "wiki": "David Beckham" }
+ },
+ "ge": {
+  "now": { "n": "Khvicha Kvaratskhelia", "pos": "LW", "ovr": 88, "wiki": "Khvicha Kvaratskhelia" },
+  "legend": { "n": "Kakha Kaladze", "pos": "LB", "ovr": 82, "wiki": "Kakha Kaladze" }
+ },
+ "gh": {
+  "now": { "n": "Mohammed Kudus", "pos": "CAM", "ovr": 83, "wiki": "Mohammed Kudus" },
+  "legend": { "n": "Abedi Pele", "pos": "CAM", "ovr": 88, "wiki": "Abedi Pele" }
+ },
+ "gn": {
+  "now": { "n": "Serhou Guirassy", "pos": "ST", "ovr": 84, "wiki": "Serhou Guirassy" },
+  "legend": { "n": "Pascal Feindouno", "pos": "CAM", "ovr": 76, "wiki": "Pascal Feindouno" }
+ },
+ "gm": {
+  "now": { "n": "Yankuba Minteh", "pos": "RW", "ovr": 76, "wiki": "Yankuba Minteh" },
+  "legend": { "n": "Biri Biri", "pos": "CAM", "ovr": 65, "wiki": "Biri Biri" }
+ },
+ "gw": {
+  "now": { "n": "Mama Baldé", "pos": "ST", "ovr": 68, "wiki": "Mama Baldé" },
+  "legend": { "n": "Piqueti", "pos": "ST", "ovr": 60, "wiki": "Piqueti" }
+ },
+ "gq": {
+  "now": { "n": "Emilio Nsue", "pos": "ST", "ovr": 65, "wiki": "Emilio Nsue" },
+  "legend": { "n": "Rodolfo Bodipo", "pos": "ST", "ovr": 66, "wiki": "Rodolfo Bodipo" }
+ },
+ "gr": {
+  "now": { "n": "Vangelis Pavlidis", "pos": "ST", "ovr": 79, "wiki": "Vangelis Pavlidis" },
+  "legend": { "n": "Theodoros Zagorakis", "pos": "CM", "ovr": 80, "wiki": "Theodoros Zagorakis" }
+ },
+ "gd": {
+  "now": { "n": "Omar Beckles", "pos": "CB", "ovr": 60, "wiki": "Omar Beckles" },
+  "legend": { "n": "Shalrie Joseph", "pos": "CDM", "ovr": 70, "wiki": "Shalrie Joseph" }
+ },
+ "gt": {
+  "now": { "n": "Rubio Rubin", "pos": "ST", "ovr": 62, "wiki": "Rubio Rubin" },
+  "legend": { "n": "Carlos Ruiz", "pos": "ST", "ovr": 74, "wiki": "Carlos Ruiz (Guatemalan footballer)" }
+ },
+ "gy": {
+  "now": { "n": "Emery Welshman", "pos": "ST", "ovr": 55, "wiki": "Emery Welshman" },
+  "legend": { "n": "Neil Danns", "pos": "CM", "ovr": 62, "wiki": "Neil Danns" }
+ },
+ "hn": {
+  "now": { "n": "Alberth Elis", "pos": "RW", "ovr": 70, "wiki": "Alberth Elis" },
+  "legend": { "n": "Carlos Pavón", "pos": "ST", "ovr": 74, "wiki": "Carlos Pavón" }
+ },
+ "hr": {
+  "now": { "n": "Luka Modrić", "pos": "CM", "ovr": 86, "wiki": "Luka Modrić" },
+  "legend": { "n": "Davor Šuker", "pos": "ST", "ovr": 88, "wiki": "Davor Šuker" }
+ },
+ "ht": {
+  "now": { "n": "Duckens Nazon", "pos": "ST", "ovr": 64, "wiki": "Duckens Nazon" },
+  "legend": { "n": "Emmanuel Sanon", "pos": "ST", "ovr": 72, "wiki": "Emmanuel Sanon" }
+ },
+ "hu": {
+  "now": { "n": "Dominik Szoboszlai", "pos": "CAM", "ovr": 87, "wiki": "Dominik Szoboszlai" },
+  "legend": { "n": "Ferenc Puskás", "pos": "ST", "ovr": 97, "wiki": "Ferenc Puskás" }
+ },
+ "id": {
+  "now": { "n": "Jay Idzes", "pos": "CB", "ovr": 80, "wiki": "Jay Idzes" },
+  "legend": { "n": "Bambang Pamungkas", "pos": "ST", "ovr": 68, "wiki": "Bambang Pamungkas" }
+ },
+ "in": {
+  "now": { "n": "Gurpreet Singh Sandhu", "pos": "GK", "ovr": 65, "wiki": "Gurpreet Singh Sandhu" },
+  "legend": { "n": "Sunil Chhetri", "pos": "ST", "ovr": 72, "wiki": "Sunil Chhetri" }
+ },
+ "ie": {
+  "now": { "n": "Evan Ferguson", "pos": "ST", "ovr": 75, "wiki": "Evan Ferguson" },
+  "legend": { "n": "Roy Keane", "pos": "CM", "ovr": 90, "wiki": "Roy Keane" }
+ },
+ "ir": {
+  "now": { "n": "Mehdi Taremi", "pos": "ST", "ovr": 80, "wiki": "Mehdi Taremi" },
+  "legend": { "n": "Ali Daei", "pos": "ST", "ovr": 88, "wiki": "Ali Daei" }
+ },
+ "iq": {
+  "now": { "n": "Aymen Hussein", "pos": "ST", "ovr": 68, "wiki": "Aymen Hussein" },
+  "legend": { "n": "Younis Mahmoud", "pos": "ST", "ovr": 72, "wiki": "Younis Mahmoud" }
+ },
+ "is": {
+  "now": { "n": "Albert Guðmundsson", "pos": "CAM", "ovr": 77, "wiki": "Albert Guðmundsson (footballer, born 1997)" },
+  "legend": { "n": "Eiður Guðjohnsen", "pos": "ST", "ovr": 82, "wiki": "Eiður Guðjohnsen" }
+ },
+ "il": {
+  "now": { "n": "Manor Solomon", "pos": "LW", "ovr": 77, "wiki": "Manor Solomon" },
+  "legend": { "n": "Yossi Benayoun", "pos": "CAM", "ovr": 80, "wiki": "Yossi Benayoun" }
+ },
+ "it": {
+  "now": { "n": "Gianluigi Donnarumma", "pos": "GK", "ovr": 89, "wiki": "Gianluigi Donnarumma" },
+  "legend": { "n": "Paolo Maldini", "pos": "CB", "ovr": 94, "wiki": "Paolo Maldini" }
+ },
+ "jm": {
+  "now": { "n": "Leon Bailey", "pos": "RW", "ovr": 80, "wiki": "Leon Bailey" },
+  "legend": { "n": "Robbie Earle", "pos": "CM", "ovr": 75, "wiki": "Robbie Earle" }
+ },
+ "jo": {
+  "now": { "n": "Musa Al-Taamari", "pos": "RW", "ovr": 75, "wiki": "Musa Al-Taamari" },
+  "legend": { "n": "Amer Shafi", "pos": "ST", "ovr": 62, "wiki": "Amer Shafi" }
+ },
+ "jp": {
+  "now": { "n": "Kaoru Mitoma", "pos": "LW", "ovr": 82, "wiki": "Kaoru Mitoma" },
+  "legend": { "n": "Hidetoshi Nakata", "pos": "CM", "ovr": 85, "wiki": "Hidetoshi Nakata" }
+ },
+ "kz": {
+  "now": { "n": "Bakhtiyar Zaynutdinov", "pos": "CAM", "ovr": 66, "wiki": "Bakhtiyar Zaynutdinov" },
+  "legend": { "n": "Ruslan Baltiyev", "pos": "ST", "ovr": 68, "wiki": "Ruslan Baltiyev" }
+ },
+ "ke": {
+  "now": { "n": "Michael Olunga", "pos": "ST", "ovr": 72, "wiki": "Michael Olunga" },
+  "legend": { "n": "Dennis Oliech", "pos": "ST", "ovr": 74, "wiki": "Dennis Oliech" }
+ },
+ "kg": {
+  "now": { "n": "Joel Kojo", "pos": "ST", "ovr": 62, "wiki": "Joel Kojo" },
+  "legend": { "n": "Valery Kichin", "pos": "ST", "ovr": 60, "wiki": "Valery Kichin" }
+ },
+ "kh": {
+  "now": { "n": "Chan Vathanaka", "pos": "ST", "ovr": 58, "wiki": "Chan Vathanaka" },
+  "legend": { "n": "Hok Sochetra", "pos": "CM", "ovr": 52, "wiki": "Hok Sochetra" }
+ },
+ "ki": {
+  "now": { "n": "Joseph Yan", "pos": "CM", "ovr": 45, "wiki": "Joseph Yan" }
+ },
+ "kn": {
+  "now": { "n": "Romaine Sawyers", "pos": "CM", "ovr": 68, "wiki": "Romaine Sawyers" },
+  "legend": { "n": "Atiba Harris", "pos": "ST", "ovr": 68, "wiki": "Atiba Harris" }
+ },
+ "kr": {
+  "now": { "n": "Son Heung-min", "pos": "LW", "ovr": 87, "wiki": "Son Heung-min" },
+  "legend": { "n": "Park Ji-sung", "pos": "CM", "ovr": 86, "wiki": "Park Ji-sung" }
+ },
+ "xk": {
+  "now": { "n": "Vedat Muriqi", "pos": "ST", "ovr": 80, "wiki": "Vedat Muriqi" },
+  "legend": { "n": "Besart Berisha", "pos": "ST", "ovr": 72, "wiki": "Besart Berisha" }
+ },
+ "kw": {
+  "now": { "n": "Yousef Nasser", "pos": "ST", "ovr": 60, "wiki": "Yousef Nasser" },
+  "legend": { "n": "Bashar Abdullah", "pos": "ST", "ovr": 70, "wiki": "Bashar Abdullah" }
+ },
+ "la": {
+  "now": { "n": "Soukaphone Vongchiengkham", "pos": "ST", "ovr": 55, "wiki": "Soukaphone Vongchiengkham" }
+ },
+ "lb": {
+  "now": { "n": "Hilal El-Helwe", "pos": "CM", "ovr": 62, "wiki": "Hilal El-Helwe" },
+  "legend": { "n": "Roda Antar", "pos": "CM", "ovr": 72, "wiki": "Roda Antar" }
+ },
+ "lr": {
+  "now": { "n": "Mohammed Sangare", "pos": "CM", "ovr": 60, "wiki": "Mohammed Sangare" },
+  "legend": { "n": "George Weah", "pos": "ST", "ovr": 92, "wiki": "George Weah" }
+ },
+ "ly": {
+  "now": { "n": "Ahmad Benali", "pos": "CM", "ovr": 64, "wiki": "Ahmad Benali" },
+  "legend": { "n": "Ahmed Zuway", "pos": "CM", "ovr": 62, "wiki": "Ahmed Zuway" }
+ },
+ "lc": {
+  "now": { "n": "Zaine Francis-Angol", "pos": "LB", "ovr": 58, "wiki": "Zaine Francis-Angol" },
+  "legend": { "n": "Kurt Frederick", "pos": "CM", "ovr": 50, "wiki": "Kurt Frederick (footballer)" }
+ },
+ "li": {
+  "now": { "n": "Nicolas Hasler", "pos": "CM", "ovr": 58, "wiki": "Nicolas Hasler" },
+  "legend": { "n": "Mario Frick", "pos": "ST", "ovr": 62, "wiki": "Mario Frick (footballer)" }
+ },
+ "lk": {
+  "now": { "n": "Kavindu Ishan", "pos": "ST", "ovr": 52, "wiki": "Kavindu Ishan" },
+  "legend": { "n": "Channa Ediri Bandanage", "pos": "ST", "ovr": 50, "wiki": "Channa Ediri Bandanage" }
+ },
+ "ls": {
+  "now": { "n": "Thapelo Tale", "pos": "RW", "ovr": 55, "wiki": "Thapelo Tale" },
+  "legend": { "n": "Bokang Mothoana", "pos": "ST", "ovr": 55, "wiki": "Bokang Mothoana" }
+ },
+ "lt": {
+  "now": { "n": "Fedor Černych", "pos": "RW", "ovr": 62, "wiki": "Fedor Černych" },
+  "legend": { "n": "Edgaras Jankauskas", "pos": "ST", "ovr": 76, "wiki": "Edgaras Jankauskas" }
+ },
+ "lu": {
+  "now": { "n": "Leandro Barreiro", "pos": "CM", "ovr": 72, "wiki": "Leandro Barreiro" },
+  "legend": { "n": "Jeff Strasser", "pos": "CB", "ovr": 60, "wiki": "Jeff Strasser" }
+ },
+ "lv": {
+  "now": { "n": "Dāvis Ikaunieks", "pos": "RW", "ovr": 62, "wiki": "Dāvis Ikaunieks" },
+  "legend": { "n": "Marians Pahars", "pos": "ST", "ovr": 75, "wiki": "Marians Pahars" }
+ },
+ "ma": {
+  "now": { "n": "Achraf Hakimi", "pos": "RB", "ovr": 87, "wiki": "Achraf Hakimi" },
+  "legend": { "n": "Mustapha Hadji", "pos": "CAM", "ovr": 82, "wiki": "Mustapha Hadji" }
+ },
+ "mc": {
+  "legend": { "n": "Maurice Revelli", "pos": "CB", "ovr": 50, "wiki": "Maurice Revelli" }
+ },
+ "md": {
+  "now": { "n": "Oleg Reabciuk", "pos": "LB", "ovr": 64, "wiki": "Oleg Reabciuk" },
+  "legend": { "n": "Serghei Cleșcenco", "pos": "ST", "ovr": 68, "wiki": "Serghei Cleșcenco" }
+ },
+ "mg": {
+  "now": { "n": "Marco Ilaimaharitra", "pos": "CM", "ovr": 66, "wiki": "Marco Ilaimaharitra" },
+  "legend": { "n": "Faneva Imà Andriatsima", "pos": "ST", "ovr": 62, "wiki": "Faneva Imà Andriatsima" }
+ },
+ "mv": {
+  "now": { "n": "Ali Ashfaq", "pos": "ST", "ovr": 58, "wiki": "Ali Ashfaq" },
+  "legend": { "n": "Ali Umar", "pos": "ST", "ovr": 52, "wiki": "Ali Umar" }
+ },
+ "mx": {
+  "now": { "n": "Santiago Giménez", "pos": "ST", "ovr": 82, "wiki": "Santiago Giménez" },
+  "legend": { "n": "Hugo Sánchez", "pos": "ST", "ovr": 90, "wiki": "Hugo Sánchez" }
+ },
+ "mk": {
+  "now": { "n": "Eljif Elmas", "pos": "CM", "ovr": 79, "wiki": "Eljif Elmas" },
+  "legend": { "n": "Goran Pandev", "pos": "ST", "ovr": 83, "wiki": "Goran Pandev" }
+ },
+ "ml": {
+  "now": { "n": "Yves Bissouma", "pos": "CDM", "ovr": 80, "wiki": "Yves Bissouma" },
+  "legend": { "n": "Frédéric Kanouté", "pos": "ST", "ovr": 82, "wiki": "Frédéric Kanouté" }
+ },
+ "mt": {
+  "now": { "n": "Teddy Teuma", "pos": "CAM", "ovr": 66, "wiki": "Teddy Teuma" },
+  "legend": { "n": "Michael Mifsud", "pos": "ST", "ovr": 62, "wiki": "Michael Mifsud" }
+ },
+ "mm": {
+  "now": { "n": "Kyaw Zin Phyo", "pos": "ST", "ovr": 50, "wiki": "Kyaw Zin Phyo" }
+ },
+ "me": {
+  "now": { "n": "Adam Marušić", "pos": "RB", "ovr": 77, "wiki": "Adam Marušić" },
+  "legend": { "n": "Mirko Vučinić", "pos": "ST", "ovr": 83, "wiki": "Mirko Vučinić" }
+ },
+ "mn": {
+  "now": { "n": "Nyam-Osor Naranbold", "pos": "ST", "ovr": 52, "wiki": "Nyam-Osor Naranbold" },
+  "legend": { "n": "Ganbold Ganbayar", "pos": "ST", "ovr": 48, "wiki": "Ganbold Ganbayar" }
+ },
+ "mz": {
+  "now": { "n": "Reinildo Mandava", "pos": "LB", "ovr": 78, "wiki": "Reinildo Mandava" },
+  "legend": { "n": "Tico-Tico", "pos": "ST", "ovr": 60, "wiki": "Tico-Tico" }
+ },
+ "mr": {
+  "now": { "n": "Dominique Da Sylva", "pos": "LW", "ovr": 60, "wiki": "Dominique Da Sylva" }
+ },
+ "mu": {
+  "now": { "n": "Kévin Bru", "pos": "LB", "ovr": 60, "wiki": "Kévin Bru" },
+  "legend": { "n": "Kersley Appou", "pos": "CM", "ovr": 52, "wiki": "Kersley Appou" }
+ },
+ "mw": {
+  "now": { "n": "Gabadinho Mhango", "pos": "ST", "ovr": 64, "wiki": "Gabadinho Mhango" },
+  "legend": { "n": "Russell Mwafulirwa", "pos": "ST", "ovr": 58, "wiki": "Russell Mwafulirwa" }
+ },
+ "my": {
+  "now": { "n": "Safawi Rasid", "pos": "RW", "ovr": 62, "wiki": "Safawi Rasid" },
+  "legend": { "n": "Mokhtar Dahari", "pos": "ST", "ovr": 72, "wiki": "Mokhtar Dahari" }
+ },
+ "na": {
+  "now": { "n": "Peter Shalulile", "pos": "ST", "ovr": 70, "wiki": "Peter Shalulile" },
+  "legend": { "n": "Collin Benjamin", "pos": "LB", "ovr": 72, "wiki": "Collin Benjamin" }
+ },
+ "ne": {
+  "now": { "n": "Victorien Adebayor", "pos": "ST", "ovr": 58, "wiki": "Victorien Adebayor" },
+  "legend": { "n": "Moussa Maâzou", "pos": "ST", "ovr": 62, "wiki": "Moussa Maâzou" }
+ },
+ "ng": {
+  "now": { "n": "Victor Osimhen", "pos": "ST", "ovr": 88, "wiki": "Victor Osimhen" },
+  "legend": { "n": "Jay-Jay Okocha", "pos": "CAM", "ovr": 87, "wiki": "Jay-Jay Okocha" }
+ },
+ "ni": {
+  "now": { "n": "Juan Barrera", "pos": "ST", "ovr": 55, "wiki": "Juan Barrera" }
+ },
+ "nl": {
+  "now": { "n": "Virgil van Dijk", "pos": "CB", "ovr": 89, "wiki": "Virgil van Dijk" },
+  "legend": { "n": "Johan Cruyff", "pos": "CAM", "ovr": 97, "wiki": "Johan Cruyff" }
+ },
+ "no": {
+  "now": { "n": "Erling Haaland", "pos": "ST", "ovr": 94, "wiki": "Erling Haaland" },
+  "legend": { "n": "Ole Gunnar Solskjær", "pos": "ST", "ovr": 83, "wiki": "Ole Gunnar Solskjær" }
+ },
+ "np": {
+  "now": { "n": "Anjan Bista", "pos": "CM", "ovr": 56, "wiki": "Anjan Bista" },
+  "legend": { "n": "Basanta Thapa", "pos": "CM", "ovr": 52, "wiki": "Basanta Thapa" }
+ },
+ "nz": {
+  "now": { "n": "Chris Wood", "pos": "ST", "ovr": 80, "wiki": "Chris Wood (footballer, born 1991)" },
+  "legend": { "n": "Wynton Rufer", "pos": "CAM", "ovr": 82, "wiki": "Wynton Rufer" }
+ },
+ "om": {
+  "now": { "n": "Salaah Al-Yahyaei", "pos": "LW", "ovr": 62, "wiki": "Salaah Al-Yahyaei" },
+  "legend": { "n": "Ali Al-Habsi", "pos": "GK", "ovr": 79, "wiki": "Ali Al-Habsi" }
+ },
+ "pk": {
+  "now": { "n": "Easah Suliman", "pos": "CB", "ovr": 55, "wiki": "Easah Suliman" },
+  "legend": { "n": "Muhammad Essa", "pos": "ST", "ovr": 52, "wiki": "Muhammad Essa" }
+ },
+ "pa": {
+  "now": { "n": "Aníbal Godoy", "pos": "CDM", "ovr": 70, "wiki": "Aníbal Godoy" },
+  "legend": { "n": "Luis Tejada", "pos": "ST", "ovr": 70, "wiki": "Luis Tejada" }
+ },
+ "pe": {
+  "now": { "n": "Gianluca Lapadula", "pos": "ST", "ovr": 70, "wiki": "Gianluca Lapadula" },
+  "legend": { "n": "Teófilo Cubillas", "pos": "CAM", "ovr": 90, "wiki": "Teófilo Cubillas" }
+ },
+ "ph": {
+  "now": { "n": "Neil Etheridge", "pos": "GK", "ovr": 66, "wiki": "Neil Etheridge" },
+  "legend": { "n": "Phil Younghusband", "pos": "ST", "ovr": 65, "wiki": "Phil Younghusband" }
+ },
+ "pg": {
+  "now": { "n": "Tommy Semmy", "pos": "ST", "ovr": 58, "wiki": "Tommy Semmy" },
+  "legend": { "n": "David Browne", "pos": "ST", "ovr": 60, "wiki": "David Browne (soccer)" }
+ },
+ "pl": {
+  "now": { "n": "Robert Lewandowski", "pos": "ST", "ovr": 88, "wiki": "Robert Lewandowski" },
+  "legend": { "n": "Zbigniew Boniek", "pos": "CAM", "ovr": 88, "wiki": "Zbigniew Boniek" }
+ },
+ "kp": {
+  "now": { "n": "Han Kwang-song", "pos": "ST", "ovr": 68, "wiki": "Han Kwang-song" },
+  "legend": { "n": "Jong Tae-se", "pos": "ST", "ovr": 72, "wiki": "Jong Tae-se" }
+ },
+ "pt": {
+  "now": { "n": "Cristiano Ronaldo", "pos": "ST", "ovr": 85, "wiki": "Cristiano Ronaldo" },
+  "legend": { "n": "Luís Figo", "pos": "RW", "ovr": 91, "wiki": "Luís Figo" }
+ },
+ "py": {
+  "now": { "n": "Miguel Almirón", "pos": "RW", "ovr": 76, "wiki": "Miguel Almirón" },
+  "legend": { "n": "José Luis Chilavert", "pos": "GK", "ovr": 88, "wiki": "José Luis Chilavert" }
+ },
+ "ps": {
+  "now": { "n": "Wessam Abou Ali", "pos": "ST", "ovr": 70, "wiki": "Wessam Abou Ali" },
+  "legend": { "n": "Ashraf Nu'man", "pos": "ST", "ovr": 62, "wiki": "Ashraf Nu'man" }
+ },
+ "qa": {
+  "now": { "n": "Akram Afif", "pos": "LW", "ovr": 74, "wiki": "Akram Afif" },
+  "legend": { "n": "Mansour Muftah", "pos": "ST", "ovr": 65, "wiki": "Mansour Muftah" }
+ },
+ "ro": {
+  "now": { "n": "Radu Drăgușin", "pos": "CB", "ovr": 79, "wiki": "Radu Drăgușin" },
+  "legend": { "n": "Gheorghe Hagi", "pos": "CAM", "ovr": 90, "wiki": "Gheorghe Hagi" }
+ },
+ "ru": {
+  "now": { "n": "Aleksandr Golovin", "pos": "CAM", "ovr": 80, "wiki": "Aleksandr Golovin (footballer)" },
+  "legend": { "n": "Lev Yashin", "pos": "GK", "ovr": 94, "wiki": "Lev Yashin" }
+ },
+ "rw": {
+  "now": { "n": "Djihad Bizimana", "pos": "CDM", "ovr": 60, "wiki": "Djihad Bizimana" },
+  "legend": { "n": "Jimmy Mulisa", "pos": "ST", "ovr": 58, "wiki": "Jimmy Mulisa" }
+ },
+ "sa": {
+  "now": { "n": "Salem Al-Dawsari", "pos": "LW", "ovr": 80, "wiki": "Salem Al-Dawsari" },
+  "legend": { "n": "Sami Al-Jaber", "pos": "ST", "ovr": 78, "wiki": "Sami Al-Jaber" }
+ },
+ "sd": {
+  "now": { "n": "Walieldin Khedr", "pos": "CM", "ovr": 58, "wiki": "Walieldin Khedr" },
+  "legend": { "n": "Haitham Mustafa", "pos": "CAM", "ovr": 60, "wiki": "Haitham Mustafa" }
+ },
+ "sn": {
+  "now": { "n": "Sadio Mané", "pos": "LW", "ovr": 85, "wiki": "Sadio Mané" },
+  "legend": { "n": "El Hadji Diouf", "pos": "ST", "ovr": 80, "wiki": "El Hadji Diouf" }
+ },
+ "sg": {
+  "now": { "n": "Ikhsan Fandi", "pos": "ST", "ovr": 62, "wiki": "Ikhsan Fandi" },
+  "legend": { "n": "Fandi Ahmad", "pos": "ST", "ovr": 72, "wiki": "Fandi Ahmad" }
+ },
+ "sb": {
+  "now": { "n": "Micah Lea'alafa", "pos": "ST", "ovr": 58, "wiki": "Micah Lea'alafa" },
+  "legend": { "n": "Commins Menapi", "pos": "ST", "ovr": 62, "wiki": "Commins Menapi" }
+ },
+ "sl": {
+  "now": { "n": "Kei Kamara", "pos": "ST", "ovr": 65, "wiki": "Kei Kamara" },
+  "legend": { "n": "Mohamed Kallon", "pos": "ST", "ovr": 72, "wiki": "Mohamed Kallon" }
+ },
+ "sv": {
+  "now": { "n": "Brayan Gil", "pos": "ST", "ovr": 62, "wiki": "Brayan Gil" },
+  "legend": { "n": "Mágico González", "pos": "CAM", "ovr": 86, "wiki": "Mágico González" }
+ },
+ "sm": {
+  "now": { "n": "Nicola Nanni", "pos": "CM", "ovr": 50, "wiki": "Nicola Nanni" },
+  "legend": { "n": "Andy Selva", "pos": "ST", "ovr": 52, "wiki": "Andy Selva" }
+ },
+ "so": {
+  "now": { "n": "Abel Gigli", "pos": "CB", "ovr": 52, "wiki": "Abel Gigli" },
+  "legend": { "n": "Said Mohamed Duale", "pos": "CM", "ovr": 50, "wiki": "Said Mohamed Duale" }
+ },
+ "rs": {
+  "now": { "n": "Dušan Vlahović", "pos": "ST", "ovr": 83, "wiki": "Dušan Vlahović" },
+  "legend": { "n": "Nemanja Vidić", "pos": "CB", "ovr": 89, "wiki": "Nemanja Vidić" }
+ },
+ "ss": {
+  "now": { "n": "Juma Genaro", "pos": "CM", "ovr": 50, "wiki": "Juma Genaro" }
+ },
+ "st": {
+  "now": { "n": "Luís Leal", "pos": "ST", "ovr": 58, "wiki": "Luís Leal (footballer, born 1987)" }
+ },
+ "sr": {
+  "now": { "n": "Sheraldo Becker", "pos": "RW", "ovr": 70, "wiki": "Sheraldo Becker" },
+  "legend": { "n": "Humphrey Mijnals", "pos": "ST", "ovr": 60, "wiki": "Humphrey Mijnals" }
+ },
+ "sk": {
+  "now": { "n": "Milan Škriniar", "pos": "CB", "ovr": 83, "wiki": "Milan Škriniar" },
+  "legend": { "n": "Marek Hamšík", "pos": "CM", "ovr": 86, "wiki": "Marek Hamšík" }
+ },
+ "si": {
+  "now": { "n": "Jan Oblak", "pos": "GK", "ovr": 88, "wiki": "Jan Oblak" },
+  "legend": { "n": "Samir Handanović", "pos": "GK", "ovr": 87, "wiki": "Samir Handanović" }
+ },
+ "se": {
+  "now": { "n": "Alexander Isak", "pos": "ST", "ovr": 88, "wiki": "Alexander Isak" },
+  "legend": { "n": "Zlatan Ibrahimović", "pos": "ST", "ovr": 91, "wiki": "Zlatan Ibrahimović" }
+ },
+ "sz": {
+  "now": { "n": "Sabelo Ndzinisa", "pos": "ST", "ovr": 50, "wiki": "Sabelo Ndzinisa" },
+  "legend": { "n": "Felix Badenhorst", "pos": "ST", "ovr": 52, "wiki": "Felix Badenhorst" }
+ },
+ "sc": {
+  "now": { "n": "Benoit Marie", "pos": "CM", "ovr": 50, "wiki": "Benoit Marie" },
+  "legend": { "n": "Kevin Betsy", "pos": "ST", "ovr": 58, "wiki": "Kevin Betsy" }
+ },
+ "sy": {
+  "now": { "n": "Omar Khribin", "pos": "ST", "ovr": 72, "wiki": "Omar Khribin" },
+  "legend": { "n": "Firas Al-Khatib", "pos": "ST", "ovr": 66, "wiki": "Firas Al-Khatib" }
+ },
+ "td": {
+  "now": { "n": "Ezechiel N'Douassel", "pos": "ST", "ovr": 62, "wiki": "Ezechiel N'Douassel" },
+  "legend": { "n": "Japhet N'Doram", "pos": "ST", "ovr": 70, "wiki": "Japhet N'Doram" }
+ },
+ "tg": {
+  "now": { "n": "Ihlas Bebou", "pos": "ST", "ovr": 74, "wiki": "Ihlas Bebou" },
+  "legend": { "n": "Emmanuel Adebayor", "pos": "ST", "ovr": 82, "wiki": "Emmanuel Adebayor" }
+ },
+ "th": {
+  "now": { "n": "Chanathip Songkrasin", "pos": "CAM", "ovr": 72, "wiki": "Chanathip Songkrasin" },
+  "legend": { "n": "Kiatisuk Senamuang", "pos": "ST", "ovr": 70, "wiki": "Kiatisuk Senamuang" }
+ },
+ "tj": {
+  "now": { "n": "Manuchekhr Dzhalilov", "pos": "ST", "ovr": 62, "wiki": "Manuchekhr Dzhalilov" },
+  "legend": { "n": "Rustam Khojayev", "pos": "CM", "ovr": 60, "wiki": "Rustam Khojayev" }
+ },
+ "tm": {
+  "now": { "n": "Ruslan Mingazow", "pos": "CAM", "ovr": 62, "wiki": "Ruslan Mingazow" },
+  "legend": { "n": "Berdi Şamyradow", "pos": "CM", "ovr": 58, "wiki": "Berdi Şamyradow" }
+ },
+ "tl": {
+  "now": { "n": "Rufino Gama", "pos": "ST", "ovr": 50, "wiki": "Rufino Gama" }
+ },
+ "to": {
+  "now": { "n": "Lokoua Taufahema", "pos": "CM", "ovr": 48, "wiki": "Lokoua Taufahema" }
+ },
+ "tt": {
+  "now": { "n": "Levi García", "pos": "RW", "ovr": 68, "wiki": "Levi García" },
+  "legend": { "n": "Dwight Yorke", "pos": "ST", "ovr": 87, "wiki": "Dwight Yorke" }
+ },
+ "tn": {
+  "now": { "n": "Ellyes Skhiri", "pos": "CDM", "ovr": 77, "wiki": "Ellyes Skhiri" },
+  "legend": { "n": "Tarak Dhiab", "pos": "CAM", "ovr": 85, "wiki": "Tarak Dhiab" }
+ },
+ "tr": {
+  "now": { "n": "Arda Güler", "pos": "CAM", "ovr": 85, "wiki": "Arda Güler" },
+  "legend": { "n": "Hakan Şükür", "pos": "ST", "ovr": 85, "wiki": "Hakan Şükür" }
+ },
+ "tv": {
+  "now": { "n": "Alopua Petoa", "pos": "ST", "ovr": 46, "wiki": "Alopua Petoa" }
+ },
+ "tw": {
+  "now": { "n": "Wu Chun-ching", "pos": "ST", "ovr": 55, "wiki": "Wu Chun-ching" },
+  "legend": { "n": "Chen Po-liang", "pos": "CB", "ovr": 52, "wiki": "Chen Po-liang" }
+ },
+ "tz": {
+  "now": { "n": "Mbwana Samatta", "pos": "ST", "ovr": 72, "wiki": "Mbwana Samatta" },
+  "legend": { "n": "Mrisho Ngasa", "pos": "RW", "ovr": 62, "wiki": "Mrisho Ngasa" }
+ },
+ "ug": {
+  "now": { "n": "Farouk Miya", "pos": "CAM", "ovr": 66, "wiki": "Farouk Miya" },
+  "legend": { "n": "Majid Musisi", "pos": "CM", "ovr": 62, "wiki": "Majid Musisi" }
+ },
+ "ua": {
+  "now": { "n": "Oleksandr Zinchenko", "pos": "LB", "ovr": 78, "wiki": "Oleksandr Zinchenko (footballer)" },
+  "legend": { "n": "Andriy Shevchenko", "pos": "ST", "ovr": 93, "wiki": "Andriy Shevchenko" }
+ },
+ "uy": {
+  "now": { "n": "Federico Valverde", "pos": "CM", "ovr": 89, "wiki": "Federico Valverde" },
+  "legend": { "n": "Enzo Francescoli", "pos": "CAM", "ovr": 90, "wiki": "Enzo Francescoli" }
+ },
+ "us": {
+  "now": { "n": "Christian Pulisic", "pos": "LW", "ovr": 83, "wiki": "Christian Pulisic" },
+  "legend": { "n": "Landon Donovan", "pos": "RW", "ovr": 82, "wiki": "Landon Donovan" }
+ },
+ "uz": {
+  "now": { "n": "Abdukodir Khusanov", "pos": "CB", "ovr": 82, "wiki": "Abdukodir Khusanov" },
+  "legend": { "n": "Server Djeparov", "pos": "CAM", "ovr": 75, "wiki": "Server Djeparov" }
+ },
+ "vc": {
+  "now": { "n": "Cornelius Stewart", "pos": "ST", "ovr": 56, "wiki": "Cornelius Stewart" },
+  "legend": { "n": "Marlon James", "pos": "ST", "ovr": 52, "wiki": "Marlon James (footballer)" }
+ },
+ "ve": {
+  "now": { "n": "Salomón Rondón", "pos": "ST", "ovr": 75, "wiki": "Salomón Rondón" },
+  "legend": { "n": "Juan Arango", "pos": "LW", "ovr": 80, "wiki": "Juan Arango" }
+ },
+ "vn": {
+  "now": { "n": "Nguyễn Quang Hải", "pos": "CAM", "ovr": 66, "wiki": "Nguyễn Quang Hải (footballer, born 1997)" },
+  "legend": { "n": "Lê Công Vinh", "pos": "ST", "ovr": 65, "wiki": "Lê Công Vinh" }
+ },
+ "vu": {
+  "now": { "n": "Brian Kaltak", "pos": "CB", "ovr": 62, "wiki": "Brian Kaltak" },
+  "legend": { "n": "Richard Iwai", "pos": "CM", "ovr": 55, "wiki": "Richard Iwai" }
+ },
+ "ws": {
+  "now": { "n": "Desmond Fa'aiuaso", "pos": "CM", "ovr": 52, "wiki": "Desmond Fa'aiuaso" },
+  "legend": { "n": "Lionel Taylor", "pos": "ST", "ovr": 55, "wiki": "Lionel Taylor (footballer)" }
+ },
+ "ye": {
+  "now": { "n": "Abdulwasea Al-Matari", "pos": "ST", "ovr": 60, "wiki": "Abdulwasea Al-Matari" },
+  "legend": { "n": "Ali Al-Nono", "pos": "ST", "ovr": 62, "wiki": "Ali Al-Nono" }
+ },
+ "za": {
+  "now": { "n": "Ronwen Williams", "pos": "GK", "ovr": 78, "wiki": "Ronwen Williams" },
+  "legend": { "n": "Benni McCarthy", "pos": "ST", "ovr": 82, "wiki": "Benni McCarthy" }
+ },
+ "zm": {
+  "now": { "n": "Patson Daka", "pos": "ST", "ovr": 76, "wiki": "Patson Daka" },
+  "legend": { "n": "Kalusha Bwalya", "pos": "CAM", "ovr": 80, "wiki": "Kalusha Bwalya" }
+ },
+ "zw": {
+  "now": { "n": "Marvelous Nakamba", "pos": "CDM", "ovr": 70, "wiki": "Marvelous Nakamba" },
+  "legend": { "n": "Peter Ndlovu", "pos": "ST", "ovr": 76, "wiki": "Peter Ndlovu" }
+ }
 }

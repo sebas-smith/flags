@@ -34,6 +34,24 @@ function save() {
 const SHOW = "flags-show";
 let show = {};
 try { show = JSON.parse(localStorage.getItem(SHOW)) || {}; } catch {}
+if (show.footballer === true) show.footballer = "now";   // from before there were legends
+// The footballer a country's card shows: the current player or the legend, as Settings says, or the other one
+// where a country has only one.
+function player(c) {
+  if (!show.footballer || !c.fb) return null;
+  const kind = c.fb[show.footballer] ? show.footballer : c.fb.now ? "now" : "legend";
+  return { ...c.fb[kind], legend: kind === "legend", src: `players/${c.c}${kind === "legend" ? "-l" : ""}.jpg` };
+}
+// The photos aren't part of the site's offline copy (there are hundreds): with the setting on, fetch the chosen
+// set quietly so the service worker keeps them, and they are there offline too.
+function keepPhotos() {
+  if (!show.footballer || !navigator.onLine || !navigator.serviceWorker?.controller) return;
+  const urls = countries.map(player).filter((p) => p && p.img).map((p) => p.src);
+  let i = 0;
+  const next = () => { if (i < urls.length) fetch(urls[i++]).catch(() => {}).finally(next); };
+  for (let n = 0; n < 3; n++) next();
+}
+(window.requestIdleCallback || setTimeout)(keepPhotos, { timeout: 4000 });
 
 // ---- Small helpers ----
 const $ = (id) => document.getElementById(id);
@@ -525,9 +543,14 @@ function miniMap(c, live) {
 function infoCard(c, state, alike = [], said, live) {
   const fact = (label, value) => value && el("span", "fact", el("span", null, label), el("b", null, value));
   const faces = [];   // each: the element, and what a screen reader hears for it
-  if (show.footballer && c.fb) {
-    const img = el("img", "pphoto"); img.src = `players/${c.c}.jpg`; img.alt = ""; img.draggable = false;
-    faces.push([el("span", "face player", el("span", "pcard", img, el("span", "ppos", c.fb.pos), el("span", "pname", c.fb.n))), `${c.fb.n}, ${c.n}'s best-known footballer.`]);
+  const p = player(c);
+  if (p) {
+    const none = () => el("span", "pnone");
+    let pic = none();
+    if (p.img) { pic = el("img", "pphoto"); pic.src = p.src; pic.alt = ""; pic.draggable = false; pic.onerror = () => pic.replaceWith(none()); }   // offline before the photo was kept
+    const flag = el("img", "pflag"); flag.src = `flags/${c.c}.svg`; flag.alt = "";
+    faces.push([el("span", "face player", el("span", "pcard" + (p.legend ? " legend" : ""), pic, el("span", "pside", el("b", "povr", String(p.ovr)), el("span", "ppos", p.pos), flag), el("span", "pname", p.n))),
+      `${p.n}, ${c.n}'s best-known ${p.legend ? "footballer of the past" : "footballer"}. Rated ${p.ovr}.`]);
   }
   faces.push([el("span", "face front", miniMap(c, live), el("span", "facts", fact("Capital", c.cap), fact("Region", c.s))), `Map, capital and region of ${c.n}.`]);
   if (c.w || alike.length) {
@@ -571,9 +594,18 @@ function feedback(cur, now) {
   if (cur.ok) verdict.insertAdjacentHTML("afterbegin", TICK);
   // After the dot: on a miss, what was said instead (its flag is at the bottom, see below); otherwise when the
   // flag comes round again. A miss always comes back in ten minutes, so that isn't worth the space.
-  const o = cur.other && byCode.get(cur.other);
+  // Nothing on this screen may name a flag that still has a question to come today: a review due later in the
+  // session, the other way round starting today, or a ten-minute repeat. Showing it was a way to "recall" it
+  // without recalling it (Seb, 23 Dec 2026: "i don't actually recall from previous days and can cheat"). Being
+  // met isn't enough; the next card alone being kept clear wasn't enough either.
+  const q = core.today(store, now);
+  const due = new Set([...q.learning, ...q.reviews, ...q.reverse, ...q.fresh, ...q.later.map(([id]) => id)].map((id) => parts(id).code));
+  // The country said instead is named when it was typed (the name is the user's own), or picked and not due.
+  const said = cur.other && (cur.dir === "f" || !due.has(cur.other)) ? cur.other : null;
+  const o = said && byCode.get(said);
   verdict.append(el("span", "later",
     o ? (cur.dir === "f" ? `you said ${o.n}` : `you picked ${o.n}`)
+      : cur.other ? "not that flag"
       : !cur.ok && cur.typed ? `you typed "${cur.typed}"`
       : cur.spelt ? "check the spelling"
       : rec.s === 2 ? `next in ${span(rec.d - now)}` : `back in ${span(rec.d - now)}`));
@@ -583,16 +615,17 @@ function feedback(cur, now) {
   // look-alikes are on the back of the card.
   // The look-alikes: the country that was said instead, first and marked, whether or not it is a usual look-alike and
   // whether or not it has been met (it was asked for by name, so "what does that one look like, then?" gets
-  // an answer); then the usual look-alikes, but only ones already met, because naming a flag that hasn't come
-  // up yet would give away a question still to come. Just the flags and their names: no third flag beside the
+  // an answer); then the usual look-alikes, but only ones already met and with nothing still to be asked today,
+  // because naming a flag would give away a question still to come. On the first days the row is often empty
+  // for that reason; it fills as flags go out to longer gaps. Just the flags and their names: no third flag beside the
   // answer's and no paragraph on how they differ (Seb, 21 Dec 2026). All flags has the notes, for looking up.
-  const met = (code) => !!store.cards[cid("f", code)];
-  const alike = [...new Set([cur.other, ...c.sim])].filter((code) => code && (code === cur.other || met(code))).slice(0, 4);
+  const met = (code) => !!store.cards[cid("f", code)] && !due.has(code);
+  const alike = [...new Set([said, ...c.sim])].filter((code) => code && (code === said || met(code))).slice(0, 4);
   // Whatever this screen names besides the answer is kept off the next card.
   cur.shown = alike;
   const flagStage = stage(flag(c.c, 200, c.n));
   if (cur.keep) flagStage.style.setProperty("--keep", cur.keep + "px");
-  out.append(verdict, body(flagStage, el("h1", "name", c.n), infoCard(c, cur, alike, cur.other, true)));
+  out.append(verdict, body(flagStage, el("h1", "name", c.n), infoCard(c, cur, alike, said, true)));
 
   const next = button("btn primary", "Next", () => { session.last = cur.id; session.avoid = new Set(cur.shown); session.cur = null; render(); });
   next.dataset.focus = "";
@@ -743,17 +776,19 @@ function viewSettings() {
   if (!TEST) out.push(el("section", "set", el("h2", null, "Pace"), el("div", "field", paceLabel, pace),
     el("p", "help", "Ten a day gets through all 197 in about three weeks. Each new flag adds reviews on later days, so raise it only if the daily session feels short.")));
 
-  const fb = el("select");
-  fb.id = "footballer";
-  for (const [v, text] of [["", "Off"], ["1", "On"]]) { const o = el("option", null, text); o.value = v; o.selected = !!show.footballer === !!v; fb.append(o); }
-  fb.onchange = () => {
-    show.footballer = !!fb.value;
-    try { localStorage.setItem(SHOW, JSON.stringify(show)); } catch {}
-    toast(fb.value ? "After each answer you'll see the country's best-known footballer first." : "Footballers are off.");
+  const pick = (id, label, options, value, change) => {
+    const s = el("select"); s.id = id;
+    for (const [v, text] of options) { const o = el("option", null, text); o.value = v; o.selected = v === value; s.append(o); }
+    s.onchange = () => change(s.value);
+    const l = el("label", null, label); l.htmlFor = id;
+    return el("div", "field", l, s);
   };
-  const fbLabel = el("label", null, "Famous footballer"); fbLabel.htmlFor = "footballer";
-  out.push(el("section", "set", el("h2", null, "After an answer"), el("div", "field", fbLabel, fb),
-    el("p", "help", `Shows a card of the country's best-known footballer first; tap it for the map, and again for the explanation. ${countries.filter((c) => c.fb).length} of the ${countries.length} countries have a player you're likely to know; the rest show the map as usual.`)));
+  const setShow = (v) => { show.footballer = v || false; try { localStorage.setItem(SHOW, JSON.stringify(show)); } catch {} keepPhotos(); render(); };
+  const have = (kind) => countries.filter((c) => c.fb?.[kind]).length;
+  out.push(el("section", "set", el("h2", null, "After an answer"),
+    pick("footballer", "Famous footballer", [["", "Off"], ["on", "On"]], show.footballer ? "on" : "", (v) => setShow(v && "now")),
+    show.footballer && pick("fbkind", "Which player", [["now", "Current"], ["legend", "Legend"]], show.footballer, setShow),
+    el("p", "help", `Shows a card of the country's best-known footballer first; tap it for the map, and again for the explanation. ${have("now")} countries have a current player and ${have("legend")} a legend; where one is missing the other is shown. The ratings are our own estimates.`)));
 
   const syncBox = el("section", "set", el("h2", null, "Phone and computer"));
   if (!DB) syncBox.append(el("p", "help", "Syncing isn't switched on yet, so progress is kept on this device only."));
@@ -802,11 +837,23 @@ function viewSettings() {
   out.push(el("section", "set about", el("h2", null, "About"),
     el("p", "help", "Reviews are timed by FSRS-6 (ts-fsrs), aiming for 9 in 10 remembered. Flag images come from flagcdn.com. Country names, capitals and regions come from the mledoze/countries dataset (ODbL). The map outlines are Natural Earth's, by way of world-atlas. The footballers' photos come from Wikimedia Commons, shrunk and cropped to fit the card."),
     // The photos' licences ask for the maker and the licence to be named, with a way to the original.
-    el("details", "credits", el("summary", null, "Photo credits"), el("ul", null, countries.filter((c) => c.fb).map((c) => {
-      const a = el("a", null, c.fb.n); a.href = c.fb.src; a.target = "_blank"; a.rel = "noopener";
-      return el("li", null, a, `: ${c.fb.by}, ${c.fb.lic}`);
-    })))));
+    creditsBox()));
   return out;
+}
+// The photos' licences ask for the maker and the licence to be named, with a way to the original. The list is
+// long, so it is fetched when it is opened.
+function creditsBox() {
+  const list = el("ul"), box = el("details", "credits", el("summary", null, "Photo credits"), list);
+  box.ontoggle = async () => {
+    if (!box.open || list.childElementCount) return;
+    try {
+      for (const [name, by, licence, page] of Object.values((await import("./data/credits.js")).default)) {
+        const a = el("a", null, name); a.href = page; a.target = "_blank"; a.rel = "noopener";
+        list.append(el("li", null, a, `: ${by}, ${licence}`));
+      }
+    } catch { list.append(el("li", null, "The list couldn't be loaded. Try again with a connection.")); }
+  };
+  return box;
 }
 function exportFile() {
   const blob = new Blob([JSON.stringify({ cards: store.cards, days: store.days, meta: store.meta, exported: new Date().toISOString() })], { type: "application/json" });
