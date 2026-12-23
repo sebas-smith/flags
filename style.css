@@ -123,7 +123,14 @@ button.infocard { cursor: pointer; transition: transform 0.08s; }
 button.infocard:active { transform: scale(0.985); }
 button.infocard:has(.map.live:active) { transform: none; }   /* a finger on the map doesn't shrink the card: that redrew the map just as a drag began */
 .front { display: flex; flex-direction: column; height: 100%; }
-.front[hidden], .back[hidden] { display: none; }
+.face[hidden] { display: none; }
+/* The footballer's card (Settings: Famous footballer): our own take on a football card, upright in the middle. */
+.player { position: absolute; inset: 0; display: grid; place-items: center; padding: 12px; container-type: size; }   /* pinned to the card: Safari measured height: 100% from the card's height before it was squeezed to fit */
+.pcard { position: relative; display: block; container-type: inline-size; height: 100cqh; width: min(100cqw, 75cqh); border-radius: 14px; overflow: hidden; background: var(--card); box-shadow: 0 0 0 3px var(--mark), 0 10px 24px -12px rgb(0 0 0 / 0.6); }
+.pphoto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; }
+.pcard::after { content: ""; position: absolute; inset: 45% 0 0; background: linear-gradient(to bottom, transparent, rgb(8 13 22 / 0.92) 78%); }
+.ppos { position: absolute; z-index: 1; top: 8px; left: 8px; padding: 0.25em 0.55em; border-radius: 0.5em; background: var(--signal); color: #101b2d; font: 800 clamp(0.75rem, 7.5cqw, 1.125rem)/1.2 var(--display); letter-spacing: 0.02em; text-align: center; }
+.pname { position: absolute; z-index: 1; left: 8px; right: 8px; bottom: 10px; color: #fff; font: 800 clamp(0.75rem, 8cqw, 1.375rem)/1.1 var(--display); letter-spacing: 0.02em; text-transform: uppercase; text-align: center; text-wrap: balance; }   /* sized by the card, so the longest surname (Kvaratskhelia) stays on one line */
 .map { position: relative; display: block; flex: 1; min-height: 0; }
 .map canvas { position: absolute; inset: 0; width: 100%; height: 100%; }   /* app.js paints it, in the page's colours */
 .map.live { touch-action: none; }   /* two fingers zoom it, one drags it; the page doesn't scroll here */
@@ -254,6 +261,10 @@ main > .legend { margin-top: -8px; }
 .field select { width: 140px; }
 .help { color: var(--muted); font-size: 0.9375rem; }
 .set .row .btn { flex: 1 1 180px; }
+.credits { color: var(--muted); font-size: 0.8125rem; }
+.credits summary { cursor: pointer; padding: 8px 0; font-size: 0.9375rem; }
+.credits ul { margin: 4px 0 0; padding-left: 18px; line-height: 1.5; overflow-wrap: anywhere; }
+.credits a { color: inherit; }
 
 #toast { position: fixed; z-index: 10; left: 50%; transform: translateX(-50%); bottom: calc(88px + env(safe-area-inset-bottom)); width: max-content; max-width: min(480px, calc(100vw - 32px)); background: var(--ink); color: var(--paper); padding: 14px 18px; border-radius: var(--r); font-size: 0.9375rem; text-align: center; box-shadow: 0 8px 24px -8px rgb(0 0 0 / 0.5); }
 #toast[hidden] { display: none; }

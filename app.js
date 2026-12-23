@@ -19,6 +19,12 @@ function save() {
   catch { toast("This device couldn't save your progress. Free some space, or check that the browser allows storage."); }
 }
 
+// What this device shows, apart from progress: kept on its own so that erasing progress or joining another
+// device's sync link leaves it alone. Not synced: each device chooses.
+const SHOW = "flags-show";
+let show = {};
+try { show = JSON.parse(localStorage.getItem(SHOW)) || {}; } catch {}
+
 // ---- Small helpers ----
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, ...kids) {
@@ -494,7 +500,10 @@ function miniMap(c, live) {
 }
 // Under the name: one card that fills the room left on the screen. Its front is the map with the capital and
 // region in a row beneath; a tap anywhere on it turns it over to say why the flag looks the way it does, and a
-// tap turns it back. It turns in its own space, so nothing else on the screen moves or resizes.
+// tap turns it back. With "Famous footballer" on in Settings, a country that has one shows a card of its
+// best-known footballer first, and taps go on to the map, then the explanation, then round to the player again
+// (Seb, 23 Dec 2026). The card is our own design in the manner of a football card: the real FIFA cards are EA's
+// artwork and can't be copied onto a public site. It turns in its own space, so nothing else on the screen moves or resizes.
 // (Earlier tries, all 21 Dec 2026: a popup, which covered the flag; an (i) beside the name opening a panel,
 // which squeezed the flag; the map sharing the flag's box, which moved the flag; a small two-column card with a
 // "Why this flag" button, which was cramped. Seb liked the tap to turn it, and wanted no (i) and no hint: as
@@ -504,22 +513,29 @@ function miniMap(c, live) {
 // whenever it appeared; behind the tap the screen is the same every time (Seb, 21 Dec 2026).
 function infoCard(c, state, alike = [], said, live) {
   const fact = (label, value) => value && el("span", "fact", el("span", null, label), el("b", null, value));
-  const front = el("span", "front", miniMap(c, live), el("span", "facts", fact("Capital", c.cap), fact("Region", c.s)));
-  if (!c.w && !alike.length) return el("div", "infocard", front);
-  const back = el("span", "back", el("span", "whybox", el("span", "why", c.w || "")));
-  if (alike.length) back.append(el("span", "alikebox", el("span", "eyebrow", "Don't confuse with"), alikeRow(alike, null, said, "span")));
-  const names = alike.length ? ` Don't confuse with ${alike.map((code) => byCode.get(code).n).join(", ")}.` : "";
-  const card = button("infocard", null, () => turn(!state.why));
-  card.append(front, back);
-  function turn(over) {
-    state.why = over;
-    front.hidden = over; back.hidden = !over;
-    card.setAttribute("aria-label", over ? `Why ${c.n}'s flag looks the way it does. ${c.w || ""}${names} Press to show the map.` : `Map, capital and region of ${c.n}. Press to read why the flag looks the way it does.`);
+  const faces = [];   // each: the element, and what a screen reader hears for it
+  if (show.footballer && c.fb) {
+    const img = el("img", "pphoto"); img.src = `players/${c.c}.jpg`; img.alt = ""; img.draggable = false;
+    faces.push([el("span", "face player", el("span", "pcard", img, el("span", "ppos", c.fb.pos), el("span", "pname", c.fb.n))), `${c.fb.n}, ${c.n}'s best-known footballer.`]);
+  }
+  faces.push([el("span", "face front", miniMap(c, live), el("span", "facts", fact("Capital", c.cap), fact("Region", c.s))), `Map, capital and region of ${c.n}.`]);
+  if (c.w || alike.length) {
+    const back = el("span", "face back", el("span", "whybox", el("span", "why", c.w || "")));
+    if (alike.length) back.append(el("span", "alikebox", el("span", "eyebrow", "Don't confuse with"), alikeRow(alike, null, said, "span")));
+    faces.push([back, `Why ${c.n}'s flag looks the way it does. ${c.w || ""}${alike.length ? ` Don't confuse with ${alike.map((code) => byCode.get(code).n).join(", ")}.` : ""}`]);
+  }
+  if (faces.length < 2) return el("div", "infocard", faces[0][0]);
+  const card = button("infocard", null, () => turn((state.face || 0) + 1));
+  card.append(...faces.map((f) => f[0]));
+  function turn(n) {
+    state.face = n % faces.length;
+    faces.forEach((f, k) => { f[0].hidden = k !== state.face; });
+    card.setAttribute("aria-label", `${faces[state.face][1]} Press for more.`);
     // The keyboard stays on Next, so Enter still moves on.
     focusMain();
   }
-  turn(!!state.why);
-  card.turn = () => turn(!state.why);
+  turn(state.face || 0);
+  card.turn = () => turn((state.face || 0) + 1);
   return card;
 }
 
@@ -716,6 +732,18 @@ function viewSettings() {
   out.push(el("section", "set", el("h2", null, "Pace"), el("div", "field", paceLabel, pace),
     el("p", "help", "Ten a day gets through all 197 in about three weeks. Each new flag adds reviews on later days, so raise it only if the daily session feels short.")));
 
+  const fb = el("select");
+  fb.id = "footballer";
+  for (const [v, text] of [["", "Off"], ["1", "On"]]) { const o = el("option", null, text); o.value = v; o.selected = !!show.footballer === !!v; fb.append(o); }
+  fb.onchange = () => {
+    show.footballer = !!fb.value;
+    try { localStorage.setItem(SHOW, JSON.stringify(show)); } catch {}
+    toast(fb.value ? "After each answer you'll see the country's best-known footballer first." : "Footballers are off.");
+  };
+  const fbLabel = el("label", null, "Famous footballer"); fbLabel.htmlFor = "footballer";
+  out.push(el("section", "set", el("h2", null, "After an answer"), el("div", "field", fbLabel, fb),
+    el("p", "help", `Shows a card of the country's best-known footballer first; tap it for the map, and again for the explanation. ${countries.filter((c) => c.fb).length} of the ${countries.length} countries have a player you're likely to know; the rest show the map as usual.`)));
+
   const syncBox = el("section", "set", el("h2", null, "Phone and computer"));
   if (!DB) syncBox.append(el("p", "help", "Syncing isn't switched on yet, so progress is kept on this device only."));
   else {
@@ -753,7 +781,12 @@ function viewSettings() {
   out.push(erase);
 
   out.push(el("section", "set about", el("h2", null, "About"),
-    el("p", "help", "Reviews are timed by FSRS-6 (ts-fsrs), aiming for 9 in 10 remembered. Flag images come from flagcdn.com. Country names, capitals and regions come from the mledoze/countries dataset (ODbL). The map outlines are Natural Earth's, by way of world-atlas.")));
+    el("p", "help", "Reviews are timed by FSRS-6 (ts-fsrs), aiming for 9 in 10 remembered. Flag images come from flagcdn.com. Country names, capitals and regions come from the mledoze/countries dataset (ODbL). The map outlines are Natural Earth's, by way of world-atlas. The footballers' photos come from Wikimedia Commons, shrunk and cropped to fit the card."),
+    // The photos' licences ask for the maker and the licence to be named, with a way to the original.
+    el("details", "credits", el("summary", null, "Photo credits"), el("ul", null, countries.filter((c) => c.fb).map((c) => {
+      const a = el("a", null, c.fb.n); a.href = c.fb.src; a.target = "_blank"; a.rel = "noopener";
+      return el("li", null, a, `: ${c.fb.by}, ${c.fb.lic}`);
+    })))));
   return out;
 }
 function exportFile() {

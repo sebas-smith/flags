@@ -31,6 +31,13 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
   or gets covered. There is no button or hint for it, on purpose (Seb: as clean as possible). On a keyboard,
   i turns it. The texts were written from memory, then all checked against Wikipedia (70 of 197 corrected;
   `tools/apply-why-fixes.mjs` puts a checker's corrections in). What is on the flag is not described.
+- **Famous footballer (a setting, off unless switched on; kept on the device, not synced).** For a country in
+  `tools/footballers.json`, the card shows a football card of its best-known player first (photo, position,
+  name); taps go on to the map, then the explanation, then back to the player (Seb, 23 Dec 2026). The players
+  were picked for whether an 18-year-old fan would know the name; countries with nobody that well known are
+  left out and show the map as usual. The photos are free-licence ones from Wikimedia Commons
+  (`node tools/players.mjs` fetches them into `players/` and writes `tools/player-credits.json`; Settings
+  lists the credits). The card is our own design: real FIFA cards are EA's artwork and aren't used.
 - **The flag keeps its place and size from question to answer.**
 - **The map** is drawn from Natural Earth's 1:50m outlines (every country but Tuvalu has a shape). There are
   no rings: a country too small to see has a dot at its place and a round lens in the corner with it
@@ -67,6 +74,8 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
 | `sw.js`, `sw-assets.js` | Keeps the site on the device for offline use. The build writes `sw-assets.js` and the `// version:` line in `sw.js` |
 | `tools/content.json` | The look-alike groups, checked against the images (its one-line "tells" are no longer shown) |
 | `tools/why/*.json` | Why each flag looks the way it does, a region to a file |
+| `tools/footballers.json` | The best-known footballer of each country that has one, with position |
+| `tools/players.mjs` | Fetches their photos from Wikimedia Commons into `players/`, and the credits |
 | `tools/build.mjs` | Builds `data/data.js` and `sw-assets.js` |
 | `tools/test.mjs` | Checks the rules in `core.js` |
 | `tools/icons.mjs` | Draws the app icons |
@@ -113,7 +122,7 @@ and pasting the sync link brings it back, which is why the link is worth keeping
 ## Sources
 
 Flag images: flagcdn.com (Flagpedia). Country data: mledoze/countries, ODbL. Map outlines: Natural Earth
-(public domain), from world-atlas 2.0.2. Scheduler: ts-fsrs 5.4.2, MIT.
+(public domain), from world-atlas 2.0.2. Footballers' photos: Wikimedia Commons, each under the licence listed in Settings (`tools/player-credits.json`). Scheduler: ts-fsrs 5.4.2, MIT.
 Fonts: Bricolage Grotesque and Instrument Sans, SIL Open Font License.
 
 ## The database

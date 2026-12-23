@@ -55,6 +55,10 @@ const ORDER = [
 for (const c of raw) if (!ORDER.includes(c.subregion)) throw new Error(`No place in the order for ${c.subregion} (${c.cca2})`);
 
 // Why each flag looks the way it does: tools/why/<region>.json, each a map of code -> a few sentences.
+// The best-known footballer of each country, for the setting that shows one after an answer.
+const footballers = read("tools/footballers.json");
+// Who made each photo and under which licence (written by tools/players.mjs); a player without a photo isn't shown.
+const credits = fs.existsSync(path.join(root, "tools/player-credits.json")) ? read("tools/player-credits.json") : {};
 const why = {};
 const whyDir = path.join(root, "tools/why");
 for (const f of fs.existsSync(whyDir) ? fs.readdirSync(whyDir).filter((f) => f.endsWith(".json")) : []) Object.assign(why, read("tools/why/" + f));
@@ -221,6 +225,7 @@ const countries = order.map((code) => {
     c: code, n: name, r: c.region, s: c.subregion, ar: ratio(code), cap: (c.capital || [])[0] || "", mv: mapView(c),
     a: [...new Set(names.map(norm).filter((a) => a && !(NOT[CC] || []).includes(a)))],
     w: why[code] || "",
+    ...(footballers[code] && credits[code] && fs.existsSync(path.join(root, "players", code + ".jpg")) ? { fb: { n: footballers[code].n, pos: footballers[code].pos, by: credits[code].by, lic: credits[code].licence, src: credits[code].page } } : {}),
     sim: lookalikes(code),
     g: groups.map((g, i) => (g.codes.includes(code) ? i : -1)).filter((i) => i >= 0).sort((a, b) => groups[b].twins - groups[a].twins),
   };
@@ -236,6 +241,7 @@ for (const [a, list] of owners) {
   console.log(`shared spelling "${a}": ${list.map((c) => c.c).join(", ")} -> ${own.length === 1 ? "kept for " + own[0].c : "dropped"}`);
 }
 
+for (const code of Object.keys(footballers)) if (code[0] !== "_" && !order.includes(code)) throw new Error(`tools/footballers.json names a country that isn't in the list: ${code}`);
 for (const c of countries) {
   if (!fs.existsSync(path.join(root, "flags", c.c + ".svg"))) throw new Error(`No flag image for ${c.c}`);
   if (!c.w) console.warn(`no "why" for ${c.c}`);
@@ -252,6 +258,7 @@ const files = [
   ...fs.readdirSync(path.join(root, "fonts")).map((f) => "fonts/" + f),
   ...fs.readdirSync(path.join(root, "icons")).map((f) => "icons/" + f),
   ...countries.map((c) => `flags/${c.c}.svg`),
+  ...countries.filter((c) => c.fb).map((c) => `players/${c.c}.jpg`),
 ];
 const hash = crypto.createHash("sha256");
 const STAMP = /^\/\/ version: .*$/m;
