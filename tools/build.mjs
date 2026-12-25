@@ -253,6 +253,18 @@ for (const c of countries) if (!c.fb) console.warn(`no footballer for ${c.c} ${c
 // The photo credits, read by Settings when its list is opened: key -> [player, maker, licence, the photo's page].
 fs.writeFileSync(path.join(root, "data/credits.js"), "// Written by tools/build.mjs: don't edit by hand.\nexport default " +
   JSON.stringify(Object.fromEntries(Object.entries(credits).filter(([k]) => photo(k)).sort().map(([k, c]) => [k, [c.n, c.by, c.licence, c.page]]))).replace(/\],"/g, '],\n"') + ";\n");
+// Christmas Day: "Merry Christmas" in each country's language, and for some a line on Christmas there
+// (tools/xmas.json). country -> [language, the greeting, the same in Latin letters or "", the line or ""].
+// A language with no greeting that could be confirmed falls back to English.
+const xmas = read("tools/xmas.json");
+fs.writeFileSync(path.join(root, "data/xmas.js"), "// Written by tools/build.mjs: don't edit by hand.\nexport default " +
+  JSON.stringify(Object.fromEntries(countries.map((c) => {
+    const key = xmas.countries[c.c];
+    if (!xmas.langs[key]) throw new Error(`tools/xmas.json has no language for ${c.c}`);
+    const [lang, phrase, latin] = xmas.langs[key][1] ? xmas.langs[key] : xmas.langs.en;
+    return [c.c, [lang, phrase, latin || "", xmas.facts[c.c] || ""]];
+  }))).replace(/\],"/g, '],\n"') + ";\n");
+for (const code of [...Object.keys(xmas.countries), ...Object.keys(xmas.facts)]) if (!order.includes(code)) throw new Error(`tools/xmas.json names a country that isn't in the list: ${code}`);
 for (const c of countries) {
   if (!fs.existsSync(path.join(root, "flags", c.c + ".svg"))) throw new Error(`No flag image for ${c.c}`);
   if (!c.w) console.warn(`no "why" for ${c.c}`);
@@ -265,7 +277,7 @@ fs.writeFileSync(path.join(root, "data/data.js"),
 
 // Everything the page needs offline, and a version made from all of it.
 const files = [
-  "index.html", "style.css", "app.js", "core.js", "config.js", "data/data.js", "data/map.js", "data/credits.js", "vendor/ts-fsrs.js", "manifest.webmanifest",
+  "index.html", "style.css", "app.js", "core.js", "config.js", "data/data.js", "data/map.js", "data/credits.js", "data/xmas.js", "vendor/ts-fsrs.js", "manifest.webmanifest",
   ...fs.readdirSync(path.join(root, "fonts")).map((f) => "fonts/" + f),
   ...fs.readdirSync(path.join(root, "icons")).map((f) => "icons/" + f),
   ...countries.map((c) => `flags/${c.c}.svg`),

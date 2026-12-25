@@ -344,3 +344,62 @@ main > .legend { margin-top: -8px; }
   body.learning .groupnote { font-size: 0.875rem; line-height: 1.4; }
   body.learning #toast { bottom: 50%; }
 }
+
+/* ---- Christmas Day (html.xmas; app.js puts it on for 25 December) ----
+   Pine for the ink, berry for the marks, the signal yellow kept as gold. Lights along the top, snow over the
+   page (never over a question), a hat on the mark and on a flag that was got right, a gift tag on the map, and
+   a tree of the flags got right today. Everything here is under html.xmas or only made on the day. */
+html.xmas {
+  --paper: #edf2ef; --well: #edf2ef; --ink: #0f2e25; --muted: #536b61; --line: #cfdad4; --mark: #c2281f;
+}
+@media (prefers-color-scheme: dark) {
+  html.xmas { --paper: #08140f; --card: #11231b; --well: #1c3529; --ink: #edf3ee; --muted: #9bb0a4; --line: #274034; --mark: #ff7a6b; }
+}
+/* The progress bar is a candy cane. */
+html.xmas #meterfill { background: repeating-linear-gradient(-45deg, #d42a22 0 6px, #fff 6px 12px); }
+/* The lights: a wire in swags with four bulbs to a swag, in two sets that glow in turn. */
+#lights { position: absolute; z-index: 1; top: env(safe-area-inset-top); left: 0; right: 0; height: 22px; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='22'%3E%3Cpath d='M0 3Q24 11 48 3T96 3' fill='none' stroke='%235b7a69' stroke-width='1.2'/%3E%3C/svg%3E") repeat-x; }
+#lights::before, #lights::after { content: ""; position: absolute; inset: 0; }
+#lights::before { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='22'%3E%3Cg fill='%23e0342f'%3E%3Ccircle cx='12' cy='13' r='8' opacity='.2'/%3E%3Cellipse cx='12' cy='13' rx='3.2' ry='4.8'/%3E%3C/g%3E%3Cg fill='%232f9e5b'%3E%3Ccircle cx='60' cy='13' r='8' opacity='.2'/%3E%3Cellipse cx='60' cy='13' rx='3.2' ry='4.8'/%3E%3C/g%3E%3Cpath d='M10.5 5.5h3v3.2h-3zM58.5 5.5h3v3.2h-3z' fill='%235b7a69'/%3E%3C/svg%3E") repeat-x; }
+#lights::after { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='22'%3E%3Cg fill='%23f5c518'%3E%3Ccircle cx='36' cy='13' r='8' opacity='.2'/%3E%3Cellipse cx='36' cy='13' rx='3.2' ry='4.8'/%3E%3C/g%3E%3Cg fill='%233b8fe0'%3E%3Ccircle cx='84' cy='13' r='8' opacity='.2'/%3E%3Cellipse cx='84' cy='13' rx='3.2' ry='4.8'/%3E%3C/g%3E%3Cpath d='M34.5 5.5h3v3.2h-3zM82.5 5.5h3v3.2h-3z' fill='%235b7a69'/%3E%3C/svg%3E") repeat-x; }
+/* Snow: app.js gives each flake its place (--x), size (--s), time to fall (--t), head start (--w) and sway (--dx). */
+#snow { position: fixed; z-index: 4; inset: 0; overflow: hidden; pointer-events: none; }
+#snow i { position: absolute; top: -12px; left: var(--x); width: var(--s); height: var(--s); border-radius: 50%; background: #fff; box-shadow: 0 0 0 0.5px rgb(60 90 120 / 0.25), 0 1px 3px rgb(60 90 120 / 0.45); opacity: 0.9; }
+@media (prefers-color-scheme: dark) { #snow i { box-shadow: none; opacity: 0.75; } }
+html:not(.xmas) :is(#snow, #lights, .mark .hat), body.learning #snow { display: none; }
+body.learning:has(.card.rest) #snow { display: block; }   /* it snows again once the questions are over */
+@media (max-width: 599px) { body.learning #lights { display: none; } }   /* a phone's session has no top bar to hang them from */
+/* The hat. On the mark beside the name, and on the corner of a flag that was got right: it overhangs the flag by
+   no more than the stage's padding, so nothing clips it and the flag itself doesn't move. */
+.hat { position: absolute; left: -11px; top: -12px; width: 36px; height: 32px; transform: rotate(-14deg); pointer-events: none; filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.25)); }
+.hatted { position: relative; display: block; }
+html.xmas .mark { position: relative; }
+.mark .hat { left: -8px; top: -11px; width: 20px; height: 18px; filter: none; }
+/* The gift tag on the map: Merry Christmas in the country's language. Brown paper in both themes. */
+.xtag { position: absolute; z-index: 1; top: 10px; left: 10px; max-width: 62%; padding: 5px 10px 5px 24px; border-radius: 6px; background: #f6ecd4; color: #4a3413; font: 600 0.8125rem/1.3 var(--body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 2px 8px -3px rgb(0 0 0 / 0.45); transform: rotate(-2deg); transform-origin: 12px 50%; pointer-events: none; }
+.xtag::before { content: ""; position: absolute; left: 8px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: var(--well); box-shadow: 0 0 0 1.5px #c2281f; }
+/* The card's Christmas face: the greeting in its own script, then in Latin letters, then a line on Christmas there. */
+.xbox { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 14px 20px; text-align: center; }
+.xgreet { font: 800 clamp(1.25rem, 6vw, 1.75rem)/1.25 var(--display); letter-spacing: -0.01em; text-wrap: balance; }
+.xroman { color: var(--muted); font-size: 0.9375rem; font-style: italic; }
+.xfact { display: block; max-width: 46ch; margin-top: 8px; font-size: 0.9375rem; line-height: 1.45; text-wrap: pretty; }
+/* The tree: rows of round baubles under a star, sized to the box it is in. */
+.treebox { container-type: size; display: grid; place-items: center; width: 100%; height: 190px; }
+.xtree { --s: min(34px, calc((100cqh - 30px) / var(--rows))); display: flex; flex-direction: column; align-items: center; }
+.xstar { width: 24px; height: 23px; margin-bottom: -1px; background: var(--signal); clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+.xrow { display: flex; align-items: center; gap: calc(var(--s) * 0.08); height: var(--s); }
+.xb { width: calc(var(--s) * 0.92); height: calc(var(--s) * 0.92); border-radius: 50%; background: #1e7a4c center / cover no-repeat; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.2); }
+.xtrunk { width: calc(var(--s) * 0.5); height: 7px; border-radius: 0 0 2px 2px; background: #7a4a21; }
+.santa { font-size: 0.875rem; color: var(--muted); text-align: center; text-wrap: balance; }
+@media (prefers-reduced-motion: no-preference) {
+  #snow i { animation: snow var(--t) linear var(--w) infinite; will-change: transform; }
+  #lights::before, #lights::after { animation: glow 2.4s ease-in-out infinite; }
+  #lights::after { animation-delay: -1.2s; }
+  .hatted .hat { animation: hat 0.45s cubic-bezier(0.3, 1.4, 0.5, 1) 0.18s backwards; }
+  .xb.on { animation: bauble 0.3s cubic-bezier(0.3, 1.5, 0.5, 1) calc(var(--i) * 40ms) backwards; }
+  @keyframes snow { 50% { transform: translate3d(calc(var(--dx) * -0.6), calc(50vh + 12px), 0); } to { transform: translate3d(var(--dx), calc(100vh + 24px), 0); } }
+  @keyframes glow { 50% { opacity: 0.35; } }
+  @keyframes hat { from { opacity: 0; transform: translateY(-28px) rotate(-50deg); } }
+  @keyframes bauble { from { transform: scale(0); } }
+}
+@media (prefers-reduced-motion: reduce) { #snow { display: none !important; } }

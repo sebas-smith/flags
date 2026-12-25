@@ -42,6 +42,16 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
   card. The photos are not in the offline list: the service worker keeps each one the first time it is
   fetched (cache `players-v1`; rename it in `sw.js` if photos are replaced), and the page fetches the chosen
   set in the background when the setting is on. The card is our own design: real FIFA cards are EA's artwork.
+- **On Christmas Day the page dresses up** (25 December by the device's calendar; Seb, 25 Dec 2026: "fun and
+  cute and smart"). Pine, berry and gold, lights along the top, snow (never over a question), a candy-cane
+  progress bar, a hat on the mark. A flag that was got right wears a Santa hat. The map carries a gift tag with
+  "Merry Christmas" in the country's language, and the card's next face has it in its own script, with a line
+  on Christmas there for 45 countries (`tools/xmas.json`; the greetings and the lines were written from memory
+  and then checked against the web, 12 greetings and 14 lines corrected; Bhutan, the Maldives and the Marshall
+  Islands have English because no greeting could be confirmed). Every flag got right that day hangs on a tree,
+  shown when the session is done and on Today. Nothing is added to a question, and the lines don't name another
+  country (the test checks). `?xmas` on the address shows it on any day (`?test&xmas` to try it safely);
+  Settings can switch it off on the day.
 - **Nothing on the answer screen names a flag that still has a question to come today** (a review due later,
   the other way round starting today, a ten-minute repeat): not the "Don't confuse with" row, not the strip
   after a wrong pick, and the explanations don't name a look-alike's country. Before, a met flag was shown
@@ -83,6 +93,7 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
 | `sw.js`, `sw-assets.js` | Keeps the site on the device for offline use. The build writes `sw-assets.js` and the `// version:` line in `sw.js` |
 | `tools/content.json` | The look-alike groups, checked against the images (its one-line "tells" are no longer shown) |
 | `tools/why/*.json` | Why each flag looks the way it does, a region to a file |
+| `tools/xmas.json` | Christmas Day: "Merry Christmas" by language, each country's language, and lines on Christmas there. The build writes `data/xmas.js` |
 | `tools/footballers.json` | The best-known footballer of each country that has one, with position |
 | `tools/players.mjs` | Fetches their photos from Wikimedia Commons into `players/`, and the credits |
 | `tools/build.mjs` | Builds `data/data.js` and `sw-assets.js` |

@@ -2,6 +2,7 @@
 import { DB as REAL_DB } from "./config.js";
 import * as core from "./core.js";
 import world from "./data/map.js";
+import xmas from "./data/xmas.js";
 const { countries, groups, byCode, cid, parts } = core;
 
 // ---- Progress, kept on this device (and in the database, see "Two devices" below) ----
@@ -52,6 +53,78 @@ function keepPhotos() {
   for (let n = 0; n < 3; n++) next();
 }
 (window.requestIdleCallback || setTimeout)(keepPhotos, { timeout: 4000 });
+
+// ---- Christmas Day ----
+// On 25 December (by this device's calendar) the page dresses up (Seb, 25 Dec 2026: "fun and cute and smart"):
+// pine, berry and gold for the colours, lights along the top, snow, a hat on the mark. Then the parts that
+// belong to this site and no other: a flag that was got right gets a Santa hat; the map carries a gift tag with
+// "Merry Christmas" in the country's language, and a tap on the card shows it in its own script, with a line
+// on Christmas there for the countries that have one (tools/xmas.json, checked against the web); and every
+// flag got right today is hung on a tree, which is shown when the day's session is done.
+// Nothing is added to a question: the hat, the tag and the tree only ever show a flag that has been answered.
+// ?xmas on the address shows it on any other day; Settings can switch it off on the day (kept in `show`).
+const XMAS = new URLSearchParams(location.search).has("xmas");
+function xmasDay() { const d = new Date(); return d.getMonth() === 11 && d.getDate() === 25; }
+const festive = () => show.xmas !== false && (XMAS || xmasDay());
+const HAT = '<svg class="hat" viewBox="0 0 40 36" aria-hidden="true"><path d="M6 27C7 13 17 3 27 4c6 1 9 7 8 13-2-4-6-5-9-3 3 5 4 9 4 13z" fill="#d42a22"/><path d="M26 14c3 5 4 9 4 13h-6c0-5 0-9 2-13z" fill="#b01e18"/><rect x="2.5" y="24.5" width="31" height="9" rx="4.5" fill="#fff" stroke="#d3dde6"/><circle cx="35" cy="18.5" r="4.5" fill="#fff" stroke="#d3dde6"/></svg>';
+// The tree: the flags got right today (each country once), kept on the device so a reload doesn't strip it.
+const TREE = KEY + "-tree";
+let tree = [];
+try {
+  const t = JSON.parse(localStorage.getItem(TREE));
+  if (t && t.y === new Date().getFullYear() && Array.isArray(t.codes)) tree = t.codes.filter((code) => byCode.has(code));
+} catch {}
+function hang(code) {
+  if (!festive() || tree.includes(code)) return;
+  tree.push(code);
+  try { localStorage.setItem(TREE, JSON.stringify({ y: new Date().getFullYear(), codes: tree })); } catch {}
+}
+// A triangle of baubles under a star: a flag on each bauble that has been earned, plain pine on the rest. The
+// tree grows a row when it is full. Which bauble a flag hangs on is fixed for a tree of a given size, and
+// scattered, so the flags are spread over the tree and stay put as more are added.
+function xmasTree() {
+  const codes = tree.slice(-36);
+  let rows = 5;
+  while ((rows * (rows + 1)) / 2 < codes.length) rows++;
+  const slots = (rows * (rows + 1)) / 2;
+  const spread = [...Array(slots).keys()].sort((a, b) => (Math.imul(a + 1, 2654435761) >>> 0) - (Math.imul(b + 1, 2654435761) >>> 0));
+  const at = new Map(codes.map((code, i) => [spread[i], [code, i]]));
+  const box = el("span", "xtree", el("span", "xstar"));
+  box.style.setProperty("--rows", rows);
+  box.setAttribute("role", "img");
+  box.setAttribute("aria-label", `A Christmas tree hung with the ${plural(codes.length, "flag")} you got right today`);
+  for (let r = 1, n = 0; r <= rows; r++) {
+    const row = el("span", "xrow");
+    for (let k = 0; k < r; k++, n++) {
+      const b = el("i", "xb");
+      if (at.has(n)) { b.classList.add("on"); b.style.backgroundImage = `url(flags/${at.get(n)[0]}.svg)`; b.style.setProperty("--i", at.get(n)[1]); }
+      row.append(b);
+    }
+    box.append(row);
+  }
+  box.append(el("span", "xtrunk"));
+  return box;
+}
+// Puts the page's Christmas clothes on or off: called on every draw, so it follows the clock and the setting.
+function dress() {
+  const on = festive();
+  document.documentElement.classList.toggle("xmas", on);
+  for (const m of document.querySelectorAll('meta[name="theme-color"]')) {
+    m.dataset.plain ||= m.content;
+    m.content = !on ? m.dataset.plain : m.media.includes("dark") ? "#08140f" : "#edf2ef";
+  }
+  if (!on || $("snow")) return;
+  const snow = el("div"), lights = el("div");
+  snow.id = "snow"; lights.id = "lights";
+  snow.setAttribute("aria-hidden", "true"); lights.setAttribute("aria-hidden", "true");
+  for (let i = 0; i < 26; i++) {   // each flake has its own place, size, speed and sway; style.css does the falling
+    const f = el("i"), r = Math.random;
+    f.style.cssText = `--x:${(r() * 100).toFixed(1)}%;--s:${(4 + r() * 5).toFixed(1)}px;--t:${(9 + r() * 10).toFixed(1)}s;--w:-${(r() * 19).toFixed(1)}s;--dx:${(r() * 80 - 40).toFixed(0)}px`;
+    snow.append(f);
+  }
+  document.body.append(lights, snow);
+  document.querySelector(".mark").insertAdjacentHTML("beforeend", HAT);
+}
 
 // ---- Small helpers ----
 const $ = (id) => document.getElementById(id);
@@ -112,6 +185,7 @@ function route() {
   window.scrollTo(0, 0);
 }
 function render() {
+  dress();
   document.body.classList.toggle("learning", view === "learn");
   for (const a of $("nav").children) a.classList.toggle("on", a.hash === "#" + view);
   const main = $("main");
@@ -133,25 +207,25 @@ function focusMain() {
 // ---- Today ----
 function viewToday() {
   const now = Date.now(), q = core.today(store, now), sum = core.summary(store, now), days = core.streak(store, now);
-  const out = [];
+  const out = [], jolly = festive(), eyebrow = () => el("p", "eyebrow", jolly ? "Christmas Day" : "Today");
   const hero = el("section", "hero");
   if (q.left) {
     const bits = [
       q.learning.length + q.reviews.length && plural(q.learning.length + q.reviews.length, "review"),
-      q.fresh.length && plural(q.fresh.length, "new flag"),
+      q.fresh.length && (jolly ? plural(q.fresh.length, "new flag to unwrap", "new flags to unwrap") : plural(q.fresh.length, "new flag")),
       q.reverse.length && `${q.reverse.length} new the other way round`,
     ].filter(Boolean);
     if (bits.length === 1) bits[0] = bits[0].replace(/^\d+ /, "");   // the big number already says how many
-    hero.append(el("p", "eyebrow", "Today"), el("p", "count", String(q.left)), el("p", "lede", bits.join(", ")),
+    hero.append(eyebrow(), el("p", "count", String(q.left)), el("p", "lede", bits.join(", ")),
       link("btn primary", sum.started ? "Start" : "Learn the first flags", "#learn"));
   } else if (q.later.length) {
-    hero.append(el("p", "eyebrow", "Today"), el("p", "count small", "Nearly done"),
+    hero.append(eyebrow(), el("p", "count small", "Nearly done"),
       el("p", "lede", `${plural(q.later.length, "flag")} you met or missed today ${q.later.length === 1 ? "comes" : "come"} back in ${span(q.later[0][1] - now)}.`),
       link("btn primary", "Do them now", "#learn"));
   } else {
     const next = Math.min(...Object.values(store.cards).map((r) => r.d));
-    hero.append(el("p", "eyebrow", "Today"), el("p", "count small", "Done for today"),
-      el("p", "lede", sum.started < countries.length || Number.isFinite(next) ? "Next reviews tomorrow." : ""));
+    hero.append(eyebrow(), jolly && tree.length ? el("div", "treebox", xmasTree()) : null, el("p", "count small", jolly ? "All wrapped up" : "Done for today"),
+      el("p", "lede", (jolly && tree.length ? `${plural(tree.length, "flag")} on the tree: each one you got right today. ` : "") + (sum.started < countries.length || Number.isFinite(next) ? "Next reviews tomorrow." : "")));
     if (sum.started < countries.length) hero.append(button("btn", "Learn 5 more flags", () => { more(5); location.hash = "#learn"; }));
   }
   out.push(hero);
@@ -161,6 +235,11 @@ function viewToday() {
     tile(`${sum.started}`, `of ${countries.length} flags met`),
     tile(`${sum.both}`, "known both ways"));
   out.push(stats);
+  if (jolly) {
+    // Santa has been to all of them; how many would this learner know? (Flag to name, learnt.)
+    const known = sum.f.young + sum.f.mature, all = countries.length;
+    out.push(el("p", "santa", `Santa called at all ${all} countries last night. ` + (known >= all ? "You know every one of their flags." : known ? `You would know the flag of ${known} of them.` : "Their flags are yours to learn.")));
+  }
 
   if (!sum.started) {
     out.push(el("section", "note",
@@ -232,10 +311,12 @@ function viewRest(now) {
   } else {
     const day = store.days[core.dayKey(now)], back = link("btn primary", "Back to Today", "#today");
     back.dataset.focus = "";
-    const done = strip("good", "Done for today");
+    const hung = festive() && tree.length > 0;   // Christmas Day: the flags got right today, on a tree
+    const done = strip("good", festive() ? "All wrapped up" : "Done for today");
     done.insertAdjacentHTML("afterbegin", TICK);
-    box.append(done, body(stage(el("p", "bignum", day?.n ? `${day.c} of ${day.n}` : "0")),
-      el("p", "tell", day?.n ? "right today. Come back tomorrow for the next ones." : "Nothing is due.")), foot(back));
+    box.append(done, body(stage(hung ? xmasTree() : el("p", "bignum", day?.n ? `${day.c} of ${day.n}` : "0")),
+      el("p", "tell", hung ? `${day?.n ? `${day.c} of ${day.n} right today` : "Nothing is due"}, and ${plural(tree.length, "flag")} on the tree. Come back tomorrow for the next ones.`
+        : day?.n ? "right today. Come back tomorrow for the next ones." : "Nothing is due.")), foot(back));
   }
   return [box];
 }
@@ -257,7 +338,7 @@ function askName(cur) {
     mark(cur, v.ok, { other: v.other, spelt: v.spelt, typed: input.value.trim() });
   };
   form.append(
-    strip("", cur.fresh ? "New flag: have a guess" : "Which country?"),
+    strip("", !cur.fresh ? "Which country?" : festive() ? "A new flag to unwrap: have a guess" : "New flag: have a guess"),
     body(stage(flag(cur.code, 200))),
     foot(hint, input, pair(button("btn", "Don't know", () => mark(cur, false, { typed: "" })), el("button", "btn primary", "Check"))));
   return form;
@@ -288,6 +369,7 @@ function mark(cur, ok, extra) {
   const now = Date.now();
   cur.keep = $("main").querySelector(".stage")?.getBoundingClientRect().height;   // so the answer's stage is the same size
   Object.assign(cur, extra, { ok, phase: "done", before: core.answer(store, cur.id, ok, now), at: now });
+  if (ok) hang(cur.code);
   session.done = (session.done || 0) + 1;
   save(); pushSoon();
   render();
@@ -552,7 +634,17 @@ function infoCard(c, state, alike = [], said, live) {
     faces.push([el("span", "face player", el("span", "pcard" + (p.legend ? " legend" : ""), pic, el("span", "pside", el("b", "povr", String(p.ovr)), el("span", "ppos", p.pos), flag), el("span", "pname", p.n))),
       `${p.n}, ${c.n}'s best-known ${p.legend ? "footballer of the past" : "footballer"}. Rated ${p.ovr}.`]);
   }
-  faces.push([el("span", "face front", miniMap(c, live), el("span", "facts", fact("Capital", c.cap), fact("Region", c.s))), `Map, capital and region of ${c.n}.`]);
+  // Christmas Day: x is [language, "Merry Christmas" in it, the same in Latin letters or "", a line on Christmas there or ""].
+  // The map carries it as a gift tag. The next face has it in its own script with the line, for a country that
+  // has either; for the rest the tag has said it all.
+  const x = festive() && xmas[c.c];
+  faces.push([el("span", "face front", miniMap(c, live), x && el("span", "xtag", x[2] || x[1]), el("span", "facts", fact("Capital", c.cap), fact("Region", c.s))), `Map, capital and region of ${c.n}.`]);
+  if (x && (x[2] || x[3])) {
+    const greet = el("b", "xgreet", x[1]);
+    greet.dir = "auto";
+    faces.push([el("span", "face back xface", el("span", "xbox", el("span", "eyebrow", `Merry Christmas in ${x[0]}`), greet, x[2] && el("span", "xroman", x[2]), x[3] && el("span", "xfact", x[3]))),
+      `Merry Christmas in ${x[0]}: ${x[2] || x[1]}. ${x[3]}`]);
+  }
   if (c.w || alike.length) {
     const back = el("span", "face back", el("span", "whybox", el("span", "why", c.w || "")));
     if (alike.length) back.append(el("span", "alikebox", el("span", "eyebrow", "Don't confuse with"), alikeRow(alike, null, said, "span")));
@@ -623,7 +715,11 @@ function feedback(cur, now) {
   const alike = [...new Set([said, ...c.sim])].filter((code) => code && (code === said || met(code))).slice(0, 4);
   // Whatever this screen names besides the answer is kept off the next card.
   cur.shown = alike;
-  const flagStage = stage(flag(c.c, 200, c.n));
+  // Christmas Day: a flag that was got right wears a Santa hat. It hangs off the corner, on a wrapper the flag's
+  // own size, so the flag is where and as big as it was.
+  const shown = flag(c.c, 200, c.n), hatted = cur.ok && festive() && el("span", "hatted", shown);
+  if (hatted) hatted.insertAdjacentHTML("beforeend", HAT);
+  const flagStage = stage(hatted || shown);
   if (cur.keep) flagStage.style.setProperty("--keep", cur.keep + "px");
   out.append(verdict, body(flagStage, el("h1", "name", c.n), infoCard(c, cur, alike, said, true)));
 
@@ -632,6 +728,7 @@ function feedback(cur, now) {
   if (!cur.ok && cur.dir === "f" && cur.typed && !cur.other) out.append(foot(pair(button("btn", "I knew it", () => {
     core.undo(store, cur.id, cur.before, cur.at);
     Object.assign(cur, { ok: true, other: undefined, before: core.answer(store, cur.id, true, cur.at) });
+    hang(cur.code);
     // Stamped now, not at the first answer: the wrong answer may already be in the database with that time,
     // and only a later one replaces it there and on the other device.
     store.cards[cur.id].t = store.days[core.dayKey(cur.at)].t = Date.now();
@@ -783,7 +880,12 @@ function viewSettings() {
     const l = el("label", null, label); l.htmlFor = id;
     return el("div", "field", l, s);
   };
-  const setShow = (v) => { show.footballer = v || false; try { localStorage.setItem(SHOW, JSON.stringify(show)); } catch {} keepPhotos(); render(); };
+  const keepShow = () => { try { localStorage.setItem(SHOW, JSON.stringify(show)); } catch {} };
+  const setShow = (v) => { show.footballer = v || false; keepShow(); keepPhotos(); render(); };
+  // Only on the day itself (or with ?xmas): the way to have the plain page back.
+  if (XMAS || xmasDay()) out.push(el("section", "set", el("h2", null, "Christmas Day"),
+    pick("xmastheme", "Christmas theme", [["on", "On"], ["", "Off"]], show.xmas === false ? "" : "on", (v) => { show.xmas = !!v; keepShow(); render(); }),
+    el("p", "help", "For today only: lights, snow, a hat for every flag you get right, Merry Christmas in each country's language on its map, and a tree hung with the flags you get right.")));
   const have = (kind) => countries.filter((c) => c.fb?.[kind]).length;
   out.push(el("section", "set", el("h2", null, "After an answer"),
     pick("footballer", "Famous footballer", [["", "Off"], ["on", "On"]], show.footballer ? "on" : "", (v) => setShow(v && "now")),
@@ -829,7 +931,7 @@ function viewSettings() {
   out.push(TEST
     ? el("section", "set", el("h2", null, "Test mode"),
       el("p", "help", "You are in test mode. Every flag is on offer with no daily limit, and nothing you do here touches your real progress or is synced."),
-      el("div", "row", button("btn", "Start the test again", () => { localStorage.removeItem(KEY); location.reload(); }), button("btn primary", "Leave test mode", () => { location.href = location.pathname; })))
+      el("div", "row", button("btn", "Start the test again", () => { localStorage.removeItem(KEY); localStorage.removeItem(TREE); location.reload(); }), button("btn primary", "Leave test mode", () => { location.href = location.pathname; })))
     : el("section", "set", el("h2", null, "Test mode"),
       el("p", "help", "A separate, throwaway copy for trying things out: every flag on offer, no daily limit, and your real progress is left alone."),
       el("div", "row", button("btn", "Open test mode", () => { location.href = location.pathname + "?test"; }))));
@@ -864,6 +966,7 @@ function exportFile() {
 async function eraseAll() {
   const old = store.code;
   store = { ...blank(), code: newCode() };
+  tree = []; localStorage.removeItem(TREE);
   save(); confirmErase = false;
   if (DB) fetch(`${DB}/v1/${old}.json`, { method: "DELETE" }).catch(() => {});
   render(); toast("Progress erased.");

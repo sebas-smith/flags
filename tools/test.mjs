@@ -128,4 +128,16 @@ for (const c of core.countries) {
   const o = core.choices(c.c);
   assert.equal(o.length, 6); assert.equal(new Set(o).size, 6); assert.ok(o.includes(c.c));
 }
+// ---- Christmas Day ----
+// Every country has a greeting, and a line on Christmas somewhere never names another of the 197: the answer
+// screen must not name a flag that may still be asked today.
+{
+  const xmas = (await import("../data/xmas.js")).default;
+  for (const c of core.countries) {
+    const x = xmas[c.c];
+    assert.ok(x && x[0] && x[1], `no Christmas greeting for ${c.c}`);
+    assert.ok(x[3].length <= 240, `the Christmas line for ${c.c} is too long for the card`);
+    for (const o of core.countries) if (o !== c) assert.ok(!new RegExp(`\\b${o.n}\\b`).test(x[3]), `the Christmas line for ${c.c} names ${o.n}`);
+  }
+}
 console.log("all passed");
