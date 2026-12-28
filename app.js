@@ -394,7 +394,7 @@ function askFlag(cur) {
     return el("div", "ask",
       strip("", cur.fresh ? "New this way round: picture its flag" : "Picture its flag"),
       body(stage(el("h1", "name", name)), el("p", "hint", "Get it clear in your head first, then look.")),
-      foot(pair(button("btn", "Don't know", () => mark(cur, false, {})), show)));
+      foot(show));
   }
   const grid = el("div", "choices");
   cur.options.forEach((code, i) => {

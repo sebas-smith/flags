@@ -73,6 +73,8 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
   the Dominican Republic, Bolivia, Paraguay, and in Arabic letters Afghanistan, Egypt and Brunei. Mottoes that don't name the country stay.
 - **Nothing on the answer's card is ever cut off**: when the explanation and the look-alikes don't both fit, the
   look-alikes get a side of their own, and a very long explanation comes down a size (Seb, 28 Dec 2026).
+- **"Picture its flag" has one button**, Show the flags. A "Don't know" beside it was easy to hit by accident and marked a
+  miss before any flags had been seen (Seb, 28 Dec 2026).
 - **"I knew it" can be undone** until Next is pressed: Undo takes its place and puts the miss back as it was.
 - **Map: a region at a time**, with every flag by its country and a line to it. The flags are placed by hand
   (`tools/atlas/<region>.json`), because rows worked out by a program ignored the geography: they follow the shape of
