@@ -304,7 +304,7 @@ function viewToday() {
       link("btn primary", "Do them now", "#learn"));
   } else {
     const next = Math.min(...Object.values(store.cards).map((r) => r.d));
-    hero.append(eyebrow(), jolly && tree.length ? el("div", "treebox", xmasTree()) : null, el("p", "count small", jolly ? "All wrapped up" : "Done for today"),
+    hero.append(eyebrow(), ...(jolly && tree.length ? [el("div", "treebox", xmasTree())] : []), el("p", "count small", jolly ? "All wrapped up" : "Done for today"),
       el("p", "lede", (jolly && tree.length ? `${plural(tree.length, "flag")} on the tree: each one you got right today. ` : "") + (sum.started < countries.length || Number.isFinite(next) ? "Next reviews tomorrow." : "")));
     if (sum.started < countries.length) hero.append(button("btn", "Learn 5 more flags", () => { more(5); location.hash = "#learn"; }));
   }
