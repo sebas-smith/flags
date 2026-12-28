@@ -300,6 +300,8 @@ function more(n) {
 // the flag being asked for), the working area, and two equal buttons with the main one on the right.
 const TICK = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/></svg>';
 const stage = (...kids) => el("div", "stage", kids);
+// The stage told its flag's shape, so style.css can stand every flag at the same place in it.
+const shaped = (box, code) => { box.style.setProperty("--ar", byCode.get(code).ar); return box; };
 const strip = (cls, text) => el("p", "strip " + cls, text);
 const pair = (...kids) => el("div", "pair", kids);
 // A card is three parts: the strip, the body (which gives up height first, and scrolls only if it must) and
@@ -378,7 +380,7 @@ function askName(cur) {
   };
   form.append(
     top,
-    body(stage(questionFlag(cur.code, 400))),
+    body(shaped(stage(questionFlag(cur.code, 400)), cur.code)),
     foot(el("div", "answerrow", input, go)));
   return form;
 }
@@ -696,14 +698,30 @@ function infoCard(c, state, alike = [], said, live) {
   if (c.w || alike.length) {
     const back = el("span", "face back", el("span", "whybox", el("span", "why", c.w || "")));
     if (alike.length) back.append(el("span", "alikebox", el("span", "eyebrow", "Don't confuse with"), alikeRow(alike, null, said, "span")));
+    back.roomy = () => split(back);
     faces.push([back, `Why ${c.n}'s flag looks the way it does. ${c.w || ""}${alike.length ? ` Don't confuse with ${alike.map((code) => byCode.get(code).n).join(", ")}.` : ""}`]);
   }
   if (faces.length < 2) return el("div", "infocard", faces[0][0]);
   const card = button("infocard", null, () => turn((state.face || 0) + 1));
   card.append(...faces.map((f) => f[0]));
+  // Nothing on the card is ever cut off or left to be scrolled for. When a long explanation and its look-alikes
+  // don't both fit (it depends on the phone), the look-alikes get a side of their own, straight after it; and if the
+  // explanation is still too long by itself, its type comes down a size. (Seb, 28 Dec 2026: the names were cut)
+  function split(back) {
+    const over = () => back.scrollHeight > back.clientHeight, box = back.querySelector(".alikebox");
+    if (!over()) return;
+    if (box && back.querySelector(".why").textContent) {
+      const own = el("span", "face back", box);
+      own.hidden = true;
+      back.after(own);
+      faces.splice(faces.findIndex((f) => f[0] === back) + 1, 0, [own, box.innerText]);
+    }
+    if (over()) back.classList.add("tight");
+  }
   function turn(n) {
     state.face = n % faces.length;
     faces.forEach((f, k) => { f[0].hidden = k !== state.face; });
+    faces[state.face][0].roomy?.();
     card.setAttribute("aria-label", `${faces[state.face][1]} Press for more.`);
     // The keyboard stays on Next, so Enter still moves on.
     focusMain();
@@ -804,8 +822,7 @@ function feedback(cur, now) {
   // own size, so the flag is where and as big as it was.
   const shown = flag(c.c, 400, c.n), hatted = cur.ok && festive() && el("span", "hatted", shown);
   if (hatted) hatted.insertAdjacentHTML("beforeend", HAT);
-  const top = stage(hatted || shown);
-  top.style.setProperty("--ar", c.ar);   // so the name comes the same distance under every flag, tall or shallow
+  const top = shaped(stage(hatted || shown), c.c);
   out.append(verdict, body(top, el("h1", "name", c.n), hintLine(c.c), infoCard(c, cur, alike, said, true)));
 
   const next = button("btn primary", "Next", () => { session.last = cur.id; session.avoid = new Set(cur.shown); session.cur = null; fit(); render(); });

@@ -71,6 +71,8 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
 - **A country's name written on its flag is scrambled in a question**: random letters in the places of the real ones,
   new each time, and the real flag in the answer (Seb, 28 Dec 2026). Nine have it: El Salvador, Nicaragua, Costa Rica,
   the Dominican Republic, Bolivia, Paraguay, and in Arabic letters Afghanistan, Egypt and Brunei. Mottoes that don't name the country stay.
+- **Nothing on the answer's card is ever cut off**: when the explanation and the look-alikes don't both fit, the
+  look-alikes get a side of their own, and a very long explanation comes down a size (Seb, 28 Dec 2026).
 - **"I knew it" can be undone** until Next is pressed: Undo takes its place and puts the miss back as it was.
 - **Map: a region at a time**, its land in the middle and every flag round it with its name and a line to its place
   (Seb, 28 Dec 2026). Where the flags go is worked out ahead by `node tools/atlas.mjs` (a few minutes), so that no

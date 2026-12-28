@@ -154,12 +154,20 @@ button.infocard:has(.map.live:active) { transform: none; }   /* a finger on the 
 .fact span { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .fact b { font-size: 1.0625rem; font-weight: 600; overflow-wrap: anywhere; }
 .back { display: flex; flex-direction: column; height: 100%; overflow-y: auto; scrollbar-width: none; }
-.whybox { flex: 1 0 auto; display: grid; place-items: center; padding: 14px 20px; }
-.back .alikebox { flex: none; padding: 10px 12px 8px; border-top: 1px solid var(--line); }
-.back .eyebrow { display: block; }
-.back .alikeitem { padding: 6px 2px; }
+.whybox { flex: 1 0 auto; display: grid; align-items: center; padding: 12px 16px; }
+/* Everything on the card starts at the same left edge, 16 in: the facts, the explanation, the look-alikes. */
+.back .alikebox { flex: none; padding: 12px 16px; border-top: 1px solid var(--line); }
+.back .alikebox:only-child { flex: 1; border: 0; display: flex; flex-direction: column; }
+.back .alikebox:only-child .alike { flex: 1; align-content: center; }
+.back .eyebrow { display: block; margin-bottom: 8px; font-size: 0.75rem; line-height: 1.25; text-align: start; }
+.back .alike { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0; }
+.back .alikeitem { width: auto; padding: 0; gap: 6px; font-size: 0.75rem; line-height: 1.2; }
+.back .fbox { height: 40px; }
+.back .fbox .flag { width: min(100%, calc(40px * var(--ar))); }
 .back .alikeitem:not(.wrong) { background: none; }
-.why { display: block; max-width: 44ch; font-size: 1.0625rem; line-height: 1.5; text-align: start; text-wrap: pretty; }
+.why { display: block; max-width: 44ch; font-size: 1rem; line-height: 1.45; text-align: start; text-wrap: pretty; }
+.tight .why { font-size: 0.875rem; line-height: 1.35; }
+.tight .whybox { padding: 8px 12px; }
 /* The strip across the top of a card. */
 .strip { display: flex; align-items: center; justify-content: center; gap: 8px; height: 48px; margin: calc(-1 * var(--pad)) calc(-1 * var(--pad)) 0; padding: 0 var(--pad); border-bottom: 1px solid var(--line); font-size: 0.875rem; font-weight: 600; letter-spacing: 0.02em; color: var(--muted); text-align: center; }
 .strip.good { background: var(--good-bg); color: var(--good); border-color: transparent; font-size: 1rem; }
@@ -190,7 +198,7 @@ main > .syncline { font-size: 0.8125rem; color: var(--muted); text-align: center
 .strip.says { color: var(--ink); white-space: normal; line-height: 1.2; text-wrap: balance; }
 /* What to remember a flag by: a plain line or two under its name, with the pencil after the last word. */
 .hintline { flex: none; display: block; align-self: center; max-width: 44ch; min-height: 44px; margin-top: -6px; padding: 0 8px; border: 0; background: none; text-align: center; cursor: pointer; }
-.hinttext { display: block; color: var(--muted); font-size: 1rem; line-height: 1.35; text-wrap: balance; overflow-wrap: anywhere; }
+.hinttext { display: block; color: var(--muted); font-size: 0.9375rem; line-height: 1.35; text-wrap: balance; overflow-wrap: anywhere; }
 .hintend { white-space: nowrap; }
 .hintend svg { display: inline-block; margin-left: 7px; vertical-align: -1px; opacity: 0.7; }
 .hintline.own .hinttext { color: var(--ink); }
@@ -211,7 +219,7 @@ textarea:focus-visible { border-color: var(--ink); outline-offset: 0; }
 .choices { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
 @media (min-width: 480px) { .choices { grid-template-columns: repeat(3, 1fr); } }
 .choice { container-type: size; position: relative; display: grid; place-items: center; height: 112px; padding: 16px; border-radius: var(--r); border: 1.5px solid transparent; background: var(--well); cursor: pointer; transition: transform 0.08s, border-color 0.15s; }
-.choice:hover { border-color: var(--ink); }
+@media (hover: hover) { .choice:hover { border-color: var(--ink); } }   /* not on a phone: the last tap's place kept a border, which looked like a clue */
 .choice:active { transform: scale(0.97); }
 .choice kbd { position: absolute; left: 8px; top: 6px; font: 600 0.75rem var(--body); color: var(--muted); }
 @media (hover: none) { .choice kbd { display: none; } }
@@ -354,8 +362,11 @@ main > .legend { margin-top: -8px; }
      in an answer, with the keyboard up or down. */
   body.learning .body > .stage { flex: none; height: var(--stage, 220px); padding: 0; }
   body.learning .stage .flag { width: min(100cqw, calc(min(100cqh, var(--tall, 220px)) * var(--ar))); }
-  /* In an answer it stops at the flag's bottom edge: the flag is just where it was, and the name follows it closely. */
-  body.learning .feedback .body > .stage { height: calc((var(--stage, 220px) + min(var(--stage, 220px), var(--tall, 220px), (100vw - 32px) / var(--ar))) / 2); margin-bottom: 6px; place-items: end center; }
+  /* A flag stands a little above the middle of its space (3 parts over it, 7 under), where the eye takes the middle to
+     be. In an answer the space stops at its bottom edge: the flag is just where it was, and the name follows it closely. */
+  body.learning .stage[style] { --high: min(var(--stage, 220px), var(--tall, 220px), (100vw - 32px) / var(--ar)); --over: calc((var(--stage, 220px) - var(--high)) * 0.3); align-items: start; }
+  body.learning .stage[style] > * { margin-top: var(--over); }
+  body.learning .feedback .body > .stage { height: calc(var(--over) + var(--high)); margin-bottom: 6px; }
   /* Typing a country: everything runs from the top down, with the box and buttons straight under the flag. That
      comes to less than what the keyboard leaves, so nothing has to give way to it or wait to hear about it. The
      flag only shrinks if there really is no room (a keyboard taller than any known). */
@@ -363,12 +374,15 @@ main > .legend { margin-top: -8px; }
   body.learning .typed .body > .stage { flex: 0 1 var(--stage, 220px); min-height: 56px; }
   /* The card takes whatever height is left over, so the screen is filled and never cramped. */
   body.learning .body > .infocard { flex: 1 1000 220px; min-height: 150px; }
-  body.learning .ask .body:has(.choices), body.learning .rest .body { justify-content: center; }   /* a question's stage sits at the top, where the answer's will be */
+  body.learning .rest .body, body.learning .ask .body:has(> .hint) { justify-content: center; }
+  body.learning .ask .stage:has(> .name) { height: auto; container-type: normal; }   /* the name and what to do with it stand together */
+  /* Picking a flag: the choices are at the bottom, near the thumb, and the name stands in the space over them, by its
+     question. */
+  body.learning .body:has(> .choices) > .name { margin: auto 0; padding: 8px 0; }
   body.learning .foot { flex: none; }
-  body.learning .body > .choices { flex: 0 1 auto; min-height: 252px; grid-template-rows: repeat(3, minmax(76px, 148px)); }
+  body.learning .body > .choices { flex: 0 1 560px; min-height: 252px; grid-template-rows: repeat(3, minmax(76px, 1fr)); }
   body.learning .choice { height: auto; padding: 12px; }
   body.learning .name { font-size: clamp(1.5rem, 7vw, 2rem); }
-  body.learning .alikeitem { padding: 8px 2px; font-size: 0.75rem; gap: 6px; }
   body.learning .body { scrollbar-width: none; }
   body.learning .hint { margin: 0; }
   body.learning .groupnote { font-size: 0.875rem; line-height: 1.4; }
