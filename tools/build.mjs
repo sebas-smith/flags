@@ -3,6 +3,7 @@
 //   tools/content.json   look-alike groups, checked against the flag images (its one-line "tells" of what is on
 //                        each flag are no longer shown: Seb, 21 Dec 2026, "I can see that")
 //   tools/why/*.json     why each flag looks the way it does, shown from the (i) button
+//   tools/hints.json     what to remember each flag by, a line each
 //   flags/<cc>.svg       the flag images (flagcdn.com), at their true proportions
 //   raw/world-50m.json   the world's outlines (world-atlas 2.0.2 countries-50m.json, from Natural Earth), for the locator map
 // Writes data/data.js (the countries in the order they are taught, and the groups), data/map.js (the outlines)
@@ -66,6 +67,7 @@ function card(code) {
   for (const [kind, key] of [["now", code], ["legend", code + "-l"]]) if (both?.[kind]) out[kind] = { n: both[kind].n, pos: both[kind].pos, ovr: both[kind].ovr, img: photo(key) };
   return Object.keys(out).length ? out : null;
 }
+const hints = read("tools/hints.json");   // what to remember each flag by: code -> one line
 const why = {};
 const whyDir = path.join(root, "tools/why");
 for (const f of fs.existsSync(whyDir) ? fs.readdirSync(whyDir).filter((f) => f.endsWith(".json")) : []) Object.assign(why, read("tools/why/" + f));
@@ -231,7 +233,7 @@ const countries = order.map((code) => {
   return {
     c: code, n: name, r: c.region, s: c.subregion, ar: ratio(code), cap: (c.capital || [])[0] || "", mv: mapView(c),
     a: [...new Set(names.map(norm).filter((a) => a && !(NOT[CC] || []).includes(a)))],
-    w: why[code] || "",
+    w: why[code] || "", h: hints[code] || "",
     ...(card(code) ? { fb: card(code) } : {}),
     sim: lookalikes(code),
     g: groups.map((g, i) => (g.codes.includes(code) ? i : -1)).filter((i) => i >= 0).sort((a, b) => groups[b].twins - groups[a].twins),
@@ -268,6 +270,7 @@ for (const code of [...Object.keys(xmas.countries), ...Object.keys(xmas.facts)])
 for (const c of countries) {
   if (!fs.existsSync(path.join(root, "flags", c.c + ".svg"))) throw new Error(`No flag image for ${c.c}`);
   if (!c.w) console.warn(`no "why" for ${c.c}`);
+  if (!c.h) throw new Error(`No hint for ${c.c}`);
 }
 
 fs.mkdirSync(path.join(root, "data"), { recursive: true });
@@ -277,7 +280,7 @@ fs.writeFileSync(path.join(root, "data/data.js"),
 
 // Everything the page needs offline, and a version made from all of it.
 const files = [
-  "index.html", "style.css", "app.js", "core.js", "config.js", "data/data.js", "data/map.js", "data/credits.js", "data/xmas.js", "vendor/ts-fsrs.js", "manifest.webmanifest",
+  "index.html", "style.css", "app.js", "core.js", "atlas.js", "config.js", "data/data.js", "data/map.js", "data/credits.js", "data/xmas.js", "vendor/ts-fsrs.js", "manifest.webmanifest",
   ...fs.readdirSync(path.join(root, "fonts")).map((f) => "fonts/" + f),
   ...fs.readdirSync(path.join(root, "icons")).map((f) => "icons/" + f),
   ...countries.map((c) => `flags/${c.c}.svg`),

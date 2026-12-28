@@ -57,7 +57,20 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
   after a wrong pick, and the explanations don't name a look-alike's country. Before, a met flag was shown
   whenever it was a look-alike, which let it be "recalled" without recalling it (Seb, 23 Dec 2026). On the
   first days the row is often empty for this reason.
-- **The flag keeps its place and size from question to answer.**
+- **The flag keeps its place and size from question to answer, keyboard up or down.** On a phone a typed question
+  runs from the top down (flag, answer box, buttons) and comes to less than a keyboard leaves, with one height for
+  the flag settled from the screen's size (`--stage`, set by `measure` in `app.js`). It used to stretch to the
+  height the browser reported: the flag changed size with the keyboard, and Chrome on Android sometimes reported
+  nothing until the app was restarted, which left the box under the keyboard (Seb, 28 Dec 2026).
+- **A hint under the name after an answer**: something to link the flag's look to the country (`tools/hints.json`;
+  written from memory, then all checked against the flag images, 47 of 197 rewritten). The pencil opens a box to
+  write your own, which takes its place and syncs: a link you make up yourself is remembered better than one you
+  are given. Never shown in a question, which would turn recalling into being told (Seb, 28 Dec 2026).
+- **"I knew it" can be undone** until Next is pressed: Undo takes its place and puts the miss back as it was.
+- **Map: a region at a time**, its land in the middle and every flag round it with its name and a line to its place
+  (`atlas.js` works out where they go; Seb, 28 Dec 2026). Fingers zoom the whole picture, flags included, close
+  enough to study an emblem; a tap on a flag or country opens it, and on land outside the region goes there. The
+  names can be hidden. It is for studying, so it shows every flag, met or not.
 - **The map** is drawn from Natural Earth's 1:50m outlines (every country but Tuvalu has a shape). There are
   no rings: a country too small to see has a dot at its place and a round lens in the corner with it
   magnified. The borders are the UN-recognised ones: the build moves Northern Cyprus into Cyprus, Somaliland into
@@ -85,6 +98,7 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
 | File | What it is |
 |---|---|
 | `index.html`, `style.css`, `app.js` | The page: Today, the session, All flags, Progress, Settings |
+| `atlas.js` | The Map page's regions, the frame of each, and where its flags go |
 | `core.js` | The rules: reading a typed answer, which card is next, scheduling, merging two devices |
 | `config.js` | The address of the progress database |
 | `data/data.js` | The countries in teaching order, and the look-alike groups. Written by the build |
@@ -93,6 +107,7 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
 | `sw.js`, `sw-assets.js` | Keeps the site on the device for offline use. The build writes `sw-assets.js` and the `// version:` line in `sw.js` |
 | `tools/content.json` | The look-alike groups, checked against the images (its one-line "tells" are no longer shown) |
 | `tools/why/*.json` | Why each flag looks the way it does, a region to a file |
+| `tools/hints.json` | What to remember each flag by, a line each |
 | `tools/xmas.json` | Christmas Day: "Merry Christmas" by language, each country's language, and lines on Christmas there. The build writes `data/xmas.js` |
 | `tools/footballers.json` | The best-known footballer of each country that has one, with position |
 | `tools/players.mjs` | Fetches their photos from Wikimedia Commons into `players/`, and the credits |
@@ -128,6 +143,7 @@ Firebase Realtime Database read and written straight from the page, the same way
 ```
 /v1/<sync code>/cards/<f_cc or n_cc>   one card's schedule
 /v1/<sync code>/days/<YYYY-MM-DD>      answers that day (for the streak)
+/v1/<sync code>/hints/<cc>             a hint written by the learner (x: the text, empty for "back to ours")
 /v1/<sync code>/meta                   new flags a day
 ```
 
@@ -164,6 +180,7 @@ Free plan, with Gemini and Analytics switched off. Its rules (Realtime Database 
         ".write": "$code.length === 32",
         "cards": { "$id": { ".validate": "$id.matches(/^[fn]_[a-z][a-z]$/) && newData.hasChildren(['t', 's', 'd'])" } },
         "days": { "$day": { ".validate": "$day.matches(/^[0-9-]+$/) && newData.hasChildren(['t', 'n'])" } },
+        "hints": { "$cc": { ".validate": "$cc.matches(/^[a-z][a-z]$/) && newData.hasChildren(['t'])" } },
         "meta": { ".validate": "newData.hasChildren(['t'])" },
         "$other": { ".validate": false }
       }

@@ -1,6 +1,7 @@
 // The page: Today, the learning session, All flags, Progress and Settings. The rules live in core.js.
 import { DB as REAL_DB } from "./config.js";
 import * as core from "./core.js";
+import * as atlas from "./atlas.js";
 import world from "./data/map.js";
 import xmas from "./data/xmas.js";
 const { countries, groups, byCode, cid, parts } = core;
@@ -77,6 +78,11 @@ try {
 function hang(code) {
   if (!festive() || tree.includes(code)) return;
   tree.push(code);
+  try { localStorage.setItem(TREE, JSON.stringify({ y: new Date().getFullYear(), codes: tree })); } catch {}
+}
+function unhang(code) {
+  if (!tree.includes(code)) return;
+  tree = tree.filter((x) => x !== code);
   try { localStorage.setItem(TREE, JSON.stringify({ y: new Date().getFullYear(), codes: tree })); } catch {}
 }
 // A triangle of baubles under a star: a flag on each bauble that has been earned, plain pine on the rest. The
@@ -167,7 +173,7 @@ function span(ms) {
 const plural = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 
 // ---- Which view ----
-const VIEWS = ["today", "learn", "flags", "progress", "settings"];
+const VIEWS = ["today", "learn", "map", "flags", "progress", "settings"];
 let view = "today";
 let session = null;      // while learning: { ahead, last, cur }
 let reloadWhenIdle = false;
@@ -187,9 +193,10 @@ function route() {
 function render() {
   dress();
   document.body.classList.toggle("learning", view === "learn");
+  document.body.classList.toggle("mapping", view === "map");
   for (const a of $("nav").children) a.classList.toggle("on", a.hash === "#" + view);
   const main = $("main");
-  main.replaceChildren(...{ today: viewToday, learn: viewLearn, flags: viewFlags, progress: viewProgress, settings: viewSettings }[view]());
+  main.replaceChildren(...{ today: viewToday, learn: viewLearn, map: viewMap, flags: viewFlags, progress: viewProgress, settings: viewSettings }[view]());
   if (view === "learn") focusMain();
 }
 
@@ -323,24 +330,26 @@ function viewRest(now) {
 
 // A flag is showing: type the country.
 function askName(cur) {
-  const form = el("form", "ask");
+  const form = el("form", "ask typed");
   const input = el("input");
   input.id = "answer"; input.type = "text"; input.autocomplete = "off"; input.spellcheck = false;
   input.setAttribute("autocapitalize", "words"); input.setAttribute("autocorrect", "off"); input.enterKeyHint = "done";
   input.setAttribute("aria-label", "Country"); input.placeholder = "Type the country"; input.dataset.focus = "";
   input.value = cur.typed || "";
-  const hint = el("p", "hint", cur.hint);
-  hint.setAttribute("aria-live", "polite");
+  // "Which Congo?" and the like take the strip's place at the top, so nothing under it moves.
+  const title = !cur.fresh ? "Which country?" : festive() ? "A new flag to unwrap: have a guess" : "New flag: have a guess";
+  const top = strip(cur.hint ? "says" : "", cur.hint || title);
+  top.setAttribute("aria-live", "polite");
   form.onsubmit = (e) => {
     e.preventDefault();
     const v = core.judge(input.value, cur.code);
-    if (v.ask) { cur.hint = v.ask; cur.typed = input.value; hint.textContent = v.ask; input.focus(); return; }
+    if (v.ask) { cur.hint = v.ask; cur.typed = input.value; top.textContent = v.ask; top.classList.add("says"); input.focus(); return; }
     mark(cur, v.ok, { other: v.other, spelt: v.spelt, typed: input.value.trim() });
   };
   form.append(
-    strip("", !cur.fresh ? "Which country?" : festive() ? "A new flag to unwrap: have a guess" : "New flag: have a guess"),
+    top,
     body(stage(flag(cur.code, 200))),
-    foot(hint, input, pair(button("btn", "Don't know", () => mark(cur, false, { typed: "" })), el("button", "btn primary", "Check"))));
+    foot(input, pair(button("btn", "Don't know", () => mark(cur, false, { typed: "" })), el("button", "btn primary", "Check"))));
   return form;
 }
 
@@ -367,7 +376,6 @@ function askFlag(cur) {
 
 function mark(cur, ok, extra) {
   const now = Date.now();
-  cur.keep = $("main").querySelector(".stage")?.getBoundingClientRect().height;   // so the answer's stage is the same size
   Object.assign(cur, extra, { ok, phase: "done", before: core.answer(store, cur.id, ok, now), at: now });
   if (ok) hang(cur.code);
   session.done = (session.done || 0) + 1;
@@ -426,8 +434,10 @@ function grain(tol) {
   grains.set(tol, made);
   return made;
 }
-function miniMap(c, live) {
-  const [lon0, lat0, h, lens] = c.mv, k = Math.cos((lat0 * Math.PI) / 180), ASPECT = 2.2;
+// The Map page uses it too, for a region at a time (see viewMap): `region` is then { has(code), fit(W, H), over(ctx, at), tap(x, y, code) }.
+function miniMap(c, live, region) {
+  let h = c.mv[2];
+  const [lon0, lat0, , lens] = c.mv, k = Math.cos((lat0 * Math.PI) / 180), ASPECT = 2.2;
   const NORTH = 85, SOUTH = -60, HALF = 180 * k;   // the edges of the world that is drawn (no Antarctica), and half its width in drawn units
   // Drawn units: x is degrees east of the country's centre, squeezed by k; y is degrees south of it.
   // Each country's outline as a shape ready to paint, with the box it fills, made once for each grain.
@@ -435,7 +445,7 @@ function miniMap(c, live) {
   const build = (tol) => {
     if (built.has(tol)) return built.get(tol);
     const set = grain(tol), list = [];
-    const add = (polys, here) => {
+    const add = (polys, here, code) => {
       const path = new Path2D();
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
       for (const poly of polys) for (const r of poly) {
@@ -450,10 +460,10 @@ function miniMap(c, live) {
         }
         path.closePath();
       }
-      if (x1 >= x0) list.push({ path, x0, x1, y0, y1, here });
+      if (x1 >= x0) list.push({ path, x0, x1, y0, y1, here, code });
     };
     for (const poly of set.other) add([poly], false);
-    for (const code in set.shapes) if (code !== c.c) add(set.shapes[code], false);
+    for (const code in set.shapes) if (code !== c.c) add(set.shapes[code], !!region?.has(code), code);
     add(world.shapes[c.c] || [], true);   // the country itself is always at full detail
     built.set(tol, list);
     return list;
@@ -463,7 +473,7 @@ function miniMap(c, live) {
     const css = getComputedStyle(node), get = (name) => css.getPropertyValue(name).trim();
     const rgb = (hex) => (/^#[0-9a-f]{6}$/i.test(hex) ? [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) : null);
     const muted = rgb(get("--muted")), well = rgb(get("--well"));
-    tone.well = get("--well"); tone.here = get("--signal"); tone.ink = get("--ink"); tone.mark = get("--mark");
+    tone.well = get("--well"); tone.here = get(region ? "--region" : "--signal"); tone.ink = get("--ink"); tone.mark = get("--mark"); tone.edge = get("--edge");
     tone.land = muted && well ? `rgb(${muted.map((m, i) => Math.round(m * 0.34 + well[i] * 0.66)).join(",")})` : get("--muted");
   };
   const fit = (canvas) => {   // as many dots as the screen has, so it is sharp
@@ -486,12 +496,13 @@ function miniMap(c, live) {
     for (const o of seen) if (!o.here) ctx.stroke(o.path);
     ctx.fillStyle = tone.here; ctx.strokeStyle = tone.ink; ctx.lineWidth = px;
     for (const o of seen) if (o.here) { ctx.fill(o.path, "evenodd"); ctx.stroke(o.path); }
+    if (region) region.over(ctx, { v, s, W, H, d: window.devicePixelRatio || 1, tone, build });
     if (dot) { ctx.fillStyle = tone.mark; ctx.beginPath(); ctx.arc(0, 0, 4.5 * px, 0, 2 * Math.PI); ctx.fill(); }
   };
   const box = el("span", "map");
   box.setAttribute("role", "img");
   box.setAttribute("aria-label", `Map: ${c.n} is in ${c.s}`);
-  const view = { x: 0, y: 0, h }, canvas = document.createElement("canvas"), dot = !!lens || !world.shapes[c.c];
+  const view = { x: 0, y: 0, h }, canvas = document.createElement("canvas"), dot = !region && (!!lens || !world.shapes[c.c]);
   box.append(canvas);
   let glass = null, glassCanvas = null, glassView = null;
   if (lens) {
@@ -502,18 +513,20 @@ function miniMap(c, live) {
   const show = () => {
     if (!fit(canvas)) return;   // not on the page, or the card is turned over
     tones(box);
+    if (region) { const f = region.fit(box.clientWidth, box.clientHeight, build(0)); if (f) { h = view.h = f; view.x = view.y = 0; } }
     paint(canvas, view, dot);
     if (glass && fit(glassCanvas)) paint(glassCanvas, glassView, false);
   };
   new ResizeObserver(show).observe(box);
+  box.redraw = () => { if (canvas.width && canvas.isConnected) paint(canvas, view, dot); };
   if (!live) return box;
 
   box.classList.add("live");
-  const near = lens ? Math.min(h / 8, lens[2] * 1.5) : h / 8;   // the closest zoom in
+  const near = () => (region ? h / 14 : lens ? Math.min(h / 8, lens[2] * 1.5) : h / 8);   // the closest zoom in
   const wide = () => Math.min(ASPECT, box.clientWidth / (box.clientHeight || 1));   // how many times wider than tall the window shows
   const clamp = () => {   // the window stays on the world
     const far = Math.max(h, Math.min(NORTH - SOUTH, (2 * HALF) / wide()));   // the furthest zoom out: the whole world's height, or its width if that runs out first
-    view.h = Math.min(far, Math.max(near, view.h));
+    view.h = Math.min(far, Math.max(near(), view.h));
     const roomX = Math.max(0, HALF - (view.h * wide()) / 2);
     view.x = Math.min(roomX, Math.max(-roomX, view.x));
     const top = lat0 - NORTH + view.h / 2, bottom = lat0 - SOUTH - view.h / 2;
@@ -606,7 +619,12 @@ function miniMap(c, live) {
   box.addEventListener("pointerup", lift); box.addEventListener("pointercancel", lift);
   box.addEventListener("wheel", (e) => { e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(e.deltaY * 0.0015)); later(); }, { passive: false });
   // The click that ends a drag or a pinch isn't a tap: don't let it turn the card.
-  box.addEventListener("click", (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } });
+  box.addEventListener("click", (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; return; }
+    if (!region) return;
+    const r = box.getBoundingClientRect(), u = scale(), x = view.x + (e.clientX - r.left - r.width / 2) * u, y = view.y + (e.clientY - r.top - r.height / 2) * u;
+    const ctx = document.createElement("canvas").getContext("2d");
+    region.tap(x, y, build(0).find((o) => o.code && x >= o.x0 && x <= o.x1 && y >= o.y0 && y <= o.y1 && ctx.isPointInPath(o.path, x, y, "evenodd"))?.code);
+  });
   return box;
 }
 // Under the name: one card that fills the room left on the screen. Its front is the map with the capital and
@@ -665,6 +683,40 @@ function infoCard(c, state, alike = [], said, live) {
   return card;
 }
 
+// What to remember the flag by, straight under the name after an answer (never in a question, which would turn
+// recalling into being told): the learner's own words if they have written some, otherwise the site's. The pencil
+// opens a box to write your own; making up a link yourself is remembered better than being given one. The line has
+// a fixed height, so a long hint and a short one leave everything else where it was. (Seb, 28 Dec 2026)
+const PENCIL = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a2 2 0 0 1 3 0l.5.5a2 2 0 0 1 0 3L8.500 19z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
+function hintLine(code) {
+  const text = el("span", "hinttext"), b = button("hintline", null, () => editHint(code, fill));
+  const fill = () => {
+    const h = core.hint(store, code);
+    text.textContent = h.text;
+    b.classList.toggle("own", h.own);
+    b.setAttribute("aria-label", `${h.own ? "Your hint" : "Hint"}: ${h.text} Press to ${h.own ? "change it" : "write your own"}.`);
+  };
+  b.append(text); b.insertAdjacentHTML("beforeend", PENCIL);
+  fill();
+  return b;
+}
+function editHint(code, done) {
+  const c = byCode.get(code), d = $("hintedit"), h = core.hint(store, code);
+  const box = el("textarea");
+  box.maxLength = core.HINT_MAX; box.rows = 3; box.value = h.own ? h.text : ""; box.placeholder = "What does it make you think of?";
+  box.setAttribute("aria-label", `Your hint for ${c.n}`); box.enterKeyHint = "done";
+  const keep = (text) => { core.setHint(store, code, text, Date.now()); save(); pushSoon(); d.close(); done(); };
+  const form = el("form", null,
+    el("div", "hinthead", flag(code, 40, ""), el("h2", null, `Your hint for ${c.n}`)),
+    box,
+    el("p", "help", el("b", null, "Ours: "), c.h),
+    pair(h.own ? button("btn", "Use ours", () => keep("")) : button("btn", "Cancel", () => d.close()), el("button", "btn primary", "Save")));
+  form.onsubmit = (e) => { e.preventDefault(); if (box.value.trim() || h.own) keep(box.value); else d.close(); };
+  box.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } };
+  d.replaceChildren(form);
+  d.showModal(); box.focus();
+}
+
 // A row of small flags with their names, each in a box the same size.
 function alikeRow(codes, press, said, tag = "div") {
   const row = el(tag, "alike");
@@ -719,15 +771,25 @@ function feedback(cur, now) {
   // own size, so the flag is where and as big as it was.
   const shown = flag(c.c, 200, c.n), hatted = cur.ok && festive() && el("span", "hatted", shown);
   if (hatted) hatted.insertAdjacentHTML("beforeend", HAT);
-  const flagStage = stage(hatted || shown);
-  if (cur.keep) flagStage.style.setProperty("--keep", cur.keep + "px");
-  out.append(verdict, body(flagStage, el("h1", "name", c.n), infoCard(c, cur, alike, said, true)));
+    out.append(verdict, body(stage(hatted || shown), el("h1", "name", c.n), hintLine(c.c), infoCard(c, cur, alike, said, true)));
 
   const next = button("btn primary", "Next", () => { session.last = cur.id; session.avoid = new Set(cur.shown); session.cur = null; render(); });
   next.dataset.focus = "";
-  if (!cur.ok && cur.dir === "f" && cur.typed && !cur.other) out.append(foot(pair(button("btn", "I knew it", () => {
+  // "I knew it" marks a miss as right; until Next is pressed, Undo in the same place puts the miss back exactly
+  // as it was.
+  const day = core.dayKey(cur.at);
+  if (cur.missed) out.append(foot(pair(button("btn", "Undo", () => {
+    const { card, count, hung } = cur.missed, t = Date.now();
+    store.cards[cur.id] = { ...card, t }; store.days[day] = { ...count, t };
+    store.dirty["cards/" + cur.id] = store.dirty["days/" + day] = 1;
+    if (hung) unhang(cur.code);
+    Object.assign(cur, { ok: false, missed: null });
+    save(); pushSoon(); render();
+  }), next)));
+  else if (!cur.ok && cur.dir === "f" && cur.typed && !cur.other) out.append(foot(pair(button("btn", "I knew it", () => {
+    cur.missed = { card: store.cards[cur.id], count: store.days[day], hung: !tree.includes(cur.code) };
     core.undo(store, cur.id, cur.before, cur.at);
-    Object.assign(cur, { ok: true, other: undefined, before: core.answer(store, cur.id, true, cur.at) });
+    Object.assign(cur, { ok: true, before: core.answer(store, cur.id, true, cur.at) });
     hang(cur.code);
     // Stamped now, not at the first answer: the wrong answer may already be in the database with that time,
     // and only a later one replaces it there and on the other device.
@@ -741,12 +803,134 @@ function feedback(cur, now) {
 // Number keys pick a flag; after an answer, i opens why the flag looks the way it does.
 addEventListener("keydown", (e) => {
   const cur = session?.cur;
-  if (!cur || e.ctrlKey || e.metaKey || e.altKey || $("detail").open) return;
+  if (!cur || e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]")) return;
   if (cur.phase === "done" && e.key.toLowerCase() === "i") { e.preventDefault(); $("main").querySelector(".infocard")?.turn?.(); return; }
   if (cur.phase !== "choose") return;
   const n = +e.key;
   if (n >= 1 && n <= cur.options.length) { e.preventDefault(); $("main").querySelectorAll(".choice")[n - 1]?.click(); }
 });
+
+// ---- Map ----
+// A region at a time: its land in the middle with every country's flag round it, each with its name and a line to
+// its place, big enough to study (Seb, 28 Dec 2026, from a map of Central America he had: "something like this, but
+// better"). Fingers move and zoom the whole picture, flags and all, close enough to look at an emblem. A tap on a
+// flag or its country opens it; a tap on land outside the region goes to that region. The names can be hidden, to
+// try recalling them. It is for studying, so it shows every flag, met or not.
+let chart = { at: -1, names: true };
+const pictures = new Map();   // code -> { img, canvas }: each flag as a picture, redrawn sharper when it is shown bigger
+function viewMap() {
+  if (chart.at < 0) {   // to begin with: where the learner has got to
+    const last = Object.entries(store.cards).filter(([id]) => core.isCard(id)).sort((a, b) => b[1].f - a[1].f)[0];
+    chart.at = last ? atlas.regions.findIndex((r) => r.codes.includes(parts(last[0]).code)) : 0;
+  }
+  const go = (i) => { chart.at = (i + atlas.regions.length) % atlas.regions.length; render(); };
+  const list = el("select");
+  list.id = "region"; list.setAttribute("aria-label", "Region");
+  for (const part of [...new Set(atlas.regions.map((r) => r.part))]) {
+    const group = el("optgroup"); group.label = part;
+    atlas.regions.forEach((r, i) => { if (r.part !== part) return; const o = el("option", null, r.name); o.value = i; o.selected = i === chart.at; group.append(o); });
+    list.append(group);
+  }
+  list.onchange = () => go(+list.value);
+  const arrow = (label, d, step) => { const b = button("btn step", null, () => go(chart.at + step)); b.setAttribute("aria-label", label); b.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`; return b; };
+  const map = regionMap(atlas.regions[chart.at], go);
+  const names = button("btn names", chart.names ? "Hide names" : "Show names", () => { chart.names = !chart.names; names.textContent = chart.names ? "Hide names" : "Show names"; map.redraw(); });
+  return [el("div", "mapbar", arrow("Previous region", "M15 5l-7 7 7 7", -1), list, arrow("Next region", "M9 5l7 7-7 7", 1)),
+    el("div", "mapcard", map, names)];
+}
+function regionMap(region, go) {
+  const f = atlas.frame(region), inside = new Set(region.codes), LINE = 13;
+  let unit = 0, pins = [];   // unit: drawn units for each pixel of the picture as it was laid out
+  const pen = document.createElement("canvas").getContext("2d");
+  const font = (px) => `600 ${px}px Instrument, system-ui, sans-serif`;
+  // A name on as many lines as it takes to be not much wider than its flag.
+  const lines = (name, width) => {
+    const out = [];
+    for (const word of name.split(" ")) {
+      const last = out[out.length - 1];
+      if (last && pen.measureText(last + " " + word).width <= width) out[out.length - 1] += " " + word; else out.push(word);
+    }
+    return out;
+  };
+  const fit = (W, H, shapes) => {
+    if (!W || !H) return 0;
+    const h = Math.max(f.h / 0.62, f.w / 0.84 / Math.min(2.2, W / H));   // a phone is taller than it is wide: the flags have the space above and below
+    unit = h / H;
+    const land = shapes.filter((o) => o.here), on = (x, y) => { x *= unit; y *= unit; return land.some((o) => x >= o.x0 && x <= o.x1 && y >= o.y0 && y <= o.y1 && pen.isPointInPath(o.path, x, y, "evenodd")); };
+    pen.font = font(11);
+    let size = Math.min(104, Math.max(46, Math.sqrt((W * H * 0.4) / region.codes.length) * 0.95));
+    for (let go = 0; go < 6; go++, size *= 0.9) {   // too tight to fit without touching: a little smaller
+      pins = region.codes.map((code) => {
+        const c = byCode.get(code), [lon, lat] = atlas.spot(code), fw = size * Math.sqrt(c.ar / 1.5), fh = fw / c.ar;
+        const text = lines(c.n, Math.max(fw, 62)), tw = Math.max(...text.map((t) => pen.measureText(t).width));
+        return { code, fw, fh, tw, text, x: ((lon - f.lon) - Math.round((lon - f.lon) / 360) * 360) * f.k / unit, y: (f.lat - lat) / unit, w: Math.max(fw, tw), h: fh + text.length * LINE + 2 };
+      });
+      const { at, meets } = atlas.arrange(pins, W, H, on);
+      pins.forEach((p, i) => { p.at = at[i]; });
+      if (!meets) break;
+    }
+    return h;
+  };
+  let sharpen = 0;
+  const over = (ctx, { v, s, W, H, d, tone }) => {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const z = s * unit, X = (x) => (x * unit - v.x) * s + W / 2, Y = (y) => (y * unit - v.y) * s + H / 2;   // z: device pixels for each pixel of the layout
+    ctx.strokeStyle = tone.ink; ctx.fillStyle = tone.ink; ctx.lineWidth = 1.1 * d; ctx.lineCap = "round";
+    for (const p of pins) {
+      ctx.beginPath(); ctx.moveTo(X(p.x), Y(p.y)); ctx.lineTo(X(p.at.ex), Y(p.at.ey)); ctx.stroke();
+      ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), 2.6 * d, 0, 2 * Math.PI); ctx.fill();
+    }
+    const px = Math.min(11 * z, 16 * d);
+    ctx.font = font(px); ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; ctx.lineJoin = "round";
+    let blurred = false;
+    for (const p of pins) {
+      const w = p.fw * z, t = p.fh * z, x = X(p.at.x) - w / 2, y = Y(p.at.y + p.h / 2) - t;
+      if (x > W || x + w < 0 || y > H || y + t + 60 * d < 0) continue;
+      const pic = pictures.get(p.code);
+      ctx.fillStyle = tone.well; ctx.fillRect(x, y, w, t);
+      if (pic?.canvas) ctx.drawImage(pic.canvas, x, y, w, t);
+      if (!pic?.canvas || (pic.canvas.width < w * 0.95 && pic.canvas.width < 1800)) blurred = true;
+      ctx.lineWidth = d; ctx.strokeStyle = tone.edge; ctx.strokeRect(x, y, w, t);
+      if (!chart.names) continue;
+      ctx.strokeStyle = tone.well; ctx.lineWidth = 3.5 * d; ctx.fillStyle = tone.ink;
+      p.text.forEach((line, i) => {
+        const ty = y - 4 * d - (p.text.length - 1 - i) * px * 1.12;
+        ctx.strokeText(line, x + w / 2, ty); ctx.fillText(line, x + w / 2, ty);
+      });
+    }
+    // Pictures are only made when the map is still: making one takes longer than a frame.
+    clearTimeout(sharpen);
+    if (blurred) sharpen = setTimeout(() => {
+      const shown = pins.filter((p) => { const x = X(p.at.x), y = Y(p.at.y), r = p.w * z; return x > -r && x < W + r && y > -r && y < H + r; });
+      Promise.all(shown.map((p) => picture(p.code, Math.min(1800, p.fw * z * 1.25)))).then((made) => { if (made.some(Boolean)) box.redraw(); });
+    }, 60);
+  };
+  const tap = (x, y, code) => {
+    x /= unit; y /= unit;
+    const hit = pins.find((p) => Math.abs(x - p.at.x) <= p.w / 2 + 3 && Math.abs(y - p.at.y) <= p.h / 2 + 3);
+    if (hit) return showDetail(hit.code);
+    if (inside.has(code)) return showDetail(code);
+    const near = pins.filter((p) => Math.hypot(x - p.x, y - p.y) < 16).sort((a, b) => Math.hypot(x - a.x, y - a.y) - Math.hypot(x - b.x, y - b.y))[0];   // an island too small to hit
+    if (near) return showDetail(near.code);
+    if (code) go(atlas.regions.findIndex((r) => r.codes.includes(code)));
+  };
+  const box = miniMap({ c: "", n: "", s: region.name, mv: [f.lon, f.lat, 40, 0] }, true, { has: (code) => inside.has(code), fit, over, tap });
+  box.setAttribute("aria-label", `Map of ${region.name} with the flags of ${region.codes.map((code) => byCode.get(code).n).join(", ")}`);
+  document.fonts?.ready.then(() => box.redraw());
+  return box;
+}
+// A flag as a picture at least `width` wide. True if it had to be made.
+async function picture(code, width) {
+  let p = pictures.get(code);
+  if (!p) { p = { img: new Image() }; p.img.src = `flags/${code}.svg`; pictures.set(code, p); }
+  if (p.canvas && p.canvas.width >= width * 0.76) return false;
+  try { await p.img.decode(); } catch { pictures.delete(code); return false; }
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.ceil(width); canvas.height = Math.ceil(width / byCode.get(code).ar);
+  canvas.getContext("2d").drawImage(p.img, 0, 0, canvas.width, canvas.height);
+  p.canvas = canvas;
+  return true;
+}
 
 // ---- All flags ----
 let browse = { mode: "regions", find: "" };
@@ -801,6 +985,7 @@ function showDetail(code) {
   d.replaceChildren(close,
     stage(flag(c.c, 150, `Flag of ${c.n}`)),
     el("h1", "name", c.n),
+    hintLine(c.c),
     infoCard(c, {}),
     c.sim.length ? el("div", "alikebox", el("p", "eyebrow", "Don't confuse with"), alikeRow(c.sim.slice(0, 6), showDetail)) : "",   // "" and not null: replaceChildren would print the word
     el("div", "scheds", line("Flag to name: ", store.cards[cid("f", c.c)]), line("Name to flag: ", store.cards[cid("n", c.c)])));
@@ -808,7 +993,7 @@ function showDetail(code) {
   d.scrollTop = 0;
 }
 // A tap outside the box closes it (the backdrop counts as the dialog itself, and so does its own padding).
-for (const id of ["detail"]) $(id).addEventListener("click", (e) => {
+for (const id of ["detail", "hintedit"]) $(id).addEventListener("click", (e) => {
   const d = e.currentTarget, r = d.getBoundingClientRect();
   if (e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) d.close();
 });
@@ -958,7 +1143,7 @@ function creditsBox() {
   return box;
 }
 function exportFile() {
-  const blob = new Blob([JSON.stringify({ cards: store.cards, days: store.days, meta: store.meta, exported: new Date().toISOString() })], { type: "application/json" });
+  const blob = new Blob([JSON.stringify({ cards: store.cards, days: store.days, hints: store.hints, meta: store.meta, exported: new Date().toISOString() })], { type: "application/json" });
   const a = el("a"); a.href = URL.createObjectURL(blob); a.download = `flags-progress-${core.dayKey(Date.now())}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -973,7 +1158,7 @@ async function eraseAll() {
 }
 
 // ---- Two devices ----
-// Progress lives at <DB>/v1/<sync code>/{cards, days, meta}. The code is 32 random letters and digits made on
+// Progress lives at <DB>/v1/<sync code>/{cards, days, hints, meta}. The code is 32 random letters and digits made on
 // the first visit; the database lets anyone who knows a code read and write under it and lists no codes, so the
 // code is the key. Opening this device's sync link (…#sync=<code>) on another device gives it the same code.
 // Each record carries when it last changed, and the newer one wins (core.merge).
@@ -987,7 +1172,7 @@ function useCode(text) {
   if (!code || !okCode(code)) return false;
   if (code !== store.code) {
     store.code = code;
-    for (const kind of ["cards", "days"]) for (const k of Object.keys(store[kind])) store.dirty[`${kind}/${k}`] = 1;   // what this device has goes up too
+    for (const kind of ["cards", "days", "hints"]) for (const k of Object.keys(store[kind])) store.dirty[`${kind}/${k}`] = 1;   // what this device has goes up too
     save(); sync(true);
     toast("This device now shares progress with the other one.");
   } else toast("This device already uses that link.");
@@ -1010,14 +1195,21 @@ async function sync(redraw) {
     save();
     await push();
     sync$.at = Date.now(); sync$.failed = false;
-    if ((took || redraw) && view !== "learn" && !$("detail").open && document.activeElement?.tagName !== "INPUT") render();
+    if ((took || redraw) && view !== "learn" && view !== "map" && !document.querySelector("dialog[open]") && document.activeElement?.tagName !== "INPUT") render();
   } catch { sync$.failed = true; }
   sync$.busy = false;
   paintSync();
 }
 function paintSync() { for (const line of document.querySelectorAll(".syncline")) line.textContent = syncText(); }
+// Hints go on their own: the database refuses a whole batch if it refuses any of it, and a hint must never hold
+// up progress.
 async function push(leaving) {
-  const paths = Object.keys(store.dirty);
+  const dirty = Object.keys(store.dirty), isHint = (p) => p.startsWith("hints/");
+  const sent = await Promise.allSettled([send(dirty.filter((p) => !isHint(p)), leaving), send(dirty.filter(isHint), leaving)]);
+  const bad = sent.find((r) => r.status === "rejected");
+  if (bad) throw bad.reason;
+}
+async function send(paths, leaving) {
   if (!DB || !paths.length) return;
   const body = {}, sent = {};
   for (const p of paths) { const v = core.at(store, p); body[p] = v || null; sent[p] = v?.t; }
@@ -1038,15 +1230,33 @@ function pushSoon() {
 // resizing it, and only this says how much is left and how far Safari has slid the page up.
 // A short screen (an iPhone 13 mini in Safari has 629 of height; a Pixel 10 over 800): the flag is a little smaller
 // throughout, so the card under it has room for its text. Measured once, with no keyboard up.
-document.documentElement.classList.toggle("low", innerHeight < 700);
+// The height the flag's space gets on a phone is settled here too, from the whole screen, and then left alone: a
+// question is laid out from the top down (flag, answer box, buttons) and comes to less than what a keyboard leaves,
+// so it fits whether the keyboard is up, down, or up without the browser saying so. It used to be stretched to
+// the height the browser reported, which made the flag change size with the keyboard, and Chrome on Android
+// sometimes reports nothing until the app is restarted, which left the answer box under the keyboard (Seb, 28 Dec 2026).
+let measured = 0, tall = 0;
+function measure() {
+  if (innerWidth !== measured) { measured = innerWidth; tall = 0; }   // turned round, or unfolded
+  if (innerHeight <= tall) return;
+  tall = innerHeight;
+  document.documentElement.classList.toggle("low", tall < 700);
+  // A keyboard leaves about half the screen; the bar, the strip, the box and the buttons take 254 of it.
+  document.documentElement.style.setProperty("--stage", (tall < 700 ? 104 : Math.round(Math.max(96, Math.min(176, tall / 2 - 254)))) + "px");
+}
+measure();
+addEventListener("resize", measure);
 if (window.visualViewport) {
   const seen = () => {
-    if (visualViewport.scale > 1.01) return;   // pinched in to look closer: leave the layout alone
+    if (visualViewport.scale > 1.01) return;   // pinched in to look closer: leave the layout alone (a session can't be: style.css)
     document.documentElement.style.setProperty("--vvh", visualViewport.height + "px");
     document.documentElement.style.setProperty("--vvt", visualViewport.offsetTop + "px");
-    document.documentElement.classList.toggle("short", visualViewport.height < 420);   // a small phone with its keyboard up (an iPhone 13 mini has about 340 to 420 left): style.css tightens the question
   };
   visualViewport.addEventListener("resize", seen); visualViewport.addEventListener("scroll", seen);
+  // Asked again at the moments a report has been known to go missing: the answer box gaining or losing the
+  // keyboard, and the app coming back to the front.
+  const again = () => { for (const ms of [0, 150, 400, 900]) setTimeout(seen, ms); };
+  for (const type of ["focusin", "focusout", "resize", "pageshow", "visibilitychange"]) (type === "visibilitychange" ? document : window).addEventListener(type, again);
   seen();
 }
 if (!okCode(store.code)) { store.code = newCode(); save(); }

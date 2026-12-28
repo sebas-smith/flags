@@ -88,7 +88,21 @@ const scheduler = fsrs(generatorParameters({ request_retention: 0.9, enable_fuzz
 const toFsrs = (r) => ({ due: new Date(r.d), stability: r.st, difficulty: r.df, elapsed_days: 0, scheduled_days: r.sd, reps: r.r, lapses: r.l, learning_steps: r.ls, state: r.s, last_review: new Date(r.lr) });
 
 export function emptyStore() {
-  return { cards: {}, days: {}, meta: { newPerDay: 10, t: 0 }, dirty: {}, code: "" };
+  return { cards: {}, days: {}, hints: {}, meta: { newPerDay: 10, t: 0 }, dirty: {}, code: "" };
+}
+
+// ---- Hints ----
+// What to remember a flag by: the learner's own words where they have written some, otherwise the site's
+// (tools/hints.json). A record is { x: text, t: last changed }; an empty x means "back to the site's", and is
+// kept so that the other device hears of it.
+export const HINT_MAX = 140;
+export function hint(store, code) {
+  const own = store.hints[code]?.x;
+  return { text: own || byCode.get(code).h, own: !!own };
+}
+export function setHint(store, code, text, now) {
+  store.hints[code] = { x: text.replace(/\s+/g, " ").trim().slice(0, HINT_MAX), t: now };
+  store.dirty["hints/" + code] = 1;
 }
 
 // Mark one answer. Returns what to put back if it is undone ("I knew it").
@@ -189,7 +203,8 @@ const okCard = (r) => okRecord(r) && [1, 2, 3].includes(r.s) && ["d", "st", "df"
 export function merge(store, remote) {
   remote = remote && typeof remote === "object" ? remote : {};
   let took = 0;
-  for (const [kind, valid] of [["cards", (k, r) => isCard(k) && okCard(r)], ["days", (k, r) => /^\d{4}-\d\d-\d\d$/.test(k) && okRecord(r) && Number.isFinite(r.n)]]) {
+  for (const [kind, valid] of [["cards", (k, r) => isCard(k) && okCard(r)], ["days", (k, r) => /^\d{4}-\d\d-\d\d$/.test(k) && okRecord(r) && Number.isFinite(r.n)],
+    ["hints", (k, r) => byCode.has(k) && okRecord(r) && typeof r.x === "string" && r.x.length <= HINT_MAX]]) {
     const theirs = remote[kind] && typeof remote[kind] === "object" ? remote[kind] : {};
     for (const [k, r] of Object.entries(theirs)) {
       if (!valid(k, r)) continue;

@@ -18,6 +18,7 @@
   --good-bg: #dff2e6;
   --bad-bg: #fbe4e1;
   --edge: rgb(16 27 45 / 0.16);
+  --region: #f1dfa6;   /* the land being studied on the Map page (a canvas needs a plain colour) */
   --mark: #9a6b00;      /* the progress bar, and the dot and lens on the map: signal yellow can't be seen on a light ground */
   --new-fg: #6b4e00;
   --new-bg: color-mix(in srgb, var(--signal) 25%, var(--card));
@@ -43,7 +44,8 @@
     --good-bg: #173a27;
     --bad-bg: #45221f;
     --edge: rgb(255 255 255 / 0.14);
-    --mark: var(--signal);
+    --region: #6a6241;
+    --mark: #f5c518;
     --new-fg: var(--signal);
     --new-bg: color-mix(in srgb, var(--signal) 16%, var(--card));
     color-scheme: dark;
@@ -184,7 +186,20 @@ main > .syncline { font-size: 0.8125rem; color: var(--muted); text-align: center
 .card { overflow: hidden; }
 .ask, .feedback, .card.rest, .body, .foot { display: flex; flex-direction: column; gap: var(--gap); }
 .foot { gap: 12px; }
-.hint:empty { display: none; }
+/* A question asking for more ("Which Congo?") says so in the strip, so nothing under it moves. */
+.strip.says { color: var(--ink); white-space: normal; line-height: 1.2; text-wrap: balance; }
+/* What to remember a flag by, under its name: always the same height, whatever it says. */
+.hintline { flex: none; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; width: 100%; height: 68px; padding: 0 14px 0 16px; border: 0; border-left: 4px solid var(--signal); border-radius: var(--r); background: var(--well); text-align: start; cursor: pointer; }
+.hintline svg { color: var(--muted); }
+.hinttext { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: 0.9375rem; line-height: 1.3; text-wrap: pretty; overflow-wrap: anywhere; }
+.hintline.own { border-left-color: var(--good); }
+#hintedit { margin-top: 24px; }   /* near the top, clear of the keyboard */
+#hintedit form { display: flex; flex-direction: column; gap: 12px; }
+.hinthead { display: flex; align-items: center; gap: 12px; }
+.hinthead .flag { flex: none; width: calc(var(--h) * var(--ar)); }
+.hinthead h2 { font: 700 1.125rem/1.2 var(--display); }
+textarea { font: inherit; color: inherit; font-size: 1.0625rem; line-height: 1.35; width: 100%; padding: 12px 16px; border-radius: var(--r); border: 1.5px solid var(--line); background: var(--card); resize: none; }
+textarea:focus-visible { border-color: var(--ink); outline-offset: 0; }
 .ask input { text-align: center; font-weight: 600; background: var(--well); border-color: transparent; }
 .ask input::placeholder { font-weight: 400; }
 .name { font: 800 clamp(1.75rem, 7.5vw, 2.5rem)/1.05 var(--display); letter-spacing: -0.025em; text-wrap: balance; text-align: center; overflow-wrap: anywhere; }
@@ -209,6 +224,19 @@ button.alikeitem { cursor: pointer; }
 .strip .later { font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .strip { white-space: nowrap; }
 .strip .later::before { content: "\00b7"; margin: 0 8px 0 2px; }
+
+/* ---- Map ---- the region picker, then the map in all the height that is left. */
+.mapbar { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; }
+.mapbar select { font-weight: 600; text-align: center; text-align-last: center; }
+.step { width: var(--ctl); padding: 0; }
+.mapcard { position: relative; height: calc(100dvh - 64px - var(--ctl) - var(--gap) - 32px); min-height: 380px; border-radius: var(--R); overflow: hidden; background: var(--well); box-shadow: 0 0 0 1px var(--line); }
+.mapcard .map { height: 100%; }
+.names { position: absolute; right: 10px; bottom: 10px; height: 40px; padding: 0 14px; font-size: 0.875rem; }
+@media (max-width: 599px) {
+  .mapcard { height: calc(100dvh - 64px - env(safe-area-inset-top) - var(--ctl) - 12px - 65px - 12px - env(safe-area-inset-bottom)); border-radius: var(--r); }
+  body.mapping { padding-bottom: 0; }
+  body.mapping main { gap: 12px; }
+}
 
 /* ---- All flags ---- */
 .tools { display: grid; grid-template-columns: 1fr auto; gap: 12px; }
@@ -307,14 +335,13 @@ main > .legend { margin-top: -8px; }
      Android the page itself shrinks when the keyboard opens, so that is just the page. On an iPhone it doesn't:
      the keyboard covers the bottom of the page and Safari slides the page up under it. So the session is pinned
      to the part that can be seen, and the keyboard never hides the answer box or the buttons. */
-  body.learning { position: fixed; left: 0; right: 0; top: var(--vvt, 0px); height: var(--vvh, 100dvh); overflow: hidden; display: flex; flex-direction: column; background: var(--card); padding: env(safe-area-inset-top) 0 max(16px, env(safe-area-inset-bottom)); }
+  body.learning { touch-action: pan-x pan-y; position: fixed; left: 0; right: 0; top: var(--vvt, 0px); height: var(--vvh, 100dvh); overflow: hidden; display: flex; flex-direction: column; background: var(--card); padding: env(safe-area-inset-top) 0 max(16px, env(safe-area-inset-bottom)); }
   body.learning .top { display: none; }
-  /* Very little height (a small iPhone with its keyboard up): everything round the flag gives up a few pixels to it. */
-  html.short body.learning { padding-bottom: 8px; }
-  html.short body.learning #learnbar { margin: 0; }
-  html.short body.learning .strip { height: 30px; font-size: 0.8125rem; }
-  html.short body.learning .card { --gap: 8px; }
-  html.short body.learning .ask .body > .stage { min-height: 56px; padding: 4px; }
+  /* A small phone (an iPhone 13 mini's keyboard leaves 340): everything round the flag is tighter, keyboard or not. */
+  html.low body.learning { padding-bottom: 8px; }
+  html.low body.learning #learnbar { margin: 0; }
+  html.low body.learning .strip { height: 30px; font-size: 0.8125rem; }
+  html.low body.learning .card { --gap: 8px; }
   body.learning #learnbar { flex: none; width: 100%; margin: 4px 0; padding: 0 16px; }
   body.learning main { flex: 1; min-height: 0; width: 100%; gap: 8px; }
   body.learning .card { --pad: 16px; --gap: 12px; flex: 1; min-height: 0; display: flex; flex-direction: column; border-radius: 0; background: none; padding-bottom: 0; overflow: visible; }
@@ -322,18 +349,17 @@ main > .legend { margin-top: -8px; }
   body.learning .strip { flex: none; height: 40px; }
   body.learning .body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   body.learning .body > * { flex-shrink: 0; }
-  body.learning .body > .stage { flex: 1 1 216px; min-height: 96px; max-height: 216px; padding: 12px; }
+  /* The flag's space has one height (--stage, settled once by app.js from the size of the screen), in a question and
+     in an answer, with the keyboard up or down. */
+  body.learning .body > .stage { flex: none; height: var(--stage, 160px); padding: 10px 12px; }
+  /* Typing a country: everything runs from the top down, with the box and buttons straight under the flag. That
+     comes to less than what the keyboard leaves, so nothing has to give way to it or wait to hear about it. The
+     flag only shrinks if there really is no room (a keyboard taller than any known). */
+  body.learning .typed .body { flex: 0 1 auto; }
+  body.learning .typed .body > .stage { flex: 0 1 var(--stage, 160px); min-height: 56px; }
   /* The card takes whatever height is left over, so the screen is filled and never cramped. */
   body.learning .body > .infocard { flex: 1 1000 220px; min-height: 150px; }
-  /* After the answer the stage keeps the height it had in the question, so the flag doesn't move or change
-     size. Only when the answer has more to show than fits (a miss with look-alikes to compare) does the card
-     give up a little height, and then the stage. */
-  body.learning .feedback .body > .stage { flex: 0 1 var(--keep, 216px); max-height: none; }
-  /* A question's stage may grow a little into spare height. */
-  body.learning .ask .body > .stage, body.learning .rest .body > .stage { max-height: 240px; }
   body.learning .ask .body:has(.choices), body.learning .rest .body { justify-content: center; }   /* a question's stage sits at the top, where the answer's will be */
-  html.low body.learning .body > .stage { flex-basis: 172px; }
-  html.low body.learning .ask .body > .stage, html.low body.learning .rest .body > .stage { max-height: 172px; }
   body.learning .foot { flex: none; }
   body.learning .body > .choices { flex: 0 1 auto; min-height: 252px; grid-template-rows: repeat(3, minmax(76px, 148px)); }
   body.learning .choice { height: auto; padding: 12px; }

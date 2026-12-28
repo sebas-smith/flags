@@ -140,4 +140,45 @@ for (const c of core.countries) {
     for (const o of core.countries) if (o !== c) assert.ok(!new RegExp(`\\b${o.n}\\b`).test(x[3]), `the Christmas line for ${c.c} names ${o.n}`);
   }
 }
+// ---- Hints ----
+// Each is short enough for its box and never names another of the 197 (it is on the answer screen).
+for (const c of core.countries) {
+  assert.ok(c.h && c.h.length <= 112, `the hint for ${c.c} is missing or too long`);
+  const rest = c.h.replaceAll(c.n, "");
+  for (const o of core.countries) if (o !== c) assert.ok(!new RegExp(`\\b${o.n}\\b`, "i").test(rest), `the hint for ${c.c} names ${o.n}`);
+}
+{
+  const a = core.emptyStore(), b = core.emptyStore();
+  assert.equal(core.hint(a, "fr").own, false);
+  core.setHint(a, "fr", "  my   own ", 10);
+  assert.deepEqual(core.hint(a, "fr"), { text: "my own", own: true });
+  assert.equal(core.merge(b, { hints: structuredClone(a.hints) }), 1);
+  assert.equal(core.hint(b, "fr").text, "my own", "a hint reaches the other device");
+  core.setHint(b, "fr", "", 20); core.merge(a, { hints: structuredClone(b.hints) });
+  assert.equal(core.hint(a, "fr").own, false, "and so does taking it away");
+  assert.equal(core.merge(core.emptyStore(), { hints: { zz: { x: "a", t: 1 }, fr: { x: 5, t: 1 }, de: { x: "a".repeat(500), t: 1 } } }), 0, "rubbish is ignored");
+}
+// ---- The Map page ----
+// Every country is on one map; at a phone's size no two flags touch, none covers another country's dot, and all
+// are inside the map and clear of the button in its corner.
+{
+  const atlas = await import("../atlas.js");
+  assert.deepEqual(atlas.regions.flatMap((r) => r.codes).sort(), core.countries.map((c) => c.c).sort());
+  const W = 380, H = 655;
+  for (const r of atlas.regions) {
+    const f = atlas.frame(r), unit = Math.max(f.h / 0.62, f.w / 0.84 / (W / H)) / H;
+    const size = Math.min(104, Math.max(46, Math.sqrt((W * H * 0.4) / r.codes.length) * 0.95)) * 0.9;
+    const pins = r.codes.map((code) => {
+      const c = core.byCode.get(code), [lon, lat] = atlas.spot(code), fw = size * Math.sqrt(c.ar / 1.5), fh = fw / c.ar, d = lon - f.lon;
+      return { code, fw, fh, tw: 60, w: Math.max(fw, 60), h: fh + (c.n.length > 13 ? 28 : 15), x: ((d - Math.round(d / 360) * 360) * f.k) / unit, y: (f.lat - lat) / unit };
+    });
+    for (const p of pins) assert.ok(Math.abs(p.x) < W / 2 && Math.abs(p.y) < H / 2, `${p.code} is off the map of ${r.name}`);
+    const { at, meets } = atlas.arrange(pins, W, H, () => false);
+    assert.ok(!meets, `flags touch on the map of ${r.name}`);
+    pins.forEach((p, i) => {
+      assert.ok(Math.abs(at[i].x) + p.w / 2 <= W / 2 && Math.abs(at[i].y) + p.h / 2 <= H / 2, `${p.code} sticks out`);
+      for (const q of pins) if (q !== p) assert.ok(Math.abs(q.x - at[i].x) > p.w / 2 || Math.abs(q.y - at[i].y) > p.h / 2, `${p.code} covers the dot of ${q.code}`);
+    });
+  }
+}
 console.log("all passed");
