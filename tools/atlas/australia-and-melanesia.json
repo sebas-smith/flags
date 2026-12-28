@@ -1,0 +1,26 @@
+{
+  "365x500": { "land": [12,48,350,448], "flag": 40, "pins": {
+    "au": {"at":[112,238],"on":true},
+    "pg": {"at":[145,79],"from":"bottom"},
+    "sb": {"at":[225,93],"from":"bottom"},
+    "vu": {"at":[308,130],"from":"bottom"},
+    "fj": {"at":[320,237],"name":"below","from":"top"},
+    "nz": {"at":[264,401],"name":"below","from":"top"}
+  } },
+  "365x620": { "land": [12,78,350,588], "flag": 44, "pins": {
+    "au": {"at":[112,323],"on":true},
+    "pg": {"at":[145,160],"from":"bottom"},
+    "sb": {"at":[226,177],"from":"bottom"},
+    "vu": {"at":[310,213],"from":"bottom"},
+    "fj": {"at":[320,325],"name":"below","from":"top"},
+    "nz": {"at":[264,481],"name":"below","from":"top"}
+  } },
+  "560x520": { "land": [62,60,498,480], "flag": 48, "pins": {
+    "au": {"at":[190,258],"on":true},
+    "pg": {"at":[232,60],"from":"bottom"},
+    "sb": {"at":[341,82],"from":"bottom"},
+    "vu": {"at":[438,124],"from":"bottom"},
+    "fj": {"at":[462,255],"name":"below","from":"top"},
+    "nz": {"at":[378,452],"name":"below","from":"top"}
+  } }
+}

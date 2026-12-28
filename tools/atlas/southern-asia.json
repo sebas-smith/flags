@@ -1,0 +1,35 @@
+{
+  "365x500": { "land": [12,130,354,365], "flag": 44, "pins": {
+    "ir": {"at":[62,78],"from":"bottom"},
+    "af": {"at":[157,88],"from":"bottom"},
+    "np": {"at":[258,124],"from":"bottom"},
+    "bt": {"at":[320,136],"from":"bottom"},
+    "pk": {"at":[88,280],"from":"top","name":"below","dot":[154,212]},
+    "in": {"at":[135,348],"from":"right","dot":[212,256]},
+    "mv": {"at":[128,424],"from":"right"},
+    "bd": {"at":[322,312],"from":"top","name":"below"},
+    "lk": {"at":[305,395],"from":"left","name":"below"}
+  } },
+  "365x620": { "land": [12,198,354,433], "flag": 44, "pins": {
+    "ir": {"at":[62,146],"from":"bottom"},
+    "af": {"at":[157,156],"from":"bottom"},
+    "np": {"at":[258,192],"from":"bottom"},
+    "bt": {"at":[320,204],"from":"bottom"},
+    "pk": {"at":[88,348],"from":"top","name":"below","dot":[154,280]},
+    "in": {"at":[135,416],"from":"right","dot":[212,324]},
+    "mv": {"at":[128,492],"from":"right"},
+    "bd": {"at":[322,380],"from":"top","name":"below"},
+    "lk": {"at":[305,463],"from":"left","name":"below"}
+  } },
+  "560x520": { "land": [72,128,486,412], "flag": 49, "pins": {
+    "ir": {"at":[122,72],"from":"bottom"},
+    "af": {"at":[250,82],"from":"bottom"},
+    "np": {"at":[372,124],"from":"bottom"},
+    "bt": {"at":[450,136],"from":"bottom"},
+    "pk": {"at":[168,308],"from":"top","name":"below","dot":[245,227]},
+    "in": {"at":[230,384],"from":"right","dot":[313,281]},
+    "mv": {"at":[206,470],"from":"right"},
+    "bd": {"at":[456,334],"from":"top","name":"below"},
+    "lk": {"at":[466,420],"from":"left","name":"below"}
+  } }
+}

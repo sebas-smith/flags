@@ -1,0 +1,8 @@
+{
+  "365x500": { "land": [20,40,345,440], "flag": 44, "pins": {
+    "ca": {"at":[125,164],"on":true}, "us": {"at":[184,262],"on":true}, "mx": {"at":[80,378],"name":"below","from":"right"} } },
+  "365x620": { "land": [10,100,355,520], "flag": 48, "pins": {
+    "ca": {"at":[122,229],"on":true}, "us": {"at":[184,333],"on":true}, "mx": {"at":[76,455],"name":"below","from":"right"} } },
+  "560x520": { "land": [40,30,520,490], "flag": 54, "pins": {
+    "ca": {"at":[196,147],"on":true}, "us": {"at":[282,291],"on":true}, "mx": {"at":[150,440],"name":"below","from":"right"} } }
+}

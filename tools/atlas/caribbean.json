@@ -1,0 +1,47 @@
+{
+  "365x500": { "land": [6,97,286,387], "flag": 37, "pins": {
+    "cu": {"at":[41,130],"from":"bottom"},
+    "bs": {"at":[126,107],"from":"left"},
+    "do": {"at":[181,178],"from":"bottom","lines":["Dominican","Republic"]},
+    "kn": {"at":[246,189],"from":"bottom","lines":["Saint Kitts","and Nevis"]},
+    "ag": {"at":[325,181],"from":"left","lines":["Antigua and","Barbuda"]},
+    "dm": {"at":[325,234]},
+    "lc": {"at":[325,286]},
+    "bb": {"at":[330,345]},
+    "vc": {"at":[205,287],"name":"below","lines":["Saint Vincent","and the","Grenadines"]},
+    "gd": {"at":[198,373],"name":"below"},
+    "tt": {"at":[270,389],"name":"below","from":"top","lines":["Trinidad","and Tobago"]},
+    "jm": {"at":[54,295],"name":"below","from":"top"},
+    "ht": {"at":[126,303],"name":"below","from":"top"}
+  } },
+  "365x620": { "land": [6,150,286,440], "flag": 37, "pins": {
+    "cu": {"at":[41,183],"from":"bottom"},
+    "bs": {"at":[126,160],"from":"left"},
+    "do": {"at":[181,231],"from":"bottom","lines":["Dominican","Republic"]},
+    "kn": {"at":[246,242],"from":"bottom","lines":["Saint Kitts","and Nevis"]},
+    "ag": {"at":[325,234],"from":"left","lines":["Antigua and","Barbuda"]},
+    "dm": {"at":[325,287]},
+    "lc": {"at":[325,339]},
+    "bb": {"at":[330,398]},
+    "vc": {"at":[205,340],"name":"below","lines":["Saint Vincent","and the","Grenadines"]},
+    "gd": {"at":[198,426],"name":"below"},
+    "tt": {"at":[270,442],"name":"below","from":"top","lines":["Trinidad","and Tobago"]},
+    "jm": {"at":[54,348],"name":"below","from":"top"},
+    "ht": {"at":[126,356],"name":"below","from":"top"}
+  } },
+  "560x520": { "land": [40,115,440,415], "flag": 42, "pins": {
+    "cu": {"at":[92,132],"from":"bottom"},
+    "bs": {"at":[205,100],"from":"left"},
+    "do": {"at":[292,185],"from":"bottom","lines":["Dominican","Republic"]},
+    "kn": {"at":[380,205],"from":"bottom","lines":["Saint Kitts","and Nevis"]},
+    "ag": {"at":[462,208],"from":"left","lines":["Antigua and","Barbuda"]},
+    "dm": {"at":[482,268]},
+    "lc": {"at":[482,325]},
+    "bb": {"at":[488,385]},
+    "vc": {"at":[345,330],"name":"below","lines":["Saint Vincent","and the","Grenadines"]},
+    "gd": {"at":[318,420],"name":"below"},
+    "tt": {"at":[396,440],"name":"below","from":"top","lines":["Trinidad","and Tobago"]},
+    "jm": {"at":[122,330],"name":"below","from":"top"},
+    "ht": {"at":[222,335],"name":"below","from":"top"}
+  } }
+}

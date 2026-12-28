@@ -1,0 +1,26 @@
+{
+  "365x500": { "land": [5,157,315,351], "flag": 44, "pins": {
+    "mn": {"at":[128,114],"from":"bottom","dot":[136,197]},
+    "cn": {"at":[108,261],"on":true,"dot":[108,261]},
+    "kp": {"at":[318,146],"from":"bottom","dot":[241,225]},
+    "kr": {"at":[254,330],"from":"top","name":"below"},
+    "jp": {"at":[328,316],"from":"top","name":"below","dot":[287,251]},
+    "tw": {"at":[178,392],"from":"top","name":"below"}
+  } },
+  "365x620": { "land": [5,219,315,413], "flag": 44, "pins": {
+    "mn": {"at":[128,176],"from":"bottom","dot":[136,259]},
+    "cn": {"at":[108,323],"on":true,"dot":[108,323]},
+    "kp": {"at":[318,208],"from":"bottom","dot":[241,287]},
+    "kr": {"at":[254,392],"from":"top","name":"below"},
+    "jp": {"at":[328,378],"from":"top","name":"below","dot":[287,313]},
+    "tw": {"at":[178,454],"from":"top","name":"below"}
+  } },
+  "560x520": { "land": [50,150,463,401], "flag": 50, "pins": {
+    "mn": {"at":[205,100],"from":"bottom","dot":[224,200]},
+    "cn": {"at":[180,284],"on":true,"dot":[180,284]},
+    "kp": {"at":[468,148],"from":"bottom","dot":[364,236]},
+    "kr": {"at":[385,366],"from":"top","name":"below"},
+    "jp": {"at":[476,350],"from":"top","name":"below","dot":[425,271]},
+    "tw": {"at":[294,446],"from":"top","name":"below"}
+  } }
+}

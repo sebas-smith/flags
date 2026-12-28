@@ -74,11 +74,11 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
 - **Nothing on the answer's card is ever cut off**: when the explanation and the look-alikes don't both fit, the
   look-alikes get a side of their own, and a very long explanation comes down a size (Seb, 28 Dec 2026).
 - **"I knew it" can be undone** until Next is pressed: Undo takes its place and puts the miss back as it was.
-- **Map: a region at a time**, its land in the middle and every flag round it with its name and a line to its place
-  (Seb, 28 Dec 2026). Laid out as a printed atlas does it: the flags in rows over and under the land and columns beside
-  it, never on it; each line from the middle of a flag's edge to a dot inside its country, with the name on the flag's
-  other side. Where they go is worked out ahead by `node tools/atlas.mjs` (a few minutes) so that no lines cross; the
-  test holds every map to all of that. Run it again if a region or a name changes. Fingers zoom the whole picture, flags included, close
+- **Map: a region at a time**, with every flag by its country and a line to it. The flags are placed by hand
+  (`tools/atlas/<region>.json`), because rows worked out by a program ignored the geography: they follow the shape of
+  the land in the same order as the countries, on the side that faces open sea, as near as they can be without covering
+  a country (Seb, 28 Dec 2026). Move one there, then run `node tools/atlas.mjs`, which checks every map and writes them
+  for the page. Fingers zoom the whole picture, flags included, close
   enough to study an emblem; a tap on a flag or country opens it, and on land outside the region goes there. The
   names can be hidden. It is for studying, so it shows every flag, met or not.
 - **The map** is drawn from Natural Earth's 1:50m outlines (every country but Tuvalu has a shape). There are

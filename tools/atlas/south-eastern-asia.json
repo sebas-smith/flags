@@ -1,0 +1,41 @@
+{
+  "365x500": { "land": [25,118,359,390], "flag": 34, "pins": {
+    "mm": {"at":[32,99],"from":"bottom","dot":[51,168]},
+    "th": {"at":[73,45],"from":"bottom","dot":[81,192]},
+    "la": {"at":[137,57],"from":"bottom","dot":[88,170]},
+    "vn": {"at":[201,97],"from":"left","dot":[116,166]},
+    "kh": {"at":[177,162],"from":"left","dot":[125,220]},
+    "bn": {"at":[177,213],"from":"bottom"},
+    "sg": {"at":[147,277],"from":"left"},
+    "my": {"at":[33.2,259],"from":"right","dot":[91,286]},
+    "ph": {"at":[293,169],"from":"left","dot":[226,198]},
+    "id": {"at":[150,421],"name":"below","from":"top","dot":[166,366]},
+    "tl": {"at":[264,411],"name":"below","from":"top"}
+  } },
+  "365x620": { "land": [25,197,359,469], "flag": 34, "pins": {
+    "mm": {"at":[32,178],"from":"bottom","dot":[51,247]},
+    "th": {"at":[73,124],"from":"bottom","dot":[81,271]},
+    "la": {"at":[137,136],"from":"bottom","dot":[88,249]},
+    "vn": {"at":[201,176],"from":"left","dot":[116,245]},
+    "kh": {"at":[177,241],"from":"left","dot":[125,299]},
+    "bn": {"at":[177,292],"from":"bottom"},
+    "sg": {"at":[147,356],"from":"left"},
+    "my": {"at":[33.2,338],"from":"right","dot":[91,365]},
+    "ph": {"at":[293,248],"from":"left","dot":[226,277]},
+    "id": {"at":[150,502],"name":"below","from":"top","dot":[166,445]},
+    "tl": {"at":[275,502],"name":"below","from":"top"}
+  } },
+  "560x520": { "land": [109,102,508,429], "flag": 43, "pins": {
+    "mm": {"at":[80,88],"from":"bottom","dot":[140,162]},
+    "th": {"at":[162,46],"from":"bottom","dot":[175,191]},
+    "la": {"at":[241,50],"from":"bottom","dot":[184,165]},
+    "vn": {"at":[325,80],"from":"left","dot":[217,161]},
+    "kh": {"at":[298,158],"from":"left","dot":[228,225]},
+    "bn": {"at":[295,229],"from":"bottom"},
+    "sg": {"at":[256,289],"from":"left"},
+    "my": {"at":[104,268],"from":"right","dot":[187,303]},
+    "ph": {"at":[440,170],"from":"left","dot":[350,198]},
+    "id": {"at":[252,468],"name":"below","from":"top","dot":[277,400]},
+    "tl": {"at":[396,468],"name":"below","from":"top"}
+  } }
+}

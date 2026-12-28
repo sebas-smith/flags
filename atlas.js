@@ -48,9 +48,9 @@ export function frame(region) {
   return { lon: (x0 + x1) / 2, lat, k, w: (x1 - x0) * k, h: y1 - y0 };
 }
 
-// Where the flags go was worked out ahead for several shapes of map (tools/atlas.mjs, into data/atlas.js), each
+// Where the flags go was settled by hand for several shapes of map (tools/atlas/, put into data/atlas.js), each
 // { W, H, unit, x, y, pins: [[code, flag's middle x, y, its width, 1 if the name is under it, the name's lines, its line
-// from the dot to the flag's edge]] } in pixels of a map that size; x and y are where the middle of the land is. The page
+// from the dot to the flag's edge, or only the dot for a flag on its own land]] } in pixels of a map that size; x and y are where the middle of the land is. The page
 // takes the tallest that fits what it has and scales it to its width; spare height just shows more of the map.
 export function layout(region, W, H) {
   const all = plans[region.name];

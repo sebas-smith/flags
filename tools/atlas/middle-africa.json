@@ -1,0 +1,38 @@
+{
+  "365x500": { "land": [85,58,327,410], "flag": 35, "pins": {
+    "td": {"at":[109,88],"from":"right"},
+    "cf": {"at":[267,78],"from":"bottom","dot":[217,195],"lines":["Central African","Republic"]},
+    "ss": {"at":[308,133],"from":"bottom"},
+    "cm": {"at":[63,148],"from":"right"},
+    "gq": {"at":[59,219],"from":"right"},
+    "st": {"at":[61,285],"name":"below","from":"top"},
+    "ga": {"at":[75,351],"name":"below","from":"right"},
+    "cg": {"at":[100,412],"name":"below","from":"top","dot":[133,291]},
+    "ao": {"at":[175,449],"name":"below","from":"top","dot":[175,368]},
+    "cd": {"at":[304,387],"name":"below","from":"top","dot":[244,299]}
+  } },
+  "365x620": { "land": [70,102,345,502], "flag": 40, "pins": {
+    "td": {"at":[95,140],"from":"right"},
+    "cf": {"at":[276,129],"from":"bottom","dot":[220,258],"lines":["Central African","Republic"]},
+    "ss": {"at":[323,186],"from":"bottom"},
+    "cm": {"at":[48,204],"from":"right"},
+    "gq": {"at":[40,285],"from":"right"},
+    "st": {"at":[42,363],"name":"below","from":"top"},
+    "ga": {"at":[56,432],"name":"below","from":"right"},
+    "cg": {"at":[87,499],"name":"below","from":"top","dot":[124,366]},
+    "ao": {"at":[172,546],"name":"below","from":"top","dot":[172,454]},
+    "cd": {"at":[318,476],"name":"below","from":"top","dot":[250,376]}
+  } },
+  "560x520": { "land": [173,62,423,426], "flag": 38, "pins": {
+    "td": {"at":[198,93],"from":"right"},
+    "cf": {"at":[361,82],"from":"bottom","dot":[310,204],"lines":["Central African","Republic"]},
+    "ss": {"at":[403,139],"from":"bottom"},
+    "cm": {"at":[150,155],"from":"right"},
+    "gq": {"at":[146,228],"from":"right"},
+    "st": {"at":[148,297],"name":"below","from":"top"},
+    "ga": {"at":[162,365],"name":"below","from":"right"},
+    "cg": {"at":[188,428],"name":"below","from":"top","dot":[222,302]},
+    "ao": {"at":[266,466],"name":"below","from":"top","dot":[266,382]},
+    "cd": {"at":[399,402],"name":"below","from":"top","dot":[337,311]}
+  } }
+}

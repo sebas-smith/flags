@@ -1,4 +1,5 @@
 // Checks the rules in core.js.  node tools/test.mjs
+import fs from "node:fs";
 import assert from "node:assert/strict";
 import * as core from "../core.js";
 
@@ -159,40 +160,20 @@ for (const c of core.countries) {
   assert.equal(core.merge(core.emptyStore(), { hints: { zz: { x: "a", t: 1 }, fr: { x: 5, t: 1 }, de: { x: "a".repeat(500), t: 1 } } }), 0, "rubbish is ignored");
 }
 // ---- The Map page ----
-// Every country is on one map. On each, at every size it was worked out for: every dot is inside its country, every line
-// goes from its dot to the edge of its flag, no two lines cross, none goes behind a flag or a name or through another
-// country's dot, no flags touch, none stands on the land being studied, and all is inside the map and clear of the button.
+// Every country is on one map, and every map, at each of its sizes, is as its flags were placed by hand and has nothing
+// wrong with it: each dot in its country, each line from there to the edge of its flag, no lines crossing or going behind
+// a flag, a name or another dot, nothing covering a country of the region, nothing touching or off the map (see check).
 {
-  const atlas = await import("../atlas.js"), { between, width, FOOT } = await import("./atlas.mjs"), plans = (await import("../data/atlas.js")).default, world = (await import("../data/map.js")).default;
+  const atlas = await import("../atlas.js"), { SHAPES, file, plan, check } = await import("./atlas.mjs"), plans = (await import("../data/atlas.js")).default;
   assert.deepEqual(atlas.regions.flatMap((r) => r.codes).sort(), core.countries.map((c) => c.c).sort());
-  const holds = (ring, x, y) => { let c = false; for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) if (ring[i + 1] > y !== ring[j + 1] > y && x < ((ring[j] - ring[i]) * (y - ring[i + 1])) / (ring[j + 1] - ring[i + 1]) + ring[i]) c = !c; return c; };
-  const big = (ring) => { let a = 0; for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) a += ring[j] * ring[i + 1] - ring[i] * ring[j + 1]; return Math.abs(a); };
-  for (const r of atlas.regions) for (const plan of plans[r.name]) {
-    const where = `${r.name} at ${plan.W}x${plan.H}`, f = atlas.frame(r), count = { touch: 0, cross: 0, behind: 0, dots: 0 }, near = (a, b) => Math.abs(a - b) < 0.3;
-    assert.deepEqual(plan.pins.map((p) => p[0]), r.codes, `${where} is out of date: run tools/atlas.mjs`);
-    const pins = plan.pins.map(([code, x, y, w, below, lines, path]) => {
-      const c = core.byCode.get(code), h = w / c.ar, half = Math.max(w, ...lines.map(width)) / 2, name = lines.length * atlas.LINE, dot = path[0], end = path[path.length - 1];
-      assert.equal(lines.join(" "), c.n);
-      const box = [x - half, y - h / 2 - (below ? 0 : name), x + half, y + h / 2 + (below ? name : 0)];
-      assert.ok(box[0] >= -plan.W / 2 && box[2] <= plan.W / 2 && box[1] >= -plan.H / 2 && box[3] <= plan.H / 2 - FOOT + 8, `${code} sticks out: ${where}`);
-      assert.ok((near(end[0], x) && near(Math.abs(end[1] - y), h / 2)) || (near(end[1], y) && near(Math.abs(end[0] - x), w / 2)), `${code}'s line misses its flag: ${where}`);
-      if (end[0] === x) assert.equal(end[1] > y, !below, `${code}'s line meets its name: ${where}`);
-      const lon = ((dot[0] - plan.x) * plan.unit) / f.k + f.lon, lat = f.lat - (dot[1] - plan.y) * plan.unit, rings = (world.shapes[code] || []).map(([ring]) => ring);
-      if (rings.some((ring) => big(ring) * Math.cos((lat * Math.PI) / 180) > 0.2) && code !== "ki") assert.ok(rings.some((ring) => [-360, 0, 360].some((turn) => holds(ring, lon + turn, lat))), `${code}'s dot is outside it: ${where}`);
-      const [sx, sy] = atlas.spot(code), off = lon - sx, across = Math.abs(off - Math.round(off / 360) * 360);
-      assert.ok(Math.abs(dot[0]) < plan.W / 2 && Math.abs(dot[1]) < plan.H / 2 && across < 25 && Math.abs(lat - sy) < 20, `${code}'s dot is far away: ${where}`);
-      return { code, box: [box[0] + 0.2, box[1] + 0.2, box[2] - 0.2, box[3] - 0.2], dot, path };
-    });
-    for (const a of pins) for (const b of pins) {
-      if (a.code < b.code) between(a, b, count);
-      assert.ok(!(b.dot[0] > a.box[0] && b.dot[0] < a.box[2] && b.dot[1] > a.box[1] && b.dot[1] < a.box[3]), `${a.code} covers ${b.code}: ${where}`);
-    }
-    // The land's frame, which no flag may stand on.
-    const land = [plan.x - f.w / plan.unit / 2 + 1, plan.y - f.h / plan.unit / 2 + 1, plan.x + f.w / plan.unit / 2 - 1, plan.y + f.h / plan.unit / 2 - 1];
-    for (const p of pins) assert.ok(p.box[2] <= land[0] || p.box[0] >= land[2] || p.box[3] <= land[1] || p.box[1] >= land[3], `${p.code} stands on the land: ${where}`);
-    assert.deepEqual(count, { touch: 0, cross: 0, behind: 0, dots: 0 }, where);
+  for (const r of atlas.regions) {
+    const hand = JSON.parse(fs.readFileSync(file(r), "utf8"));
+    const made = SHAPES.map(([W, H]) => plan(r, W, H, hand[`${W}x${H}`]));
+    assert.deepEqual(plans[r.name], JSON.parse(JSON.stringify(made)), `${r.name} is out of date: run tools/atlas.mjs`);
+    for (const p of made) assert.deepEqual(check(r, p).bad, [], `${r.name} at ${p.W}x${p.H}`);
   }
 }
+
 // ---- Names written on flags ----
 {
   const garble = (await import("../data/garble.js")).default, fs = await import("node:fs");

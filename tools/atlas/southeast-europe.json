@@ -1,0 +1,35 @@
+{
+  "365x500": { "land": [22,120,345,360], "flag": 38, "pins": {
+    "hr": {"at":[70,132],"dot":[83,192]},
+    "rs": {"at":[152,130],"dot":[151,208]},
+    "ro": {"at":[250,88],"dot":[251,178]},
+    "bg": {"at":[295,343],"name":"below"},
+    "mk": {"at":[210,385],"name":"below","lines":["North","Macedonia"]},
+    "al": {"at":[139,410],"name":"below"},
+    "xk": {"at":[78,392],"name":"below","from":"top"},
+    "me": {"at":[42,333],"name":"below"},
+    "ba": {"at":[42,264],"name":"below","lines":["Bosnia and","Herzegovina"]}
+  } },
+  "365x620": { "land": [20,175,348,435], "flag": 42, "pins": {
+    "hr": {"at":[68,190],"dot":[82,256]},
+    "rs": {"at":[152,188],"dot":[151,273]},
+    "ro": {"at":[250,146],"dot":[253,242]},
+    "bg": {"at":[302,418],"name":"below"},
+    "mk": {"at":[226,466],"name":"below","lines":["North","Macedonia"]},
+    "al": {"at":[151,494],"name":"below"},
+    "xk": {"at":[84,472],"name":"below"},
+    "me": {"at":[45,409],"name":"below"},
+    "ba": {"at":[45,340],"name":"below","lines":["Bosnia and","Herzegovina"]}
+  } },
+  "560x520": { "land": [90,100,470,400], "flag": 46, "pins": {
+    "hr": {"at":[150,112],"dot":[162,193]},
+    "rs": {"at":[250,108],"dot":[242,213]},
+    "ro": {"at":[365,66],"dot":[359,177]},
+    "bg": {"at":[420,380],"name":"below"},
+    "mk": {"at":[330,415],"name":"below","lines":["North","Macedonia"]},
+    "al": {"at":[242,440],"name":"below"},
+    "xk": {"at":[158,415],"name":"below","from":"top"},
+    "me": {"at":[100,348],"name":"below"},
+    "ba": {"at":[98,270],"name":"below","lines":["Bosnia and","Herzegovina"]}
+  } }
+}
