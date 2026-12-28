@@ -179,6 +179,10 @@ function questionFlag(code, h, alt = "") {
   }).catch(() => { i.src = real; });   // better the name than no flag at all
   return i;
 }
+// Holding a finger on a flag (or a right click) opens the browser's picture menu, which shows the file's name, "ni.svg", and
+// offers to look the picture up: the answer. So there is no such menu in a question, but for the answer box, to paste.
+// The flags there also let touches through (style.css), so nothing under the finger is a picture (Seb, 28 Dec 2026).
+document.addEventListener("contextmenu", (e) => { if (e.target.closest?.(".ask") && !e.target.closest("input")) e.preventDefault(); });
 let toastTimer;
 function toast(text) {
   const t = $("toast");
@@ -1281,7 +1285,7 @@ function pushSoon() {
 // depend on it. A new figure waits for the next question, so nothing moves under the learner's eyes. (Seb, 28 Dec
 // 2026, on a big gap there; and then: don't change the flag sizes)
 const ROOM = "flags-room";
-let measured = 0, tall = 0, room = {}, noting;
+let measured = 0, tall = 0, room = {}, need = 0, noting;
 try { room = JSON.parse(localStorage.getItem(ROOM)) || {}; } catch {}
 function note() {   // the keyboard has been up and still for a moment
   clearTimeout(noting);
@@ -1301,6 +1305,7 @@ function fit() {
   const space = Math.max(96, Math.min(tall * 0.4, left - 148 - (low ? 8 : 16)));   // the answer's map needs its share
   const set = (name, n) => document.documentElement.style.setProperty(name, Math.round(n) + "px");
   set("--tall", flag); set("--stage", space);
+  need = space + 148;
 }
 function measure() {
   if (innerWidth !== measured) { measured = innerWidth; tall = 0; }   // turned round, or unfolded
@@ -1312,9 +1317,13 @@ function measure() {
 measure();
 addEventListener("resize", measure);
 if (window.visualViewport) {
-  let last = 0;
-  const seen = () => {
+  // While a keyboard slides up, Chrome can say for a moment that far less is left than there will be, and the flag shrank
+  // and sprang back (Seb, 28 Dec 2026). So a height the question doesn't fit in only counts once it has lasted.
+  let last = 0, doubt = 0;
+  const seen = (sure) => {
     if (visualViewport.scale > 1.01) return;   // pinched in to look closer: leave the layout alone (a session can't be: style.css)
+    if (visualViewport.height >= need) { clearTimeout(doubt); doubt = 0; }
+    else if (sure !== true) { doubt ||= setTimeout(() => { doubt = 0; seen(true); }, 600); return; }
     document.documentElement.style.setProperty("--vvh", visualViewport.height + "px");
     document.documentElement.style.setProperty("--vvt", visualViewport.offsetTop + "px");
     if (visualViewport.height !== last) { last = visualViewport.height; note(); }
