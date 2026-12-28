@@ -75,8 +75,10 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
   look-alikes get a side of their own, and a very long explanation comes down a size (Seb, 28 Dec 2026).
 - **"I knew it" can be undone** until Next is pressed: Undo takes its place and puts the miss back as it was.
 - **Map: a region at a time**, its land in the middle and every flag round it with its name and a line to its place
-  (Seb, 28 Dec 2026). Where the flags go is worked out ahead by `node tools/atlas.mjs` (a few minutes), so that no
-  lines cross or run behind a flag; the test holds every map to that. Run it again if a region or a name changes. Fingers zoom the whole picture, flags included, close
+  (Seb, 28 Dec 2026). Laid out as a printed atlas does it: the flags in rows over and under the land and columns beside
+  it, never on it; each line from the middle of a flag's edge to a dot inside its country, with the name on the flag's
+  other side. Where they go is worked out ahead by `node tools/atlas.mjs` (a few minutes) so that no lines cross; the
+  test holds every map to all of that. Run it again if a region or a name changes. Fingers zoom the whole picture, flags included, close
   enough to study an emblem; a tap on a flag or country opens it, and on land outside the region goes there. The
   names can be hidden. It is for studying, so it shows every flag, met or not.
 - **The map** is drawn from Natural Earth's 1:50m outlines (every country but Tuvalu has a shape). There are

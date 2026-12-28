@@ -49,7 +49,8 @@ export function frame(region) {
 }
 
 // Where the flags go was worked out ahead for several shapes of map (tools/atlas.mjs, into data/atlas.js), each
-// { W, H, unit, x, y, size, pins: [[code, box middle x, y, lines of its name]] } in pixels of a map that size. The page
+// { W, H, unit, x, y, pins: [[code, flag's middle x, y, its width, 1 if the name is under it, the name's lines, its line
+// from the dot to the flag's edge]] } in pixels of a map that size; x and y are where the middle of the land is. The page
 // takes the tallest that fits what it has and scales it to its width; spare height just shows more of the map.
 export function layout(region, W, H) {
   const all = plans[region.name];
@@ -58,15 +59,3 @@ export function layout(region, W, H) {
   return { ...fits, scale: Math.min(W / fits.W, H / fits.H) };
 }
 export const LINE = 13, FONT = 11;   // a line of a name, and its letters, in those pixels
-// A country's flag and name as a box: its size, and where its line starts.
-export function pin(code, size, lines, f, unit) {
-  const c = byCode.get(code), [lon, lat] = spot(code), d = lon - f.lon, fw = size * Math.sqrt(c.ar / 1.5), fh = fw / c.ar;
-  return { code, fw, fh, lines, h: fh + lines.length * LINE + 2, x: ((d - Math.round(d / 360) * 360) * f.k) / unit, y: (f.lat - lat) / unit };
-}
-// Where the line from its pin meets box p standing at o: the nearest point of the flag, or of the name above it for a
-// pin higher up.
-export function edge(o, p) {
-  const near = (v, mid, size) => Math.max(mid - size / 2, Math.min(mid + size / 2, v));
-  if (p.y < o.y - p.h / 2) return [near(p.x, o.x, p.tw), o.y - p.h / 2];
-  return [near(p.x, o.x, p.fw), near(p.y, o.y + (p.h - p.fh) / 2, p.fh)];
-}

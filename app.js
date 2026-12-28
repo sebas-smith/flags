@@ -893,21 +893,18 @@ function viewMap() {
 function regionMap(region, go) {
   const f = atlas.frame(region), inside = new Set(region.codes);
   let unit = 0, pins = [];   // unit: drawn units (degrees) for each pixel of the plan, which the pins are in
-  const pen = document.createElement("canvas").getContext("2d");
   const font = (px) => `600 ${px}px Instrument, system-ui, sans-serif`;
   let plan = null;
   const fit = (W, H) => {
     if (!W || !H) return 0;
     plan = atlas.layout(region, W, H);
     unit = plan.unit;
-    pen.font = font(atlas.FONT);
     // The plan counts from the middle of the map, and may have the land to one side of that; here all is counted
     // from the middle of the land, and the view starts to the side of it.
-    pins = plan.pins.map(([code, x, y, lines]) => {
-      const p = atlas.pin(code, plan.size, lines, f, plan.unit);
-      p.tw = Math.max(...lines.map((t) => pen.measureText(t).width)); p.w = Math.max(p.fw, p.tw);
-      p.at = { x: x - plan.x, y: y - plan.y }; [p.at.ex, p.at.ey] = atlas.edge(p.at, p);
-      return p;
+    const here = ([x, y]) => [x - plan.x, y - plan.y];
+    pins = plan.pins.map(([code, x, y, w, below, lines, path]) => {
+      const [cx, cy] = here([x, y]);
+      return { code, x: cx, y: cy, w, h: w / byCode.get(code).ar, below, lines, path: path.map(here) };
     });
     return { h: (unit / plan.scale) * H, x: -plan.x * unit, y: -plan.y * unit };
   };
@@ -915,17 +912,21 @@ function regionMap(region, go) {
   const over = (ctx, { v, s, W, H, d, tone }) => {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     const z = s * unit, X = (x) => (x * unit - v.x) * s + W / 2, Y = (y) => (y * unit - v.y) * s + H / 2;   // z: device pixels for each pixel of the layout
-    ctx.strokeStyle = tone.ink; ctx.fillStyle = tone.ink; ctx.lineWidth = 1.1 * d; ctx.lineCap = "round";
-    for (const p of pins) {
-      ctx.beginPath(); ctx.moveTo(X(p.x), Y(p.y)); ctx.lineTo(X(p.at.ex), Y(p.at.ey)); ctx.stroke();
-      ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), 2.6 * d, 0, 2 * Math.PI); ctx.fill();
+    // The lines, each with a dark (or light) edge so it stands out from the borders it crosses.
+    ctx.lineCap = ctx.lineJoin = "round";
+    for (const [wide, tint, r] of [[3.4, tone.well, 4], [1.4, tone.ink, 2.8]]) {
+      ctx.strokeStyle = ctx.fillStyle = tint; ctx.lineWidth = wide * d;
+      for (const p of pins) {
+        ctx.beginPath(); p.path.forEach(([x, y], i) => (i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)))); ctx.stroke();
+        ctx.beginPath(); ctx.arc(X(p.path[0][0]), Y(p.path[0][1]), r * d, 0, 2 * Math.PI); ctx.fill();
+      }
     }
     const px = Math.min(11 * z, 16 * d);
     ctx.font = font(px); ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; ctx.lineJoin = "round";
     let blurred = false;
     for (const p of pins) {
-      const w = p.fw * z, t = p.fh * z, x = X(p.at.x) - w / 2, y = Y(p.at.y + p.h / 2) - t;
-      if (x > W || x + w < 0 || y > H || y + t + 60 * d < 0) continue;
+      const w = p.w * z, t = p.h * z, x = X(p.x) - w / 2, y = Y(p.y) - t / 2;
+      if (x > W || x + w < 0 || y - 60 * d > H || y + t + 60 * d < 0) continue;
       const pic = pictures.get(p.code);
       ctx.fillStyle = tone.well; ctx.fillRect(x, y, w, t);
       if (pic?.canvas) ctx.drawImage(pic.canvas, x, y, w, t);
@@ -934,23 +935,23 @@ function regionMap(region, go) {
       if (!chart.names) continue;
       ctx.strokeStyle = tone.well; ctx.lineWidth = 3.5 * d; ctx.fillStyle = tone.ink;
       p.lines.forEach((line, i) => {
-        const ty = y - 4 * d - (p.lines.length - 1 - i) * px * 1.12;
+        const ty = p.below ? y + t + px * (1.05 + i * 1.12) : y - 4 * d - (p.lines.length - 1 - i) * px * 1.12;
         ctx.strokeText(line, x + w / 2, ty); ctx.fillText(line, x + w / 2, ty);
       });
     }
     // Pictures are only made when the map is still: making one takes longer than a frame.
     clearTimeout(sharpen);
     if (blurred) sharpen = setTimeout(() => {
-      const shown = pins.filter((p) => { const x = X(p.at.x), y = Y(p.at.y), r = p.w * z; return x > -r && x < W + r && y > -r && y < H + r; });
-      Promise.all(shown.map((p) => picture(p.code, Math.min(1800, p.fw * z * 1.25)))).then((made) => { if (made.some(Boolean)) box.redraw(); });
+      const shown = pins.filter((p) => { const x = X(p.x), y = Y(p.y), r = p.w * z; return x > -r && x < W + r && y > -r && y < H + r; });
+      Promise.all(shown.map((p) => picture(p.code, Math.min(1800, p.w * z * 1.25)))).then((made) => { if (made.some(Boolean)) box.redraw(); });
     }, 60);
   };
   const tap = (x, y, code) => {
     x /= unit; y /= unit;
-    const hit = pins.find((p) => Math.abs(x - p.at.x) <= p.w / 2 + 3 && Math.abs(y - p.at.y) <= p.h / 2 + 3);
+    const hit = pins.find((p) => { const name = p.lines.length * atlas.LINE; return Math.abs(x - p.x) <= p.w / 2 + 4 && y >= p.y - p.h / 2 - (p.below ? 4 : name) && y <= p.y + p.h / 2 + (p.below ? name : 4); });
     if (hit) return showDetail(hit.code);
     if (inside.has(code)) return showDetail(code);
-    const near = pins.filter((p) => Math.hypot(x - p.x, y - p.y) < 16).sort((a, b) => Math.hypot(x - a.x, y - a.y) - Math.hypot(x - b.x, y - b.y))[0];   // an island too small to hit
+    const off = (p) => Math.hypot(x - p.path[0][0], y - p.path[0][1]), near = pins.filter((p) => off(p) < 16).sort((a, b) => off(a) - off(b))[0];   // an island too small to hit
     if (near) return showDetail(near.code);
     if (code) go(atlas.regions.findIndex((r) => r.codes.includes(code)));
   };

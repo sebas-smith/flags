@@ -1,141 +1,207 @@
 // Works out where the flags go on each map of the Map page, and writes data/atlas.js. Run it after changing which
 // countries are on a map, a name, or how the maps are framed:  node tools/atlas.mjs [region]   (a few minutes)
-// The page used to do this itself in a tenth of a second, and the crowded maps came out as a tangle: lines crossing,
-// running through other countries' dots and behind other flags (Seb on the Caribbean, 28 Dec 2026). Here each map is
-// tried with the land at several sizes and places, and the flags are moved about at random many thousands of times,
-// settling slowly (annealing), with a tangle costing far more than a long line.
+// The flags stand round the land in rows over and under it and columns beside it, as the labels do in a printed atlas,
+// never on it. A line runs from the middle of a flag's edge to a dot well inside its country, and the name is on the
+// flag's other side, so a line never meets a word. An outer row stands over the gaps of the inner one: its lines come
+// straight through a gap and only then turn to their dots. Which flag has which place is settled by swapping them at
+// random, less and less freely (annealing), with a crossing costing far more than a long line. (Seb, 28 Dec 2026, on
+// flags scattered wherever they fitted: Cuba's dot was in the sea and Haiti's line ran into its name.)
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
-import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
-import { regions, frame, pin, edge, LINE } from "../atlas.js";
+import { Worker, isMainThread, parentPort } from "node:worker_threads";
+import { regions, frame, spot, LINE } from "../atlas.js";
 import { byCode } from "../core.js";
 import world from "../data/map.js";
 
-const SHAPES = [[365, 470], [365, 550], [365, 630], [560, 420], [560, 520], [560, 620]];   // phones, then a computer
+const SHAPES = [[365, 500], [365, 560], [365, 620], [560, 420], [560, 520], [560, 620]];   // phones, then a computer
+export const FOOT = 58;   // kept clear at the bottom for the "Hide names" button
 // How wide each letter of the names is at 11px (Instrument Sans, semi-bold), measured in a browser.
 const WIDE = {"B":7.1,"e":6.3,"l":2.9,"g":6.8,"i":2.9,"u":6.6,"m":10.4,"F":6.5,"r":4.3,"a":6.1,"n":6.7,"c":6.1,"G":8.4,"y":5.9,"L":6.5,"h":6.7,"t":4.5,"s":5.4,"H":8,"x":6.5,"b":6.8,"o":6.6,"N":8,"d":6.8,"M":9.9,"I":2.8,"P":7.3,"S":7,"w":8.8,"z":5.6,"D":8.3,"k":6.1,"E":6.9,"v":5.9," ":2.1,"C":8.2,"U":7.7,"K":7.8,"A":8.1,"R":7.3,"p":6.8,"V":8.1,"T":7.3,"j":2.9,"J":4.7,"-":5.4,"f":4.1,"Q":8.9,"q":6.8,"Y":7.7,"O":8.7,"Z":6.9};
 export const width = (text) => [...text.normalize("NFD").replace(/[\u0300-\u036f]/g, "")].reduce((n, ch) => n + (WIDE[ch] ?? 7), 0);
-function lines(name, most) {
+function wrap(name, most) {
   const out = [];
   for (const word of name.split(" ")) { const last = out[out.length - 1]; if (last && width(last + " " + word) <= most) out[out.length - 1] += " " + word; else out.push(word); }
   return out;
 }
 
 const side = (ax, ay, bx, by, cx, cy) => (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
-const cross = (ax, ay, bx, by, cx, cy, dx, dy) => side(ax, ay, bx, by, cx, cy) * side(ax, ay, bx, by, dx, dy) < 0 && side(cx, cy, dx, dy, ax, ay) * side(cx, cy, dx, dy, bx, by) < 0;
-function gap(px, py, ax, ay, bx, by) {   // from a point to a line
-  const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l)) : 0;
-  return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+export const cross = (a, b, c, d) => side(...a, ...b, ...c) * side(...a, ...b, ...d) < 0 && side(...c, ...d, ...a) * side(...c, ...d, ...b) < 0;
+export function gap(p, a, b) {   // from a point to a line
+  const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l)) : 0;
+  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
 }
-function meetsBox(ax, ay, bx, by, o, p, m) {   // does a line go through (or within m of) box p standing at o?
-  const l = o.x - p.w / 2 - m, r = o.x + p.w / 2 + m, t = o.y - p.h / 2 - m, b = o.y + p.h / 2 + m;
-  if ((ax > l && ax < r && ay > t && ay < b) || (bx > l && bx < r && by > t && by < b)) return true;
-  return cross(ax, ay, bx, by, l, t, r, b) || cross(ax, ay, bx, by, l, b, r, t);
-}
-const BAD = 900;
-// What is wrong between two flags and their lines.
-export function between(p, a, q, b, count) {
-  let cost = 0;
-  const ox = (p.w + q.w) / 2 + 6 - Math.abs(a.x - b.x), oy = (p.h + q.h) / 2 + 6 - Math.abs(a.y - b.y);
-  if (ox > 0 && oy > 0) { cost += 2 * BAD + 60 * Math.min(ox, oy); if (count) count.touch++; }
-  if (cross(p.x, p.y, a.ex, a.ey, q.x, q.y, b.ex, b.ey)) { cost += BAD; if (count) count.cross++; }
-  if (meetsBox(p.x, p.y, a.ex, a.ey, b, q, 2)) { cost += BAD; if (count) count.behind++; }
-  if (meetsBox(q.x, q.y, b.ex, b.ey, a, p, 2)) { cost += BAD; if (count) count.behind++; }
-  // A line must also keep clear of other countries' dots, and two lines mustn't run along each other.
-  const apart = Math.hypot(p.x - q.x, p.y - q.y), room = Math.min(6, apart * 0.7);
-  for (const g of [gap(q.x, q.y, p.x, p.y, a.ex, a.ey), gap(p.x, p.y, q.x, q.y, b.ex, b.ey)]) if (g < room) { cost += BAD * 0.5 * (1 - g / room) + 60; if (count && g < room / 2) count.dots++; }
-  for (const g of [gap(b.ex, b.ey, p.x, p.y, a.ex, a.ey), gap(a.ex, a.ey, q.x, q.y, b.ex, b.ey)]) if (g < 7) cost += (7 - g) * 25;
-  // Flags beside or above each other look tidier in line.
-  const dx = Math.abs(a.x - b.x), dy = Math.abs(a.y - b.y);
-  if (dy < p.h * 1.5 && dx < p.w * 0.5) cost += Math.min(dx, 14) * 1.2; else if (dx < p.w * 1.5 && dy < p.h * 0.5) cost += Math.min(dy, 14) * 1.2;
-  return cost;
+export function through(a, b, [l, t, r, d]) {   // does a line go into a box?
+  const inside = ([x, y]) => x > l && x < r && y > t && y < d;
+  return inside(a) || inside(b) || cross(a, b, [l, t], [r, d]) || cross(a, b, [l, d], [r, t]);
 }
 
-function solve(region, W, H, f, rings, opt, steps, seed) {
-  let s = seed >>> 0; const rnd = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  const unit = Math.max(f.h / opt.f / H, f.w / opt.f / W);
-  const X = opt.x * Math.max(0, W - f.w / unit - 16) / 2, Y = opt.y * Math.max(0, H - f.h / unit - 16) / 2;   // the land moved over, to make room on one side
-  const size = opt.size, pins = region.codes.map((code) => {
-    const c = byCode.get(code), fw = size * Math.sqrt(c.ar / 1.5), ls = lines(c.n, Math.max(fw, 62)), p = pin(code, size, ls, f, unit);
-    p.tw = Math.max(...ls.map(width)); p.w = Math.max(p.fw, p.tw); p.x += X; p.y += Y;
-    return p;
-  }), n = pins.length;
-  // The land, as a grid of cells 6 across.
-  const C = 6, cols = Math.ceil(W / C), rows = Math.ceil(H / C), sum = new Float64Array((cols + 1) * (rows + 1));
-  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-    const x = ((i + 0.5) * C - W / 2 - X) * unit, y = ((j + 0.5) * C - H / 2 - Y) * unit;
-    let on = 0;
-    for (const r of rings) if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) { let c = false; const q = r.pts; for (let a = 0, b = q.length - 2; a < q.length; b = a, a += 2) if (q[a + 1] > y !== q[b + 1] > y && x < ((q[b] - q[a]) * (y - q[a + 1])) / (q[b + 1] - q[a + 1]) + q[a]) c = !c; if (c) { on = 1; break; } }
-    sum[(j + 1) * (cols + 1) + i + 1] = on + sum[j * (cols + 1) + i + 1] + sum[(j + 1) * (cols + 1) + i] - sum[j * (cols + 1) + i];
+// The dot: the point of the country's biggest piece that is furthest from its edges. (The middle of a curved country,
+// Cuba or Croatia, is outside it.) A country too small to have a shape keeps its given place.
+const SET = new Set(["ru", "ki"]);
+// `others`: the places of tiny countries in or beside it, which it keeps its distance from (San Marino, the Vatican).
+export function inland(code, others = []) {
+  const at = spot(code);
+  if (SET.has(code)) return at;
+  let best = null, size = 0;
+  for (const [round] of world.shapes[code] || []) {
+    const ring = round.map((v, i) => (i % 2 ? v : v + Math.round((at[0] - v) / 360) * 360));   // Fiji is on both sides of the date line
+    let a = 0; for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) a += ring[j] * ring[i + 1] - ring[i] * ring[j + 1];
+    a = Math.abs(a) * Math.cos((ring[1] * Math.PI) / 180); if (a > size) { size = a; best = ring; }
   }
-  const under = (x, y, p) => {   // cells of land hidden
-    const i0 = Math.max(0, Math.floor((x - p.w / 2 + W / 2) / C)), i1 = Math.min(cols, Math.ceil((x + p.w / 2 + W / 2) / C)), j0 = Math.max(0, Math.floor((y - p.h / 2 + H / 2) / C)), j1 = Math.min(rows, Math.ceil((y + p.h / 2 + H / 2) / C)), w = cols + 1;
-    return sum[j1 * w + i1] - sum[j0 * w + i1] - sum[j1 * w + i0] + sum[j0 * w + i0];
-  };
-  const put = (i, x, y) => {
-    const p = pins[i], mx = W / 2 - p.w / 2 - 7, my = H / 2 - p.h / 2 - 7;
-    x = Math.max(-mx, Math.min(mx, x)); y = Math.max(-my, Math.min(my, y));
-    if (x + p.w / 2 > W / 2 - 134 && y + p.h / 2 > H / 2 - 58) y = H / 2 - 58 - p.h / 2;   // the button in the corner
-    const a = { x, y }; [a.ex, a.ey] = edge(a, p);
-    const far = Math.hypot(a.ex - p.x, a.ey - p.y);
-    a.cost = far * 1.1 + (far * far) / 260 + under(x, y, p) * 1.6 + (far < 5 ? 40 : 0);
-    for (let j = 0; j < n; j++) { const q = pins[j]; if (Math.abs(q.x - x) < p.w / 2 + 4 && Math.abs(q.y - y) < p.h / 2 + 4) a.cost += j === i ? 60 : BAD; }
-    return a;
-  };
-  const around = (i, a, at, skip = -1) => { let c = a.cost; for (let j = 0; j < n; j++) if (j !== i && j !== skip) c += between(pins[i], a, pins[j], at[j]); return c; };
-  let at = pins.map((p, i) => put(i, p.x + (rnd() - 0.5) * 200, p.y + (rnd() - 0.5) * 200));
-  const total = (at) => { let t = 0; for (let i = 0; i < n; i++) { t += at[i].cost; for (let j = 0; j < i; j++) t += between(pins[i], at[i], pins[j], at[j]); } return t; };
-  let now = total(at), best = now, keep = [...at];
-  for (let k = 0; k < steps; k++) {
-    const T = 500 * Math.pow(0.004, k / steps), i = Math.floor(rnd() * n), r = rnd();
-    if (r < 0.25 && n > 1) {   // two flags change places
-      let j = Math.floor(rnd() * (n - 1)); if (j >= i) j++;
-      const a = put(i, at[j].x, at[j].y), b = put(j, at[i].x, at[i].y);
-      const d = around(i, a, at, j) + around(j, b, at, i) + between(pins[i], a, pins[j], b) - around(i, at[i], at, j) - around(j, at[j], at, i) - between(pins[i], at[i], pins[j], at[j]);
-      if (d < 0 || rnd() < Math.exp(-d / T)) { at[i] = a; at[j] = b; now += d; }
-    } else {
-      const reach = r < 0.45 ? 400 : 6 + 90 * (1 - k / steps), a = put(i, at[i].x + (rnd() - 0.5) * reach, at[i].y + (rnd() - 0.5) * reach);
-      const d = around(i, a, at) - around(i, at[i], at);
-      if (d < 0 || rnd() < Math.exp(-d / T)) { at[i] = a; now += d; }
+  if (!best || size < 0.02) return at;
+  const xs = best.filter((_, i) => !(i % 2)), ys = best.filter((_, i) => i % 2), k = Math.cos(((Math.min(...ys) + Math.max(...ys)) / 2 * Math.PI) / 180);
+  const depth = (x, y) => {
+    let c = false, d = Infinity;
+    for (let i = 0, j = best.length - 2; i < best.length; j = i, i += 2) {
+      if (best[i + 1] > y !== best[j + 1] > y && x < ((best[j] - best[i]) * (y - best[i + 1])) / (best[j + 1] - best[i + 1]) + best[i]) c = !c;
+      d = Math.min(d, gap([x * k, y], [best[i] * k, best[i + 1]], [best[j] * k, best[j + 1]]));
     }
-    if (now < best - 1e-6) { best = now; keep = [...at]; }
+    for (const [a, b] of others) d = Math.min(d, 0.5 * Math.hypot((x - a) * k, y - b));
+    return c ? d : -d;
+  };
+  let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), top = [-Infinity, ...at];
+  const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, far = Math.hypot((x1 - x0) * k, y1 - y0);
+  for (let pass = 0; pass < 5; pass++) {
+    const N = 24, w = (x1 - x0) / N, h = (y1 - y0) / N;
+    for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) {
+      const x = x0 + i * w, y = y0 + j * h, d = depth(x, y); if (d <= 0) continue;
+      const s = d - (0.12 * Math.hypot((x - mx) * k, y - my) * Math.min(1, d / (far * 0.05)));   // near the middle, if it is as good
+      if (s > top[0]) top = [s, x, y];
+    }
+    x0 = top[1] - 2 * w; x1 = top[1] + 2 * w; y0 = top[2] - 2 * h; y1 = top[2] + 2 * h;
   }
-  const count = { touch: 0, cross: 0, behind: 0, dots: 0 };
-  for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) between(pins[i], keep[i], pins[j], keep[j], count);
-  // Small land and small flags are a price too.
-  return { score: best + (0.84 - opt.f) * 500 * (1 + n / 10) + (opt.full - size) * 9 * n, count, plan: { W, H, unit: +unit.toPrecision(5), x: +X.toFixed(1), y: +Y.toFixed(1), size: +size.toFixed(1), pins: pins.map((p, i) => [p.code, +keep[i].x.toFixed(1), +keep[i].y.toFixed(1), p.lines]) } };
+  return [top[1], top[2]];
+}
+
+const M = 8, GAP = 10;
+// The places for one arrangement: { top: [inner, outer], under: [inner, outer], left, right }, and the room left for the land.
+function places(t, W, H, names) {
+  const B = H - FOOT, rows = [], most = Math.max(t.top[0], t.under[0], 1), cell = Math.min((W - 2 * M) / most, 112);
+  const cols = t.left || t.right, high = Math.min(W > 400 ? 54 : 46, (cell - 12) / 1.5, cols ? 46 : 99), wide = Math.min(cell - 10, high * 1.75);
+  const words = names.map((n) => wrap(n, Math.max(wide, cell - 8)).length);
+  // Rows are spaced for names of two lines; the few longer ones go where there is room, at the outside.
+  const deep = Math.min(2, Math.max(...words)), spare = (Math.max(...words) - deep) * LINE;
+  const row = high + deep * LINE + 4, slots = [];
+  let y0 = 6 + (t.top[0] ? spare : 0), y1 = B - 6 - (t.under[0] ? spare : 0);
+  const put = (n, outer, over) => {
+    const inner = over ? t.top[0] : t.under[0], step = (W - 2 * M) / inner, x = (i) => M + step * (outer ? i + 1 : i + 0.5) - W / 2;
+    for (let i = 0; i < (outer ? inner - 1 : inner); i++) slots.push({ x: x(i), side: over ? "t" : "b", outer, y: 0 });
+  };
+  const stand = (over, outer, at) => { for (const s of slots) if (s.side === (over ? "t" : "b") && s.outer === outer) { s.y = at - H / 2; s.turn = 0; } };
+  for (const over of [true, false]) {
+    const [a, b] = over ? t.top : t.under; if (!a) continue;
+    put(a, false, over); if (b) put(b, true, over);
+    if (over) { if (b) { stand(true, true, y0 + row - high / 2); y0 += row + GAP; } stand(true, false, y0 + row - high / 2); y0 += row + 14; }
+    else { if (b) { stand(false, true, y1 - row + high / 2); y1 -= row + GAP; } stand(false, false, y1 - row + high / 2); y1 -= row + 14; }
+  }
+  let x0 = M, x1 = W - M;
+  const col = Math.max(wide, 70);
+  for (const [n, s] of [[t.left, "l"], [t.right, "r"]]) {
+    if (!n) continue;
+    const step = (y1 - y0) / n; if (step < high + 2 * LINE + 8) return null;
+    for (let i = 0; i < n; i++) slots.push({ x: (s === "l" ? M + col / 2 : W - M - col / 2) - W / 2, y: y0 + step * (i + 0.5) + LINE * 0.7 - H / 2, side: s });
+    if (s === "l") x0 += col + 14; else x1 -= col + 14;
+  }
+  for (const s of slots) if (s.outer) s.turn = s.side === "t" ? y0 - 10 - H / 2 : y1 + 10 - H / 2;
+  if (x1 - x0 < W * 0.3 || y1 - y0 < 80) return null;
+  return { slots, high, wide, cell, deep, col, land: [x0 - W / 2, y0 - H / 2, x1 - W / 2, y1 - H / 2] };
+}
+// What is wrong between two flags and their lines. a, b: { box, path (dot first), dot }.
+export function between(a, b, count) {
+  let cost = 0;
+  for (let i = 1; i < a.path.length; i++) for (let j = 1; j < b.path.length; j++) if (cross(a.path[i - 1], a.path[i], b.path[j - 1], b.path[j])) { cost += 1500; if (count) count.cross++; }
+  for (const [p, q] of [[a, b], [b, a]]) for (let i = 1; i < p.path.length; i++) {
+    if (through(p.path[i - 1], p.path[i], q.box)) { cost += 1500; if (count) count.behind++; }
+    const apart = Math.hypot(p.dot[0] - q.dot[0], p.dot[1] - q.dot[1]), room = Math.min(8, apart * 0.75), g = gap(q.dot, p.path[i - 1], p.path[i]);
+    if (g < room) { cost += 500 * (1 - g / room) + 60; if (count && g < Math.min(4, apart * 0.4)) count.dots++; }
+  }
+  if (a.box[0] < b.box[2] && b.box[0] < a.box[2] && a.box[1] < b.box[3] && b.box[1] < a.box[3]) { cost += 3000; if (count) count.touch++; }
+  return cost;
+}
+// One flag in one place.
+function stand(c, s, g) {
+  const w = Math.min(g.wide, g.high * c.ar), h = w / c.ar, text = wrap(c.n, s.side === "l" || s.side === "r" ? Math.max(g.col, 70) : Math.max(g.wide, g.cell - 8)), tw = Math.max(...text.map(width)), th = text.length * LINE + 3;
+  // Rows line up along the edge the lines leave from.
+  const y = s.side === "t" ? s.y + (g.high - h) / 2 : s.side === "b" ? s.y - (g.high - h) / 2 : s.y, half = Math.max(w, tw) / 2 + 1;
+  const from = s.side === "t" ? [s.x, y + h / 2] : s.side === "b" ? [s.x, y - h / 2] : s.side === "l" ? [s.x + w / 2, y] : [s.x - w / 2, y];
+  const box = s.side === "b" ? [s.x - half, y - h / 2, s.x + half, y + h / 2 + th] : [s.x - half, y - h / 2 - th, s.x + half, y + h / 2];
+  return { x: s.x, y, w, h, text, below: s.side === "b", box, from, turn: s.outer ? [s.x, s.turn] : null, out: box[0] < -g.W / 2 + 1 || box[2] > g.W / 2 - 1 };
+}
+function solve(region, W, H, f, dots, t, steps, seed) {
+  const g = places(t, W, H, region.codes.map((c) => byCode.get(c).n)); if (!g) return null;
+  g.W = W;
+  let s = seed; const rnd = () => { s = (s + 0x6d2b79f5) | 0; let q = Math.imul(s ^ (s >>> 15), 1 | s); q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q; return ((q ^ (q >>> 14)) >>> 0) / 4294967296; };
+  const [x0, y0, x1, y1] = g.land, unit = Math.max(f.w / (x1 - x0), f.h / (y1 - y0)), X = (x0 + x1) / 2, Y = (y0 + y1) / 2;
+  const n = region.codes.length, m = g.slots.length;
+  const dot = dots.map(([lon, lat]) => { const d = lon - f.lon; return [((d - Math.round(d / 360) * 360) * f.k) / unit + X, (f.lat - lat) / unit + Y]; });
+  const memo = new Map();
+  const make = (i, j) => {
+    const key = i * 64 + j; let r = memo.get(key); if (r) return r;
+    r = stand(byCode.get(region.codes[i]), g.slots[j], g); r.dot = dot[i]; r.path = [dot[i], ...(r.turn ? [r.turn] : []), r.from];
+    let len = 0; for (let k = 1; k < r.path.length; k++) len += Math.hypot(r.path[k][0] - r.path[k - 1][0], r.path[k][1] - r.path[k - 1][1]);
+    // A line lying nearly along the row it leaves is hard to follow.
+    const [a, b] = r.path, slant = g.slots[j].side === "l" || g.slots[j].side === "r" ? Math.abs(a[1] - b[1]) / (Math.abs(a[0] - b[0]) + 8) : Math.abs(a[0] - b[0]) / (Math.abs(a[1] - b[1]) + 8);
+    r.cost = len * 1.1 + (len * len) / 300 + Math.max(0, slant - 1.2) * 45 + (r.out ? 800 : 0);
+    memo.set(key, r); return r;
+  };
+  const pair = new Map(), two = (i, a, k, b) => { if (i > k) return two(k, b, i, a); const key = ((i * 32 + a) * 32 + k) * 32 + b; let c = pair.get(key); if (c === undefined) pair.set(key, c = between(make(i, a), make(k, b))); return c; };
+  let who = Array.from({ length: m }, (_, i) => (i < n ? i : -1)); for (let i = m - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [who[i], who[j]] = [who[j], who[i]]; }
+  const one = (j, i) => { if (i < 0) return 0; let c = make(i, j).cost; for (let b = 0; b < m; b++) if (b !== j && who[b] >= 0) c += two(i, j, who[b], b); return c; };
+  const total = () => { let c = 0; for (let j = 0; j < m; j++) if (who[j] >= 0) { c += make(who[j], j).cost; for (let b = 0; b < j; b++) if (who[b] >= 0) c += two(who[j], j, who[b], b); } return c; };
+  let now = total(), best = now, keep = [...who];
+  for (let k = 0; k < steps; k++) {
+    const T = 600 * Math.pow(0.005, k / steps), a = Math.floor(rnd() * m), b = Math.floor(rnd() * m); if (a === b || (who[a] < 0 && who[b] < 0)) continue;
+    const both = () => one(a, who[a]) + one(b, who[b]) - (who[a] >= 0 && who[b] >= 0 ? two(who[a], a, who[b], b) : 0), was = both();
+    [who[a], who[b]] = [who[b], who[a]];
+    const d = both() - was;
+    if (d < 0 || rnd() < Math.exp(-d / T)) { now += d; if (now < best - 1e-6) { best = now; keep = [...who]; } } else [who[a], who[b]] = [who[b], who[a]];
+  }
+  const count = { touch: 0, cross: 0, behind: 0, dots: 0 }, set = [];
+  for (let j = 0; j < m; j++) if (keep[j] >= 0) set.push([keep[j], make(keep[j], j)]);
+  for (let i = 0; i < set.length; i++) for (let j = 0; j < i; j++) between(set[i][1], set[j][1], count);
+  // Small land and small flags are a price too, by the head.
+  const land = Math.sqrt((f.w / unit) * (f.h / unit)), r1 = (v) => +v.toFixed(1);
+  const score = best / n + (1 - Math.min(1, land / Math.sqrt(W * (H - FOOT)))) * 320 + (W > 400 ? 54 : 46) * 2.2 - g.high * 2.2;
+  set.sort((a, b) => a[0] - b[0]);
+  return { score, count, t, plan: { W, H, unit: +unit.toPrecision(6), x: r1(X), y: r1(Y), pins: set.map(([i, p]) => [region.codes[i], r1(p.x), r1(p.y), r1(p.w), p.below ? 1 : 0, p.text, p.path.map((q) => q.map(r1))]) } };
 }
 
 function job({ name, W, H }) {
-  const region = regions.find((r) => r.name === name), f = frame(region), n = region.codes.length, rings = [];
-  for (const code of region.codes) for (const [r] of world.shapes[code] || []) {
-    const pts = []; let x = r[0] + Math.round((f.lon - r[0]) / 360) * 360, o = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity };
-    for (let i = 0; i < r.length; i += 2) { if (i) x += r[i] - r[i - 2] - Math.round((r[i] - r[i - 2]) / 360) * 360; const a = (x - f.lon) * f.k, b = f.lat - r[i + 1]; pts.push(a, b); o.x0 = Math.min(o.x0, a); o.x1 = Math.max(o.x1, a); o.y0 = Math.min(o.y0, b); o.y1 = Math.max(o.y1, b); }
-    rings.push({ ...o, pts });
+  const region = regions.find((r) => r.name === name), f = frame(region), n = region.codes.length, tiny = region.codes.filter((c) => (world.shapes[c] || []).every(([ring]) => Math.max(...ring.filter((_, i) => i % 2)) - Math.min(...ring.filter((_, i) => i % 2)) < 0.5)),
+    dots = region.codes.map((c) => inland(c, tiny.filter((t) => t !== c).map(spot))), tries = [], big = W > 400 ? 7 : 5;
+  for (let a = 0; a <= Math.min(big, n); a++) for (let b = 0; b <= Math.max(0, a - 1); b++) for (let c = 0; c <= Math.min(big, n); c++) for (let d = 0; d <= Math.max(0, c - 1); d++) {
+    if ((a && a < 2 && n > 3) || (b && a < 3) || (d && c < 3)) continue;
+    const rest = n - a - b - c - d; if (rest < 0 || rest > 14) continue;
+    for (const l of rest ? [Math.floor(rest / 2), Math.ceil(rest / 2), rest, 0] : [0]) if (l <= 7 && rest - l <= 7) tries.push({ top: [a, b], under: [c, d], left: l, right: rest - l });
   }
-  const full = Math.min(W > 400 ? 116 : 96, Math.max(44, Math.sqrt((W * H * 0.36) / n) * 0.92)), tries = [];
-  for (const size of [full, full * 0.86]) for (const fr of [0.84, 0.7, 0.58]) for (const x of fr > 0.8 ? [0] : [-1, 0, 1]) for (const y of [0]) tries.push({ size: Math.max(size, 42), full, f: fr, x, y });
-  const ranked = tries.map((opt, i) => ({ opt, ...solve(region, W, H, f, rings, opt, 1500 * n, i + 1) })).sort((a, b) => a.score - b.score).slice(0, 4);
-  let best = null;
-  for (const { opt } of ranked) for (const seed of [11, 12]) { const r = solve(region, W, H, f, rings, opt, 9000 * n, seed); if (!best || r.score < best.score) best = { ...r, opt }; }
+  const seen = new Set(), all = tries.filter((t) => { const k = JSON.stringify(t); return !seen.has(k) && seen.add(k); });
+  const rank = (steps, seed) => (t) => solve(region, W, H, f, dots, t, steps, seed);
+  let list = all.map(rank(60 * n, 5)).filter(Boolean).sort((a, b) => a.score - b.score).slice(0, 24);
+  list = list.map((r) => rank(1200 * n, 7)(r.t)).sort((a, b) => a.score - b.score).slice(0, 4);
+  const bad = (r) => r.count.touch + r.count.cross + r.count.behind + r.count.dots, order = (a, b) => bad(a) - bad(b) || a.score - b.score;
+  let best = list.flatMap((r) => [r, rank(5000 * n, 11)(r.t), rank(5000 * n, 12)(r.t)]).sort(order)[0];
+  // Still something wrong: look at every arrangement properly.
+  if (bad(best)) best = [best, ...all.map(rank(1500 * n, 21)).filter(Boolean)].sort(order)[0];
   return best;
 }
 
 if (!isMainThread) parentPort.on("message", (j) => parentPort.postMessage({ j, best: job(j) }));
 else if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
-  const only = process.argv[2], file = path.resolve(import.meta.dirname, "../data/atlas.js");
-  const jobs = regions.filter((r) => !only || r.name === only).sort((a, b) => b.codes.length - a.codes.length).flatMap((r) => SHAPES.map(([W, H]) => ({ name: r.name, W, H }))), found = new Map();
+  const only = process.argv[2]?.split(","), file = path.resolve(import.meta.dirname, "../data/atlas.js");
+  const jobs = regions.filter((r) => !only || only.includes(r.name)).sort((a, b) => b.codes.length - a.codes.length).flatMap((r) => SHAPES.map(([W, H]) => ({ name: r.name, W, H }))), found = new Map();
   await Promise.all(Array.from({ length: Math.max(1, Math.min(6, os.cpus().length - 2)) }, () => new Promise((done, fail) => {
     const w = new Worker(import.meta.filename), next = () => { const j = jobs.shift(); if (j) w.postMessage(j); else { w.terminate(); done(); } };
     w.on("error", fail);
     w.on("message", ({ j, best }) => { found.set(`${j.name}|${j.W}|${j.H}`, best); next(); });
     next();
   })));
+  for (const [k, b] of found) if (!b) throw new Error(`nothing fits: ${k}`);
   const old = only ? (await import("../data/atlas.js")).default : {}, out = {};
   for (const r of regions) {
-    out[r.name] = only && r.name !== only ? old[r.name] : SHAPES.map(([W, H]) => found.get(`${r.name}|${W}|${H}`).plan);
-    if (!only || r.name === only) console.log(r.name.padEnd(24), SHAPES.map(([W, H]) => { const b = found.get(`${r.name}|${W}|${H}`), c = b.count; return `${W}x${H} f${b.opt.f} touch${c.touch} cross${c.cross} behind${c.behind} dots${c.dots}`; }).join(" | "));
+    const mine = !only || only.includes(r.name);
+    out[r.name] = !mine ? old[r.name] : SHAPES.map(([W, H]) => found.get(`${r.name}|${W}|${H}`).plan);
+    if (mine) for (const [W, H] of SHAPES) { const b = found.get(`${r.name}|${W}|${H}`), c = b.count; console.log(r.name.padEnd(24), `${W}x${H}`, `over ${b.t.top} under ${b.t.under} sides ${b.t.left},${b.t.right}`.padEnd(36), `touch${c.touch} cross${c.cross} behind${c.behind} dots${c.dots}`); }
   }
   fs.writeFileSync(file, "// Written by tools/atlas.mjs: don't edit by hand. Where the flags go on each map of the Map page.\nexport default " + JSON.stringify(out).replace(/\{"W"/g, '\n{"W"') + ";\n");
 }
