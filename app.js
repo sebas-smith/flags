@@ -715,18 +715,21 @@ function infoCard(c, state, alike = [], said, live) {
 
 // What to remember the flag by, straight under the name after an answer (never in a question, which would turn
 // recalling into being told): the learner's own words if they have written some, otherwise the site's. The pencil
-// opens a box to write your own; making up a link yourself is remembered better than being given one. The line has
-// a fixed height, so a long hint and a short one leave everything else where it was. (Seb, 28 Dec 2026)
-const PENCIL = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a2 2 0 0 1 3 0l.5.5a2 2 0 0 1 0 3L8.500 19z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
+// opens a box to write your own; making up a link yourself is remembered better than being given one. Plain words
+// under the name, in no box of their own: with a box and a bar it was one card too many. (Seb, 28 Dec 2026)
+const PENCIL = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a2 2 0 0 1 3 0l.5.5a2 2 0 0 1 0 3L8.500 19z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
 function hintLine(code) {
   const text = el("span", "hinttext"), b = button("hintline", null, () => editHint(code, fill));
   const fill = () => {
     const h = core.hint(store, code);
-    text.textContent = h.text;
+    // The pencil follows the last word, and never goes to a line of its own.
+    const at = h.text.lastIndexOf(" ") + 1, end = el("span", "hintend", h.text.slice(at));
+    end.insertAdjacentHTML("beforeend", PENCIL);
+    text.replaceChildren(h.text.slice(0, at), end);
     b.classList.toggle("own", h.own);
     b.setAttribute("aria-label", `${h.own ? "Your hint" : "Hint"}: ${h.text} Press to ${h.own ? "change it" : "write your own"}.`);
   };
-  b.append(text); b.insertAdjacentHTML("beforeend", PENCIL);
+  b.append(text);
   fill();
   return b;
 }
@@ -801,9 +804,11 @@ function feedback(cur, now) {
   // own size, so the flag is where and as big as it was.
   const shown = flag(c.c, 400, c.n), hatted = cur.ok && festive() && el("span", "hatted", shown);
   if (hatted) hatted.insertAdjacentHTML("beforeend", HAT);
-    out.append(verdict, body(stage(hatted || shown), el("h1", "name", c.n), hintLine(c.c), infoCard(c, cur, alike, said, true)));
+  const top = stage(hatted || shown);
+  top.style.setProperty("--ar", c.ar);   // so the name comes the same distance under every flag, tall or shallow
+  out.append(verdict, body(top, el("h1", "name", c.n), hintLine(c.c), infoCard(c, cur, alike, said, true)));
 
-  const next = button("btn primary", "Next", () => { session.last = cur.id; session.avoid = new Set(cur.shown); session.cur = null; render(); });
+  const next = button("btn primary", "Next", () => { session.last = cur.id; session.avoid = new Set(cur.shown); session.cur = null; fit(); render(); });
   next.dataset.focus = "";
   // "I knew it" marks a miss as right; until Next is pressed, Undo in the same place puts the miss back exactly
   // as it was.
@@ -1253,23 +1258,48 @@ function pushSoon() {
 // so it fits whether the keyboard is up, down, or up without the browser saying so. It used to be stretched to
 // the height the browser reported, which made the flag change size with the keyboard, and Chrome on Android
 // sometimes reports nothing until the app is restarted, which left the answer box under the keyboard (Seb, 28 Dec 2026).
-let measured = 0, tall = 0;
+// How much the keyboard leaves differs from phone to phone, so it is remembered from the last time it was up, and the
+// answer box sits just above the keys with the flag in the middle of the space over it. The flags' own size doesn't
+// depend on it. A new figure waits for the next question, so nothing moves under the learner's eyes. (Seb, 28 Dec
+// 2026, on a big gap there; and then: don't change the flag sizes)
+const ROOM = "flags-room";
+let measured = 0, tall = 0, room = {}, noting;
+try { room = JSON.parse(localStorage.getItem(ROOM)) || {}; } catch {}
+function note() {   // the keyboard has been up and still for a moment
+  clearTimeout(noting);
+  noting = setTimeout(() => {
+    const h = Math.round(window.visualViewport ? visualViewport.height : innerHeight);
+    if (document.activeElement?.id !== "answer" || innerWidth > 599 || h < tall * 0.4 || h > tall - 150 || (room.w === innerWidth && room.h === h)) return;
+    room = { w: innerWidth, h };
+    try { localStorage.setItem(ROOM, JSON.stringify(room)); } catch {}
+  }, 500);
+}
+function fit() {
+  // The bar, the strip, the answer row and the gaps take 148, and there is a little under the row. Until a keyboard
+  // has been seen: about half the screen, or 340 on a small iPhone.
+  const low = tall < 700, half = low ? 340 : tall / 2, left = room.w === innerWidth ? room.h : half;
+  // The tallest a flag gets: one of the usual shape (3 by 2) is then the full width of the screen.
+  const flag = Math.max(96, Math.min((innerWidth - 32) / 1.5, half - 156));
+  const space = Math.max(96, Math.min(tall * 0.4, left - 148 - (low ? 8 : 16)));   // the answer's map needs its share
+  const set = (name, n) => document.documentElement.style.setProperty(name, Math.round(n) + "px");
+  set("--tall", flag); set("--stage", space);
+}
 function measure() {
   if (innerWidth !== measured) { measured = innerWidth; tall = 0; }   // turned round, or unfolded
   if (innerHeight <= tall) return;
   tall = innerHeight;
   document.documentElement.classList.toggle("low", tall < 700);
-  // Room for a flag of the usual shape (3 by 2) at the full width of the screen (Seb, 28 Dec 2026), if the keyboard
-  // leaves it: about half the screen, or 340 on a small iPhone, of which the bar, the strip and the answer row take 156.
-  document.documentElement.style.setProperty("--stage", Math.round(Math.max(96, Math.min((innerWidth - 32) / 1.5, (tall < 700 ? 340 : tall / 2) - 156))) + "px");
+  fit();
 }
 measure();
 addEventListener("resize", measure);
 if (window.visualViewport) {
+  let last = 0;
   const seen = () => {
     if (visualViewport.scale > 1.01) return;   // pinched in to look closer: leave the layout alone (a session can't be: style.css)
     document.documentElement.style.setProperty("--vvh", visualViewport.height + "px");
     document.documentElement.style.setProperty("--vvt", visualViewport.offsetTop + "px");
+    if (visualViewport.height !== last) { last = visualViewport.height; note(); }
   };
   visualViewport.addEventListener("resize", seen); visualViewport.addEventListener("scroll", seen);
   // Asked again at the moments a report has been known to go missing: the answer box gaining or losing the

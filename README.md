@@ -59,14 +59,15 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
   first days the row is often empty for this reason.
 - **The flag keeps its place and size from question to answer, keyboard up or down.** On a phone a typed question
   runs from the top down (flag, then the answer box with its button beside it) and comes to less than a keyboard
-  leaves, with one height for the flag settled from the screen's size (`--stage`, set by `measure` in `app.js`): a flag
-  of the usual shape is the full width of the screen. The one button says "Don't know" until something is typed. It used to stretch to the
+  leaves, with one height for the flag settled from the screen's size (`--tall`, set by `fit` in `app.js`): a flag
+  of the usual shape is the full width of the screen. The space it stands in (`--stage`) reaches down to just above
+  the keyboard, whose height is remembered from the last time it was up and used from the next question on. The one button says "Don't know" until something is typed. It used to stretch to the
   height the browser reported: the flag changed size with the keyboard, and Chrome on Android sometimes reported
   nothing until the app was restarted, which left the box under the keyboard (Seb, 28 Dec 2026).
 - **A hint under the name after an answer**: something to link the flag's look to the country (`tools/hints.json`;
   written from memory, then all checked against the flag images, 47 of 197 rewritten). The pencil opens a box to
   write your own, which takes its place and syncs: a link you make up yourself is remembered better than one you
-  are given. Never shown in a question, which would turn recalling into being told (Seb, 28 Dec 2026).
+  are given. Plain words, no box. Never shown in a question, which would turn recalling into being told (Seb, 28 Dec 2026).
 - **A country's name written on its flag is scrambled in a question**: random letters in the places of the real ones,
   new each time, and the real flag in the answer (Seb, 28 Dec 2026). Nine have it: El Salvador, Nicaragua, Costa Rica,
   the Dominican Republic, Bolivia, Paraguay, and in Arabic letters Afghanistan, Egypt and Brunei. Mottoes that don't name the country stay.

@@ -188,11 +188,12 @@ main > .syncline { font-size: 0.8125rem; color: var(--muted); text-align: center
 .foot { gap: 12px; }
 /* A question asking for more ("Which Congo?") says so in the strip, so nothing under it moves. */
 .strip.says { color: var(--ink); white-space: normal; line-height: 1.2; text-wrap: balance; }
-/* What to remember a flag by, under its name: always the same height, whatever it says. */
-.hintline { flex: none; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; width: 100%; height: 68px; padding: 0 14px 0 16px; border: 0; border-left: 4px solid var(--signal); border-radius: var(--r); background: var(--well); text-align: start; cursor: pointer; }
-.hintline svg { color: var(--muted); }
-.hinttext { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: 0.9375rem; line-height: 1.3; text-wrap: pretty; overflow-wrap: anywhere; }
-.hintline.own { border-left-color: var(--good); }
+/* What to remember a flag by: a plain line or two under its name, with the pencil after the last word. */
+.hintline { flex: none; display: block; align-self: center; max-width: 44ch; min-height: 44px; margin-top: -6px; padding: 0 8px; border: 0; background: none; text-align: center; cursor: pointer; }
+.hinttext { display: block; color: var(--muted); font-size: 1rem; line-height: 1.35; text-wrap: balance; overflow-wrap: anywhere; }
+.hintend { white-space: nowrap; }
+.hintend svg { display: inline-block; margin-left: 7px; vertical-align: -1px; opacity: 0.7; }
+.hintline.own .hinttext { color: var(--ink); }
 #hintedit { margin-top: 24px; }   /* near the top, clear of the keyboard */
 #hintedit form { display: flex; flex-direction: column; gap: 12px; }
 .hinthead { display: flex; align-items: center; gap: 12px; }
@@ -352,6 +353,9 @@ main > .legend { margin-top: -8px; }
   /* The flag's space has one height (--stage, settled once by app.js from the size of the screen), in a question and
      in an answer, with the keyboard up or down. */
   body.learning .body > .stage { flex: none; height: var(--stage, 220px); padding: 0; }
+  body.learning .stage .flag { width: min(100cqw, calc(min(100cqh, var(--tall, 220px)) * var(--ar))); }
+  /* In an answer it stops at the flag's bottom edge: the flag is just where it was, and the name follows it closely. */
+  body.learning .feedback .body > .stage { height: calc((var(--stage, 220px) + min(var(--stage, 220px), var(--tall, 220px), (100vw - 32px) / var(--ar))) / 2); margin-bottom: 6px; place-items: end center; }
   /* Typing a country: everything runs from the top down, with the box and buttons straight under the flag. That
      comes to less than what the keyboard leaves, so nothing has to give way to it or wait to hear about it. The
      flag only shrinks if there really is no room (a keyboard taller than any known). */
