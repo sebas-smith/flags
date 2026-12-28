@@ -120,6 +120,12 @@ main > section { background: var(--card); border-radius: var(--R); padding: var(
 /* On the stage and in a choice the flag also gives way to the height of its box, so it shrinks with it. */
 .ask .flag { pointer-events: none; }   /* no picture menu, which names the file: see app.js */
 .ask .stage, .ask .choices { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+/* A flag being zoomed with two fingers (app.js): a copy over everything, and the page behind it dimmed. */
+.zoomed { position: fixed; z-index: 21; max-width: none; transform-origin: 0 0; background: #fff; pointer-events: none; }
+.zoomshade { position: fixed; z-index: 20; inset: 0; background: rgb(0 0 0 / 0.6); opacity: 0; pointer-events: none; }
+.zoomed.back { transition: transform 0.18s ease-out; }
+.zoomshade.back { transition: opacity 0.18s ease-out; }
+body.learning .stage { touch-action: none; }
 .stage .flag, .choice .flag { width: min(100cqw, calc(100cqh * var(--ar)), calc(var(--h) * var(--ar))); }
 /* Under the name: one card. Front: the map, with the capital and region in a row beneath. A tap turns it over. */
 .infocard { position: relative; flex: none; display: block; width: 100%; height: 250px; padding: 0; border: 0; border-radius: var(--r); background: var(--well); color: inherit; font: inherit; text-align: left; overflow: hidden; }

@@ -172,10 +172,8 @@ function questionFlag(code, h, alt = "") {
   fetch(plain).then((r) => (r.ok ? r.text() : Promise.reject())).then((svg) => {
     const at = svg.lastIndexOf("</svg>");
     const made = svg.slice(0, at) + `<g fill="${g.fill}" text-anchor="middle" font-family="Arial, Roboto, Helvetica, sans-serif" font-weight="${g.bold ? 700 : 400}">${letters}</g></svg>`;
-    const url = URL.createObjectURL(new Blob([made], { type: "image/svg+xml" }));
-    i.onload = () => URL.revokeObjectURL(url);
-    i.onerror = () => { i.onerror = null; URL.revokeObjectURL(url); i.src = real; };
-    i.src = url;
+    i.onerror = () => { i.onerror = null; i.src = real; };
+    i.src = "data:image/svg+xml," + encodeURIComponent(made);   // not a blob: the copy that is zoomed needs it again
   }).catch(() => { i.src = real; });   // better the name than no flag at all
   return i;
 }
@@ -183,6 +181,52 @@ function questionFlag(code, h, alt = "") {
 // offers to look the picture up: the answer. So there is no such menu in a question, but for the answer box, to paste.
 // The flags there also let touches through (style.css), so nothing under the finger is a picture (Seb, 28 Dec 2026).
 document.addEventListener("contextmenu", (e) => { if (e.target.closest?.(".ask") && !e.target.closest("input")) e.preventDefault(); });
+// Two fingers on a flag in a session zoom it, to study an emblem, and once it is big one finger moves it; let go and it
+// slides back to its place. It is a copy laid over the page, so nothing under it moves. The browser's own zoom is off
+// there, because it moves the whole page about and the layout with it (Seb, 28 Dec 2026: "I want to be able to zoom").
+{
+  let z = null;   // { real, copy, shade, left, top, s, x, y, mx, my, d }: the flag, its place on the page, how big and how far from it
+  const hold = (t) => {   // where the fingers are now: the next move is measured from here
+    z.mx = t.length > 1 ? (t[0].clientX + t[1].clientX) / 2 : t[0].clientX; z.my = t.length > 1 ? (t[0].clientY + t[1].clientY) / 2 : t[0].clientY;
+    z.d = t.length > 1 ? Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) : 0;
+  };
+  const show = () => { z.copy.style.transform = `translate(${z.x}px, ${z.y}px) scale(${z.s})`; z.shade.style.opacity = Math.min(1, (z.s - 1) * 0.8); };
+  document.addEventListener("touchstart", (e) => {
+    if (z) { e.preventDefault(); hold(e.touches); return; }
+    if (e.touches.length !== 2 || !document.body.classList.contains("learning")) return;
+    const [a, b] = e.touches;
+    if ([a, b].some((t) => t.target.closest?.(".infocard, dialog, input"))) return;   // the map there has its own
+    const at = document.elementFromPoint((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
+    const real = [at, a.target, b.target].map((n) => n?.closest?.(".choice")?.querySelector(".flag")).find(Boolean) || document.querySelector(".stage .flag");
+    if (!real?.currentSrc) return;
+    e.preventDefault();
+    const r = real.getBoundingClientRect(), copy = el("img", "zoomed"), shade = el("div", "zoomshade");
+    copy.src = real.currentSrc; copy.alt = "";
+    copy.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;
+    document.body.append(shade, copy);
+    z = { real, copy, shade, left: r.left, top: r.top, s: 1, x: 0, y: 0 };
+    copy.decode().catch(() => {}).then(() => { if (copy.isConnected) real.style.visibility = "hidden"; });
+    hold(e.touches);
+  }, { passive: false });
+  document.addEventListener("touchmove", (e) => {
+    if (!z) return;
+    e.preventDefault();
+    const { mx, my, d } = z; hold(e.touches);
+    const s = d && z.d ? Math.max(1, Math.min(8, (z.s * z.d) / d)) : z.s, k = s / z.s;
+    // What was between the fingers stays between them.
+    z.x = z.mx - z.left - (mx - z.left - z.x) * k; z.y = z.my - z.top - (my - z.top - z.y) * k; z.s = s;
+    show();
+  }, { passive: false });
+  const end = (e) => {
+    if (!z) return;
+    if (e.cancelable) e.preventDefault();   // no tap comes of it: a choice under a finger isn't picked
+    if (e.touches.length) { hold(e.touches); return; }
+    const { real, copy, shade } = z; z = null;
+    copy.classList.add("back"); shade.classList.add("back"); copy.style.transform = "none"; shade.style.opacity = 0;
+    setTimeout(() => { real.style.visibility = ""; copy.remove(); shade.remove(); }, 200);
+  };
+  document.addEventListener("touchend", end, { passive: false }); document.addEventListener("touchcancel", end);
+}
 let toastTimer;
 function toast(text) {
   const t = $("toast");

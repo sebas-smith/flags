@@ -77,6 +77,8 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
   miss before any flags had been seen (Seb, 28 Dec 2026).
 - **Holding a finger on a question's flag does nothing**: the browser's picture menu gave the file's name away (Seb, 28
   Dec 2026).
+- **Two fingers zoom a flag** in a question or an answer, to study its emblem; let go and it slides back. The page itself
+  doesn't zoom there, which would upset the layout (Seb, 28 Dec 2026).
 - **"I knew it" can be undone** until Next is pressed: Undo takes its place and puts the miss back as it was.
 - **Map: a region at a time**, with every flag by its country and a line to it. The flags are placed by hand
   (`tools/atlas/<region>.json`), because rows worked out by a program ignored the geography: they follow the shape of
