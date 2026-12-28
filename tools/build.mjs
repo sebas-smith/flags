@@ -291,8 +291,9 @@ const hash = crypto.createHash("sha256");
 const print = (f) => crypto.createHash("sha256").update(fs.readFileSync(path.join(root, f), "latin1").replace(/\r\n/g, "\n"), "latin1").digest("hex").slice(0, 12);
 const STAMP = /^\/\/ version: .*$/m;
 const sw = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-for (const f of files) hash.update(f).update(fs.readFileSync(path.join(root, f)));
-hash.update(sw.replace(STAMP, ""));
+// Made from the fingerprints, which don't mind Windows line endings, so every computer gets the same version.
+for (const f of files) hash.update(f).update(print(f));
+hash.update(sw.replace(/\r\n/g, "\n").replace(STAMP, ""));
 const version = hash.digest("hex").slice(0, 12);
 // The version also goes into sw.js itself: some Safari versions only look at that file when checking for an update.
 if (!STAMP.test(sw)) throw new Error("sw.js has lost its version line");

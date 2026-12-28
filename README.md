@@ -152,6 +152,10 @@ git push                 # GitHub Pages publishes main within a minute or two
 Always run the build before pushing. `sw-assets.js` carries a version made from every file; phones that have
 the site installed only fetch the new files when that version changes.
 
+Collaborators work on a branch and open a pull request. GitHub runs the tests on it and checks that the build was run
+(`.github/workflows/test.yml`); it can be merged, by its own author too, once those pass. Only the owner can push
+straight to `main` (Seb, 28 Dec 2026).
+
 ## Progress and syncing
 
 Progress is kept in the browser (`localStorage`, key `flags-v1`) and, when `config.js` names a database, in a
