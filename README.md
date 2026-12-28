@@ -58,17 +58,22 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
   whenever it was a look-alike, which let it be "recalled" without recalling it (Seb, 23 Dec 2026). On the
   first days the row is often empty for this reason.
 - **The flag keeps its place and size from question to answer, keyboard up or down.** On a phone a typed question
-  runs from the top down (flag, answer box, buttons) and comes to less than a keyboard leaves, with one height for
-  the flag settled from the screen's size (`--stage`, set by `measure` in `app.js`). It used to stretch to the
+  runs from the top down (flag, then the answer box with its button beside it) and comes to less than a keyboard
+  leaves, with one height for the flag settled from the screen's size (`--stage`, set by `measure` in `app.js`): a flag
+  of the usual shape is the full width of the screen. The one button says "Don't know" until something is typed. It used to stretch to the
   height the browser reported: the flag changed size with the keyboard, and Chrome on Android sometimes reported
   nothing until the app was restarted, which left the box under the keyboard (Seb, 28 Dec 2026).
 - **A hint under the name after an answer**: something to link the flag's look to the country (`tools/hints.json`;
   written from memory, then all checked against the flag images, 47 of 197 rewritten). The pencil opens a box to
   write your own, which takes its place and syncs: a link you make up yourself is remembered better than one you
   are given. Never shown in a question, which would turn recalling into being told (Seb, 28 Dec 2026).
+- **A country's name written on its flag is scrambled in a question**: random letters in the places of the real ones,
+  new each time, and the real flag in the answer (Seb, 28 Dec 2026). Nine have it: El Salvador, Nicaragua, Costa Rica,
+  the Dominican Republic, Bolivia, Paraguay, and in Arabic letters Afghanistan, Egypt and Brunei. Mottoes that don't name the country stay.
 - **"I knew it" can be undone** until Next is pressed: Undo takes its place and puts the miss back as it was.
 - **Map: a region at a time**, its land in the middle and every flag round it with its name and a line to its place
-  (`atlas.js` works out where they go; Seb, 28 Dec 2026). Fingers zoom the whole picture, flags included, close
+  (Seb, 28 Dec 2026). Where the flags go is worked out ahead by `node tools/atlas.mjs` (a few minutes), so that no
+  lines cross or run behind a flag; the test holds every map to that. Run it again if a region or a name changes. Fingers zoom the whole picture, flags included, close
   enough to study an emblem; a tap on a flag or country opens it, and on land outside the region goes there. The
   names can be hidden. It is for studying, so it shows every flag, met or not.
 - **The map** is drawn from Natural Earth's 1:50m outlines (every country but Tuvalu has a shape). There are
@@ -98,7 +103,8 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
 | File | What it is |
 |---|---|
 | `index.html`, `style.css`, `app.js` | The page: Today, the session, All flags, Progress, Settings |
-| `atlas.js` | The Map page's regions, the frame of each, and where its flags go |
+| `atlas.js`, `data/atlas.js` | The Map page's regions and the frame of each; where the flags go, written by `tools/atlas.mjs` |
+| `data/garble.js`, `flags/plain/` | Where the letters stand on flags with the country's name on, and those flags without it. Written by `tools/garble.mjs` |
 | `core.js` | The rules: reading a typed answer, which card is next, scheduling, merging two devices |
 | `config.js` | The address of the progress database |
 | `data/data.js` | The countries in teaching order, and the look-alike groups. Written by the build |

@@ -159,26 +159,39 @@ for (const c of core.countries) {
   assert.equal(core.merge(core.emptyStore(), { hints: { zz: { x: "a", t: 1 }, fr: { x: 5, t: 1 }, de: { x: "a".repeat(500), t: 1 } } }), 0, "rubbish is ignored");
 }
 // ---- The Map page ----
-// Every country is on one map; at a phone's size no two flags touch, none covers another country's dot, and all
-// are inside the map and clear of the button in its corner.
+// Every country is on one map. On each, at every size it was worked out for, no two flags touch, no lines cross, none
+// goes behind a flag or through another country's dot, and all is inside the map and clear of the button.
 {
-  const atlas = await import("../atlas.js");
+  const atlas = await import("../atlas.js"), { between, width } = await import("./atlas.mjs"), plans = (await import("../data/atlas.js")).default;
   assert.deepEqual(atlas.regions.flatMap((r) => r.codes).sort(), core.countries.map((c) => c.c).sort());
-  const W = 380, H = 655;
-  for (const r of atlas.regions) {
-    const f = atlas.frame(r), unit = Math.max(f.h / 0.62, f.w / 0.84 / (W / H)) / H;
-    const size = Math.min(104, Math.max(46, Math.sqrt((W * H * 0.4) / r.codes.length) * 0.95)) * 0.9;
-    const pins = r.codes.map((code) => {
-      const c = core.byCode.get(code), [lon, lat] = atlas.spot(code), fw = size * Math.sqrt(c.ar / 1.5), fh = fw / c.ar, d = lon - f.lon;
-      return { code, fw, fh, tw: 60, w: Math.max(fw, 60), h: fh + (c.n.length > 13 ? 28 : 15), x: ((d - Math.round(d / 360) * 360) * f.k) / unit, y: (f.lat - lat) / unit };
+  for (const r of atlas.regions) for (const plan of plans[r.name]) {
+    const where = `${r.name} at ${plan.W}x${plan.H}`, f = atlas.frame(r), count = { touch: 0, cross: 0, behind: 0, dots: 0 };
+    assert.deepEqual(plan.pins.map((p) => p[0]), r.codes, `${where} is out of date: run tools/atlas.mjs`);
+    const pins = plan.pins.map(([code, x, y, lines]) => {
+      const p = atlas.pin(code, plan.size, lines, f, plan.unit);
+      p.tw = Math.max(...lines.map(width)); p.w = Math.max(p.fw, p.tw) - 0.2; p.h -= 0.2;   // the plans are rounded to a tenth
+      p.x += plan.x; p.y += plan.y;
+      const at = { x, y }; [at.ex, at.ey] = atlas.edge(at, p);
+      assert.equal(lines.join(" "), core.byCode.get(code).n);
+      assert.ok(Math.abs(p.x) < plan.W / 2 && Math.abs(p.y) < plan.H / 2, `${code} is off the map: ${where}`);
+      assert.ok(Math.abs(x) + p.fw / 2 <= plan.W / 2 && Math.abs(y) + p.h / 2 <= plan.H / 2, `${code} sticks out: ${where}`);
+      assert.ok(x + p.fw / 2 < plan.W / 2 - 130 || y + p.h / 2 < plan.H / 2 - 55, `${code} is under the button: ${where}`);
+      return { p, at };
     });
-    for (const p of pins) assert.ok(Math.abs(p.x) < W / 2 && Math.abs(p.y) < H / 2, `${p.code} is off the map of ${r.name}`);
-    const { at, meets } = atlas.arrange(pins, W, H, () => false);
-    assert.ok(!meets, `flags touch on the map of ${r.name}`);
-    pins.forEach((p, i) => {
-      assert.ok(Math.abs(at[i].x) + p.w / 2 <= W / 2 && Math.abs(at[i].y) + p.h / 2 <= H / 2, `${p.code} sticks out`);
-      for (const q of pins) if (q !== p) assert.ok(Math.abs(q.x - at[i].x) > p.w / 2 || Math.abs(q.y - at[i].y) > p.h / 2, `${p.code} covers the dot of ${q.code}`);
-    });
+    for (const a of pins) for (const b of pins) if (a.p.code < b.p.code) between(a.p, a.at, b.p, b.at, count);
+    assert.deepEqual(count, { touch: 0, cross: 0, behind: 0, dots: 0 }, where);
+  }
+}
+// ---- Names written on flags ----
+{
+  const garble = (await import("../data/garble.js")).default, fs = await import("node:fs");
+  const written = { sv: 39, ni: 34, cr: 34, do: 19, bo: 7, py: 20 };   // how many letters each has
+  for (const [code, n] of Object.entries(written)) assert.equal(garble[code].letters.length, n, `letters on ${code}`);
+  assert.deepEqual(Object.keys(garble).sort(), ["af", "bn", "bo", "cr", "do", "eg", "ni", "py", "sv"]);
+  const pieces = (svg) => [...svg.matchAll(/ d="([^"]*)"/g)].reduce((n, m) => n + m[1].match(/m/gi).length, 0);
+  for (const code in garble) {
+    const [a, b] = ["flags/", "flags/plain/"].map((d) => fs.readFileSync(new URL(`../${d}${code}.svg`, import.meta.url), "utf8"));
+    assert.ok(pieces(b) < pieces(a) && pieces(b) > 0 && b.includes("</svg>"), `${code} still has its writing`);
   }
 }
 console.log("all passed");

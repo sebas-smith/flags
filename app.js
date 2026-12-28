@@ -4,6 +4,7 @@ import * as core from "./core.js";
 import * as atlas from "./atlas.js";
 import world from "./data/map.js";
 import xmas from "./data/xmas.js";
+import garble from "./data/garble.js";
 const { countries, groups, byCode, cid, parts } = core;
 
 // ---- Progress, kept on this device (and in the database, see "Two devices" below) ----
@@ -152,6 +153,30 @@ function flag(code, h, alt = "") {
   i.src = `flags/${code}.svg`; i.alt = alt; i.draggable = false; i.decoding = "async";
   i.style.setProperty("--ar", byCode.get(code).ar);
   i.style.setProperty("--h", h + "px");
+  return i;
+}
+// The same for a question. Eight flags have the country's name written on them, which would give it away, so there the
+// writing is random letters, new ones each time: it can be seen that there is writing, and the answer shows what
+// it says (Seb, 28 Dec 2026). The flags without it, and where the letters stand, are tools/garble.mjs's.
+function questionFlag(code, h, alt = "") {
+  const g = garble[code], i = flag(code, h, alt);
+  if (!g) return i;
+  const real = i.getAttribute("src");
+  i.removeAttribute("src");
+  const any = (s) => s[Math.floor(Math.random() * s.length)], plain = `flags/plain/${code}.svg`;
+  const letters = g.letters.map(([x, y, turn, high, wide]) => {
+    const text = g.arabic ? Array.from({ length: Math.max(2, Math.min(5, Math.round((wide / high) * 1.6))) }, () => any("بتثجحسشصطعفقكلمنهي")).join("") : any(wide < high * 0.4 ? "IJ" : "ABCDEFGHKLNOPRSTUVXYZ");
+    const size = g.arabic ? high * 0.95 : high / 0.72;
+    return `<text transform="translate(${x} ${y}) rotate(${turn})" y="${(g.arabic ? high * 0.22 : high / 2).toFixed(2)}" font-size="${size.toFixed(2)}"${wide < high * 0.4 ? "" : ` textLength="${wide}" lengthAdjust="spacingAndGlyphs"`}>${text}</text>`;
+  }).join("");
+  fetch(plain).then((r) => (r.ok ? r.text() : Promise.reject())).then((svg) => {
+    const at = svg.lastIndexOf("</svg>");
+    const made = svg.slice(0, at) + `<g fill="${g.fill}" text-anchor="middle" font-family="Arial, Roboto, Helvetica, sans-serif" font-weight="${g.bold ? 700 : 400}">${letters}</g></svg>`;
+    const url = URL.createObjectURL(new Blob([made], { type: "image/svg+xml" }));
+    i.onload = () => URL.revokeObjectURL(url);
+    i.onerror = () => { i.onerror = null; URL.revokeObjectURL(url); i.src = real; };
+    i.src = url;
+  }).catch(() => { i.src = real; });   // better the name than no flag at all
   return i;
 }
 let toastTimer;
@@ -340,6 +365,11 @@ function askName(cur) {
   const title = !cur.fresh ? "Which country?" : festive() ? "A new flag to unwrap: have a guess" : "New flag: have a guess";
   const top = strip(cur.hint ? "says" : "", cur.hint || title);
   top.setAttribute("aria-live", "polite");
+  // One button beside the box, so the flag can have the room a second row would take: "Don't know" until something
+  // is typed, then "Check".
+  const go = button("btn", null, () => { if (input.value.trim()) form.requestSubmit(); else mark(cur, false, { typed: "" }); });
+  const label = () => { const has = !!input.value.trim(); go.textContent = has ? "Check" : "Don't know"; go.classList.toggle("primary", has); };
+  input.oninput = label; label();
   form.onsubmit = (e) => {
     e.preventDefault();
     const v = core.judge(input.value, cur.code);
@@ -348,8 +378,8 @@ function askName(cur) {
   };
   form.append(
     top,
-    body(stage(flag(cur.code, 200))),
-    foot(input, pair(button("btn", "Don't know", () => mark(cur, false, { typed: "" })), el("button", "btn primary", "Check"))));
+    body(stage(questionFlag(cur.code, 400))),
+    foot(el("div", "answerrow", input, go)));
   return form;
 }
 
@@ -367,7 +397,7 @@ function askFlag(cur) {
   const grid = el("div", "choices");
   cur.options.forEach((code, i) => {
     const b = button("choice", null, () => mark(cur, code === cur.code, { other: code === cur.code ? undefined : code }));
-    b.append(flag(code, 96), el("kbd", null, String(i + 1)));
+    b.append(questionFlag(code, 96), el("kbd", null, String(i + 1)));
     b.setAttribute("aria-label", `Flag ${i + 1}`);
     grid.append(b);
   });
@@ -513,7 +543,7 @@ function miniMap(c, live, region) {
   const show = () => {
     if (!fit(canvas)) return;   // not on the page, or the card is turned over
     tones(box);
-    if (region) { const f = region.fit(box.clientWidth, box.clientHeight, build(0)); if (f) { h = view.h = f; view.x = view.y = 0; } }
+    if (region) { const f = region.fit(box.clientWidth, box.clientHeight); if (f) { h = view.h = f.h; view.x = f.x; view.y = f.y; } }
     paint(canvas, view, dot);
     if (glass && fit(glassCanvas)) paint(glassCanvas, glassView, false);
   };
@@ -769,7 +799,7 @@ function feedback(cur, now) {
   cur.shown = alike;
   // Christmas Day: a flag that was got right wears a Santa hat. It hangs off the corner, on a wrapper the flag's
   // own size, so the flag is where and as big as it was.
-  const shown = flag(c.c, 200, c.n), hatted = cur.ok && festive() && el("span", "hatted", shown);
+  const shown = flag(c.c, 400, c.n), hatted = cur.ok && festive() && el("span", "hatted", shown);
   if (hatted) hatted.insertAdjacentHTML("beforeend", HAT);
     out.append(verdict, body(stage(hatted || shown), el("h1", "name", c.n), hintLine(c.c), infoCard(c, cur, alike, said, true)));
 
@@ -839,37 +869,25 @@ function viewMap() {
     el("div", "mapcard", map, names)];
 }
 function regionMap(region, go) {
-  const f = atlas.frame(region), inside = new Set(region.codes), LINE = 13;
-  let unit = 0, pins = [];   // unit: drawn units for each pixel of the picture as it was laid out
+  const f = atlas.frame(region), inside = new Set(region.codes);
+  let unit = 0, pins = [];   // unit: drawn units (degrees) for each pixel of the plan, which the pins are in
   const pen = document.createElement("canvas").getContext("2d");
   const font = (px) => `600 ${px}px Instrument, system-ui, sans-serif`;
-  // A name on as many lines as it takes to be not much wider than its flag.
-  const lines = (name, width) => {
-    const out = [];
-    for (const word of name.split(" ")) {
-      const last = out[out.length - 1];
-      if (last && pen.measureText(last + " " + word).width <= width) out[out.length - 1] += " " + word; else out.push(word);
-    }
-    return out;
-  };
-  const fit = (W, H, shapes) => {
+  let plan = null;
+  const fit = (W, H) => {
     if (!W || !H) return 0;
-    const h = Math.max(f.h / 0.62, f.w / 0.84 / Math.min(2.2, W / H));   // a phone is taller than it is wide: the flags have the space above and below
-    unit = h / H;
-    const land = shapes.filter((o) => o.here), on = (x, y) => { x *= unit; y *= unit; return land.some((o) => x >= o.x0 && x <= o.x1 && y >= o.y0 && y <= o.y1 && pen.isPointInPath(o.path, x, y, "evenodd")); };
-    pen.font = font(11);
-    let size = Math.min(104, Math.max(46, Math.sqrt((W * H * 0.4) / region.codes.length) * 0.95));
-    for (let go = 0; go < 6; go++, size *= 0.9) {   // too tight to fit without touching: a little smaller
-      pins = region.codes.map((code) => {
-        const c = byCode.get(code), [lon, lat] = atlas.spot(code), fw = size * Math.sqrt(c.ar / 1.5), fh = fw / c.ar;
-        const text = lines(c.n, Math.max(fw, 62)), tw = Math.max(...text.map((t) => pen.measureText(t).width));
-        return { code, fw, fh, tw, text, x: ((lon - f.lon) - Math.round((lon - f.lon) / 360) * 360) * f.k / unit, y: (f.lat - lat) / unit, w: Math.max(fw, tw), h: fh + text.length * LINE + 2 };
-      });
-      const { at, meets } = atlas.arrange(pins, W, H, on);
-      pins.forEach((p, i) => { p.at = at[i]; });
-      if (!meets) break;
-    }
-    return h;
+    plan = atlas.layout(region, W, H);
+    unit = plan.unit;
+    pen.font = font(atlas.FONT);
+    // The plan counts from the middle of the map, and may have the land to one side of that; here all is counted
+    // from the middle of the land, and the view starts to the side of it.
+    pins = plan.pins.map(([code, x, y, lines]) => {
+      const p = atlas.pin(code, plan.size, lines, f, plan.unit);
+      p.tw = Math.max(...lines.map((t) => pen.measureText(t).width)); p.w = Math.max(p.fw, p.tw);
+      p.at = { x: x - plan.x, y: y - plan.y }; [p.at.ex, p.at.ey] = atlas.edge(p.at, p);
+      return p;
+    });
+    return { h: (unit / plan.scale) * H, x: -plan.x * unit, y: -plan.y * unit };
   };
   let sharpen = 0;
   const over = (ctx, { v, s, W, H, d, tone }) => {
@@ -893,8 +911,8 @@ function regionMap(region, go) {
       ctx.lineWidth = d; ctx.strokeStyle = tone.edge; ctx.strokeRect(x, y, w, t);
       if (!chart.names) continue;
       ctx.strokeStyle = tone.well; ctx.lineWidth = 3.5 * d; ctx.fillStyle = tone.ink;
-      p.text.forEach((line, i) => {
-        const ty = y - 4 * d - (p.text.length - 1 - i) * px * 1.12;
+      p.lines.forEach((line, i) => {
+        const ty = y - 4 * d - (p.lines.length - 1 - i) * px * 1.12;
         ctx.strokeText(line, x + w / 2, ty); ctx.fillText(line, x + w / 2, ty);
       });
     }
@@ -1241,8 +1259,9 @@ function measure() {
   if (innerHeight <= tall) return;
   tall = innerHeight;
   document.documentElement.classList.toggle("low", tall < 700);
-  // A keyboard leaves about half the screen; the bar, the strip, the box and the buttons take 254 of it.
-  document.documentElement.style.setProperty("--stage", (tall < 700 ? 104 : Math.round(Math.max(96, Math.min(176, tall / 2 - 254)))) + "px");
+  // Room for a flag of the usual shape (3 by 2) at the full width of the screen (Seb, 28 Dec 2026), if the keyboard
+  // leaves it: about half the screen, or 340 on a small iPhone, of which the bar, the strip and the answer row take 156.
+  document.documentElement.style.setProperty("--stage", Math.round(Math.max(96, Math.min((innerWidth - 32) / 1.5, (tall < 700 ? 340 : tall / 2) - 156))) + "px");
 }
 measure();
 addEventListener("resize", measure);

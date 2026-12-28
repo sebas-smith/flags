@@ -1,7 +1,8 @@
 // The Map page's parts with no page in them: which countries make up each map, the frame each map is drawn in,
-// and where the flags go round the land. tools/test.mjs runs these in Node.
+// and where the flags go round the land. tools/atlas.mjs and tools/test.mjs run these in Node.
 import { countries, byCode } from "./core.js";
 import world from "./data/map.js";
+import plans from "./data/atlas.js";
 
 // The maps, in teaching order. The Pacific's sub-regions are joined up: two or three flags don't fill a map.
 const JOINED = { "Australia and New Zealand": "Australia and Melanesia", Melanesia: "Australia and Melanesia", Micronesia: "Pacific islands", Polynesia: "Pacific islands" };
@@ -47,66 +48,20 @@ export function frame(region) {
   return { lon: (x0 + x1) / 2, lat, k, w: (x1 - x0) * k, h: y1 - y0 };
 }
 
-// Where the flags go. `pins` are [{ x, y (where its line ends), w, h (the flag with its name), fw, fh (the flag, at the bottom of that), tw (the name) }], in pixels from the
-// middle of a W by H map; `land(x, y)` says whether a point is on the region's land. Gives each a box's middle,
-// so that no two boxes meet, lines are short and don't cross, and the land stays in view as far as it can. The
-// answer for the same map is always the same.
-const GAP = 5;
-export function arrange(pins, W, H, land) {
-  const STEP = 11, spots = [];
-  const shade = new Map();   // how much land is under a cell
-  for (let y = -H / 2; y < H / 2; y += STEP) for (let x = -W / 2; x < W / 2; x += STEP) shade.set(`${Math.round((x + W / 2) / STEP)},${Math.round((y + H / 2) / STEP)}`, land(x + STEP / 2, y + STEP / 2) ? 1 : 0);
-  const landUnder = (x, y, p) => {
-    let n = 0, all = 0;
-    for (let b = y - p.h / 2; b < y + p.h / 2; b += STEP) for (let a = x - p.w / 2; a < x + p.w / 2; a += STEP) { all++; n += shade.get(`${Math.floor((a + W / 2) / STEP)},${Math.floor((b + H / 2) / STEP)}`) || 0; }
-    return all ? n / all : 0;
-  };
-  // Every place each flag could go, cheapest first, by what doesn't depend on the other flags.
-  for (const p of pins) {
-    const list = [], mx = W / 2 - p.w / 2 - 6, my = H / 2 - p.h / 2 - 6;
-    for (let y = -my; y <= my; y += STEP) for (let x = -mx; x <= mx; x += STEP) {
-      const [ex, ey] = edge({ x, y }, p), far = Math.hypot(ex - p.x, ey - p.y);
-      if (x + p.w / 2 > W / 2 - 126 && y + p.h / 2 > H / 2 - 56) continue;   // the button in the corner
-      let cost = far * 0.6 + landUnder(x, y, p) * 230;
-      for (const q of pins) if (Math.abs(q.x - x) < p.w / 2 + 4 && Math.abs(q.y - y) < p.h / 2 + 4) cost += q === p ? 60 : 600;   // on top of a pin
-      list.push({ x, y, ex, ey, cost });
-    }
-    list.sort((a, b) => a.cost - b.cost);
-    spots.push(list);
-  }
-  const clash = (i, a, j, b) => {
-    const p = pins[i], q = pins[j];
-    const ox = (p.w + q.w) / 2 + GAP - Math.abs(a.x - b.x), oy = (p.h + q.h) / 2 + GAP - Math.abs(a.y - b.y);
-    let cost = ox > 0 && oy > 0 ? 2000 + 40 * Math.min(ox, oy) : 0;
-    if (cross(p.x, p.y, a.ex, a.ey, q.x, q.y, b.ex, b.ey)) cost += 200;
-    if (through(p.x, p.y, a.ex, a.ey, b, q)) cost += 320;
-    if (through(q.x, q.y, b.ex, b.ey, a, p)) cost += 320;
-    return cost;
-  };
-  let best = null, least = Infinity;
-  const n = pins.length, orders = [[...pins.keys()], [...pins.keys()].sort((a, b) => pins[a].y - pins[b].y), [...pins.keys()].sort((a, b) => pins[a].x - pins[b].x), [...pins.keys()].sort((a, b) => Math.hypot(pins[a].x, pins[a].y) - Math.hypot(pins[b].x, pins[b].y))];
-  for (const order of orders) {
-    const at = Array(n).fill(null);
-    for (let pass = 0; pass < 10; pass++) {
-      let moved = false;
-      for (const i of order) {
-        let pick = null, low = Infinity;
-        for (const s of spots[i]) {
-          if (s.cost >= low) break;
-          let cost = s.cost;
-          for (let j = 0; j < n && cost < low; j++) if (j !== i && at[j]) cost += clash(i, s, j, at[j]);
-          if (cost < low) { low = cost; pick = s; }
-        }
-        if (pick !== at[i]) { at[i] = pick; moved = true; }
-      }
-      if (!moved) break;
-    }
-    let total = 0;
-    for (let i = 0; i < n; i++) { total += at[i].cost; for (let j = 0; j < i; j++) total += clash(i, at[i], j, at[j]); }
-    if (total < least) { least = total; best = at; }
-  }
-  const meets = best.some((a, i) => best.some((b, j) => j < i && clash(i, a, j, b) >= 2000));
-  return { at: best, meets };
+// Where the flags go was worked out ahead for several shapes of map (tools/atlas.mjs, into data/atlas.js), each
+// { W, H, unit, x, y, size, pins: [[code, box middle x, y, lines of its name]] } in pixels of a map that size. The page
+// takes the tallest that fits what it has and scales it to its width; spare height just shows more of the map.
+export function layout(region, W, H) {
+  const all = plans[region.name];
+  const near = Math.min(...all.map((p) => Math.abs(Math.log(p.W / W)))), wide = all.filter((p) => Math.abs(Math.log(p.W / W)) === near);
+  const fits = wide.filter((p) => (p.H * W) / p.W <= H + 1).sort((a, b) => b.H - a.H)[0] || wide.sort((a, b) => a.H - b.H)[0];
+  return { ...fits, scale: Math.min(W / fits.W, H / fits.H) };
+}
+export const LINE = 13, FONT = 11;   // a line of a name, and its letters, in those pixels
+// A country's flag and name as a box: its size, and where its line starts.
+export function pin(code, size, lines, f, unit) {
+  const c = byCode.get(code), [lon, lat] = spot(code), d = lon - f.lon, fw = size * Math.sqrt(c.ar / 1.5), fh = fw / c.ar;
+  return { code, fw, fh, lines, h: fh + lines.length * LINE + 2, x: ((d - Math.round(d / 360) * 360) * f.k) / unit, y: (f.lat - lat) / unit };
 }
 // Where the line from its pin meets box p standing at o: the nearest point of the flag, or of the name above it for a
 // pin higher up.
@@ -114,12 +69,4 @@ export function edge(o, p) {
   const near = (v, mid, size) => Math.max(mid - size / 2, Math.min(mid + size / 2, v));
   if (p.y < o.y - p.h / 2) return [near(p.x, o.x, p.tw), o.y - p.h / 2];
   return [near(p.x, o.x, p.fw), near(p.y, o.y + (p.h - p.fh) / 2, p.fh)];
-}
-const side = (ax, ay, bx, by, cx, cy) => (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
-function cross(ax, ay, bx, by, cx, cy, dx, dy) {
-  return side(ax, ay, bx, by, cx, cy) * side(ax, ay, bx, by, dx, dy) < 0 && side(cx, cy, dx, dy, ax, ay) * side(cx, cy, dx, dy, bx, by) < 0;
-}
-function through(ax, ay, bx, by, o, p) {   // does the line go through box p standing at o?
-  const l = o.x - p.w / 2, r = o.x + p.w / 2, t = o.y - p.h / 2, b = o.y + p.h / 2;
-  return cross(ax, ay, bx, by, l, t, r, b) || cross(ax, ay, bx, by, l, b, r, t);
 }
