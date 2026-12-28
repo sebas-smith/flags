@@ -111,7 +111,7 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
 | `data/data.js` | The countries in teaching order, and the look-alike groups. Written by the build |
 | `data/map.js` | The world's outlines for the locator map. Written by the build from `raw/world-50m.json`, thinned |
 | `flags/*.svg` | The flag images, from flagcdn.com |
-| `sw.js`, `sw-assets.js` | Keeps the site on the device for offline use. The build writes `sw-assets.js` and the `// version:` line in `sw.js` |
+| `sw.js`, `sw-assets.js` | Keeps the site on the device for offline use; an update fetches only the files that changed. The build writes `sw-assets.js` and the `// version:` line in `sw.js` |
 | `tools/content.json` | The look-alike groups, checked against the images (its one-line "tells" are no longer shown) |
 | `tools/why/*.json` | Why each flag looks the way it does, a region to a file |
 | `tools/hints.json` | What to remember each flag by, a line each |

@@ -287,6 +287,8 @@ const files = [
   ...fs.readdirSync(path.join(root, "flags/plain")).map((f) => "flags/plain/" + f),
 ];
 const hash = crypto.createHash("sha256");
+// Each file's own fingerprint, so that an update fetches only what has changed (sw.js works it out the same way).
+const print = (f) => crypto.createHash("sha256").update(fs.readFileSync(path.join(root, f), "latin1").replace(/\r\n/g, "\n"), "latin1").digest("hex").slice(0, 12);
 const STAMP = /^\/\/ version: .*$/m;
 const sw = fs.readFileSync(path.join(root, "sw.js"), "utf8");
 for (const f of files) hash.update(f).update(fs.readFileSync(path.join(root, f)));
@@ -296,6 +298,6 @@ const version = hash.digest("hex").slice(0, 12);
 if (!STAMP.test(sw)) throw new Error("sw.js has lost its version line");
 fs.writeFileSync(path.join(root, "sw.js"), sw.replace(STAMP, "// version: " + version));
 fs.writeFileSync(path.join(root, "sw-assets.js"),
-  `// Written by tools/build.mjs: don't edit by hand.\nself.VERSION = ${JSON.stringify(version)};\nself.ASSETS = ${JSON.stringify(["./", ...files])};\n`);
+  `// Written by tools/build.mjs: don't edit by hand.\nself.VERSION = ${JSON.stringify(version)};\nself.ASSETS = ${JSON.stringify([["./", print("index.html")], ...files.map((f) => [f, print(f)])])};\n`);
 
 console.log(`${countries.length} countries, ${groups.length} groups, ${files.length} files, version ${version}`);
