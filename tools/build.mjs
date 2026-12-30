@@ -1,7 +1,6 @@
 // Builds what the site loads, from the raw inputs. Run from the project folder:  node tools/build.mjs
 //   raw/countries.json   mledoze/countries (ODbL): names, alternative spellings, regions
-//   tools/content.json   look-alike groups, checked against the flag images (its one-line "tells" of what is on
-//                        each flag are no longer shown: Seb, 21 Dec 2026, "I can see that")
+//   tools/content.json   look-alike groups and the original one-line flag descriptions
 //   tools/why/*.json     why each flag looks the way it does, shown from the (i) button
 //   tools/hints.json     what to remember each flag by, a line each
 //   flags/<cc>.svg       the flag images (flagcdn.com), at their true proportions

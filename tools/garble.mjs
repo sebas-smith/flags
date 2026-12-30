@@ -12,7 +12,7 @@ const root = path.resolve(import.meta.dirname, "..");
 // also: a shadow of the letters, taken out with them. within: the letters are only the pieces of that shape inside
 // this box (left, top, right, bottom); the rest of it is drawing, and stays.
 const TEXT = {
-  sv: { at: [2], ring: 1, bold: 1 }, ni: { at: [3] }, cr: { at: [206], bold: 1 }, do: { at: [72], bold: 1 }, bo: { at: [696], also: [695], bold: 1 },
+  sv: { at: [2], ring: 1, bold: 1 }, ni: { at: [3] }, cr: { at: [206], bold: 1 }, do: { at: [72], bold: 1 }, bo: { at: [696], also: [695], bold: 1, ring: 1, outlines: 1 },
   py: { at: [5], ring: 1, bold: 1 }, eg: { at: [22], arabic: 1, bold: 1 }, bn: { at: [25, 26, 27, 28, 29, 30], arabic: 1, bold: 1 },
   af: { at: [4], within: [390, 462, 508, 500], arabic: 1, bold: 1 },
 };
@@ -52,7 +52,17 @@ for (const [code, how] of Object.entries(TEXT)) {
         cur.push([q.x, q.y]); last = p;
       }
     }
-    return { vb, fill, w, h, blobs, rest };
+    // Bolivia's serif letters are outlines. Each capital M starts one whole glyph,
+    // including its counters (lowercase m). Keep the original shadow as well.
+    let glyphs;
+    if (how.outlines) {
+      const e = shapes[0], m = toRoot.multiply(e.getScreenCTM());
+      const paths = (p) => p.getAttribute("d").match(/M[^M]+/g);
+      const shade = paths(all[how.also[0]]);
+      glyphs = paths(e).map((d, i) =>
+        `<g transform="matrix(${[m.a, m.b, m.c, m.d, m.e, m.f].join(" ")})"><path fill="black" d="${shade[i]}"/><path d="${d}"/></g>`);
+    }
+    return { vb, fill, w, h, blobs, rest, glyphs };
   }, how);
   const unit = found.vb[2] / 1000;
   const box = (b) => { const x = b.map((p) => p[0]), y = b.map((p) => p[1]); return [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)]; };
@@ -99,7 +109,8 @@ for (const [code, how] of Object.entries(TEXT)) {
   let i = -1;
   const plain = svg.replace(/<(path|use|circle|g)\b[^>]*>/g, (tag) => { i++; if (!how.at.includes(i) && !how.also?.includes(i)) return tag; if (!tag.endsWith("/>")) throw new Error(`${code}: tag ${i} isn't a plain shape`); return found.rest ? tag.replace(/ d="[^"]*"/, () => ` d="${found.rest}"`) : ""; });
   fs.writeFileSync(path.join(root, `flags/plain/${code}.svg`), plain);
-  out[code] = { fill: found.fill, bold: how.bold || 0, arabic: how.arabic || 0, letters };
+  if (found.glyphs && found.glyphs.length !== letters.length) throw new Error("Check the glyphs for " + code);
+  out[code] = { fill: found.fill, bold: how.bold || 0, arabic: how.arabic || 0, letters, glyphs: found.glyphs };
   console.log(code, found.fill, letters.length, "letters in", groups.map((g) => g.length).join(" + "), "unit", unit);
 }
 await browser.close();

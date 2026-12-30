@@ -142,6 +142,26 @@ for (const c of core.countries) {
   }
 }
 // ---- Hints ----
+const originals = JSON.parse(fs.readFileSync(new URL("../tools/hints.json", import.meta.url)));
+for (const c of core.countries) {
+  assert.equal(c.h, originals[c.c]);
+  const s = core.emptyStore();
+  s.hints[c.c] = { x: "Personal hint", t: 1 };
+  assert.deepEqual(core.hint(s, c.c), { text: c.h, own: false });
+  core.setHint(s, c.c, "Personal hint", 2);
+  assert.equal(core.hint(s, c.c).own, true);
+  core.setHint(s, c.c, "", 3);
+  assert.equal(core.hint(s, c.c).text, c.h);
+  assert.deepEqual(core.savedHints(s, c.c), ["Personal hint"]);
+}
+{
+  const s = core.emptyStore(), backup = { hints: { dm: { x: "My note", saved: ["Second"] } }, cards: { ignored: true } };
+  assert.equal(core.importHints(s, backup, 1), 2);
+  assert.equal(core.importHints(s, backup, 2), 0);
+  assert.deepEqual(s.cards, {});
+  assert.deepEqual(core.savedHints(s, "dm"), ["My note", "Second"]);
+  assert.equal(core.hint(s, "dm").text, originals.dm);
+}
 // Each is short enough for its box and never names another of the 197 (it is on the answer screen).
 for (const c of core.countries) {
   assert.ok(c.h && c.h.length <= 112, `the hint for ${c.c} is missing or too long`);
@@ -157,6 +177,12 @@ for (const c of core.countries) {
   assert.equal(core.hint(b, "fr").text, "my own", "a hint reaches the other device");
   core.setHint(b, "fr", "", 20); core.merge(a, { hints: structuredClone(b.hints) });
   assert.equal(core.hint(a, "fr").own, false, "and so does taking it away");
+  assert.deepEqual(core.savedHints(a, "fr"), ["my own"]);
+  core.setHint(a, "fr", "Another hint", 30);
+  core.setHint(a, "fr", "my own", 40);
+  assert.deepEqual(core.savedHints(a, "fr"), ["my own", "Another hint"]);
+  core.merge(b, { hints: structuredClone(a.hints) });
+  assert.deepEqual(core.savedHints(b, "fr"), core.savedHints(a, "fr"));
   assert.equal(core.merge(core.emptyStore(), { hints: { zz: { x: "a", t: 1 }, fr: { x: 5, t: 1 }, de: { x: "a".repeat(500), t: 1 } } }), 0, "rubbish is ignored");
 }
 // ---- The Map page ----

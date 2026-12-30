@@ -122,7 +122,7 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
 | `data/map.js` | The world's outlines for the locator map. Written by the build from `raw/world-50m.json`, thinned |
 | `flags/*.svg` | The flag images, from flagcdn.com |
 | `sw.js`, `sw-assets.js` | Keeps the site on the device for offline use; an update fetches only the files that changed. The build writes `sw-assets.js` and the `// version:` line in `sw.js` |
-| `tools/content.json` | The look-alike groups, checked against the images (its one-line "tells" are no longer shown) |
+| `tools/content.json` | The look-alike groups and archived flag descriptions |
 | `tools/why/*.json` | Why each flag looks the way it does, a region to a file |
 | `tools/hints.json` | What to remember each flag by, a line each |
 | `tools/xmas.json` | Christmas Day: "Merry Christmas" by language, each country's language, and lines on Christmas there. The build writes `data/xmas.js` |
@@ -185,6 +185,42 @@ and pasting the sync link brings it back, which is why the link is worth keeping
 Flag images: flagcdn.com (Flagpedia). Country data: mledoze/countries, ODbL. Map outlines: Natural Earth
 (public domain), from world-atlas 2.0.2. Footballers' photos: Wikimedia Commons, each under the licence listed in Settings (`tools/player-credits.json`). Scheduler: ts-fsrs 5.4.2, MIT.
 Fonts: Bricolage Grotesque and Instrument Sans, SIL Open Font License.
+
+## Memory hints
+
+Open **Settings → Memory hints → Browse all hints**, or tap the pencil after an answer.
+The active choice is in `x` and other private choices in `saved`. Copy link includes one hint
+and the country in the URL fragment. It never includes the progress code.
+
+Run `node tools/preview-hints.cjs` and open the printed address in two browser profiles.
+Enable **Show other players’ hints** in both. Save a hint, reopen the country and choose Share.
+The second player can now open that country and select it. This demo keeps shared hints in
+memory until the server stops. Progress sync is off.
+
+### Optional shared list on a hosted site
+
+Leave `HINT_BOARD` empty for private hints and links only. To enable the list, the site owner
+can set it to a separate collection URL ending in `/sharedHints` and rebuild. The client reads
+`/<cc>.json` (an object of IDs to strings) and posts one JSON string on confirmation.
+Never grant shared access to the progress tree. These example rules for a separate Firebase
+test database allow anyone to read and append. Add moderation and rate limits before allowing
+public submissions. Removing a personal copy leaves the shared entry intact.
+
+```json
+{
+  "rules": {
+    "sharedHints": {
+      "$cc": {
+        ".read": "$cc.matches(/^[a-z][a-z]$/)",
+        "$id": {
+          ".write": "$cc.matches(/^[a-z][a-z]$/) && !data.exists() && newData.exists()",
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 140"
+        }
+      }
+    }
+  }
+}
+```
 
 ## The database
 

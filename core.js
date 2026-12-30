@@ -97,12 +97,39 @@ export function emptyStore() {
 // kept so that the other device hears of it.
 export const HINT_MAX = 140;
 export function hint(store, code) {
-  const own = store.hints[code]?.x;
-  return { text: own || byCode.get(code).h, own: !!own };
+  const record = store.hints[code];
+  const own = record?.selected ? record.x : "";
+  const c = byCode.get(code);
+  // Older records are still choices, but only an explicit selection overrides the site hint.
+  if (!own) return { text: c.h, own: false };
+  return { text: own, own: true };
+}
+export function savedHints(store, code) {
+  const r = store.hints[code];
+  const list = Array.isArray(r?.saved) ? r.saved : [];
+  return [...new Set([r?.x, ...list].filter(x =>
+    typeof x === "string" && x.trim() && x.length <= HINT_MAX))];
 }
 export function setHint(store, code, text, now) {
-  store.hints[code] = { x: text.replace(/\s+/g, " ").trim().slice(0, HINT_MAX), t: now };
+  const x = text.replace(/\s+/g, " ").trim().slice(0, HINT_MAX);
+  const saved = savedHints(store, code).filter(s => s !== x);
+  store.hints[code] = { x, t: now, saved, selected: !!x };
   store.dirty["hints/" + code] = 1;
+}
+// Import private alternatives only. Never change the chosen hint or learning progress.
+export function importHints(store, backup, now) {
+  if (!backup?.hints || typeof backup.hints !== "object" || Array.isArray(backup.hints)) throw new Error("Invalid hints");
+  let added = 0;
+  for (const { c } of countries) {
+    const current = savedHints(store, c);
+    const extra = savedHints(backup, c).filter(text => !current.includes(text));
+    if (!extra.length) continue;
+    const h = hint(store, c), x = h.own ? h.text : "";
+    store.hints[c] = { x, selected: h.own, saved: [...current.filter(s => s !== x), ...extra], t: now };
+    store.dirty["hints/" + c] = 1;
+    added += extra.length;
+  }
+  return added;
 }
 
 // Mark one answer. Returns what to put back if it is undone ("I knew it").

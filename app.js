@@ -1,5 +1,5 @@
 // The page: Today, the learning session, All flags, Progress and Settings. The rules live in core.js.
-import { DB as REAL_DB } from "./config.js";
+import { DB as REAL_DB, HINT_BOARD } from "./config.js";
 import * as core from "./core.js";
 import * as atlas from "./atlas.js";
 import world from "./data/map.js";
@@ -164,7 +164,13 @@ function questionFlag(code, h, alt = "") {
   const real = i.getAttribute("src");
   i.removeAttribute("src");
   const any = (s) => s[Math.floor(Math.random() * s.length)], plain = `flags/plain/${code}.svg`;
-  const letters = g.letters.map(([x, y, turn, high, wide]) => {
+  const letters = g.letters.map(([x, y, turn, high, wide], index) => {
+    if (g.glyphs) {
+      // Move an original outlined letter to this position on the curved band.
+      const j = any(g.letters.map((_, k) => k).filter(k => k !== index));
+      const [sx, sy, angle] = g.letters[j];
+      return `<g transform="translate(${x} ${y}) rotate(${turn - angle}) translate(${-sx} ${-sy})">${g.glyphs[j]}</g>`;
+    }
     const text = g.arabic ? Array.from({ length: Math.max(2, Math.min(5, Math.round((wide / high) * 1.6))) }, () => any("بتثجحسشصطعفقكلمنهي")).join("") : any(wide < high * 0.4 ? "IJ" : "ABCDEFGHKLNOPRSTUVXYZ");
     const size = g.arabic ? high * 0.95 : high / 0.72;
     return `<text transform="translate(${x} ${y}) rotate(${turn})" y="${(g.arabic ? high * 0.22 : high / 2).toFixed(2)}" font-size="${size.toFixed(2)}"${wide < high * 0.4 ? "" : ` textLength="${wide}" lengthAdjust="spacingAndGlyphs"`}>${text}</text>`;
@@ -172,9 +178,9 @@ function questionFlag(code, h, alt = "") {
   fetch(plain).then((r) => (r.ok ? r.text() : Promise.reject())).then((svg) => {
     const at = svg.lastIndexOf("</svg>");
     const made = svg.slice(0, at) + `<g fill="${g.fill}" text-anchor="middle" font-family="Arial, Roboto, Helvetica, sans-serif" font-weight="${g.bold ? 700 : 400}">${letters}</g></svg>`;
-    i.onerror = () => { i.onerror = null; i.src = real; };
+    i.onerror = () => { i.onerror = null; i.src = g.glyphs ? plain : real; };
     i.src = "data:image/svg+xml," + encodeURIComponent(made);   // not a blob: the copy that is zoomed needs it again
-  }).catch(() => { i.src = real; });   // better the name than no flag at all
+  }).catch(() => { i.src = g.glyphs ? plain : real; });
   return i;
 }
 // Holding a finger on a flag (or a right click) opens the browser's picture menu, which shows the file's name, "ni.svg", and
@@ -255,6 +261,17 @@ function route() {
   // A sync link opened in a tab that already has the site only changes the address: take the code from it here.
   const given = /^#sync=([a-z2-9]{32})$/.exec(location.hash);
   if (given) { history.replaceState(null, "", location.pathname + "#today"); useCode(given[1]); }
+  const shared = /^#hint=([a-z]{2})(?:\/(.+))?$/.exec(location.hash);
+  if (shared) {
+    history.replaceState(null, "", location.pathname + location.search + "#settings");
+    view = "settings"; session = null; render();
+    if (!shared[2] && byCode.has(shared[1])) return editHint(shared[1], render);
+    let text = "";
+    try { text = decodeURIComponent(shared[2]).replace(/\s+/g, " ").trim(); } catch {}
+    if (byCode.has(shared[1]) && text && text.length <= core.HINT_MAX) editHint(shared[1], render, text);
+    else toast("This hint link is invalid.");
+    return;
+  }
   const h = location.hash.slice(1);
   view = VIEWS.includes(h) ? h : "today";
   if (view === "learn") session = session || { ahead: false, last: null, cur: null, done: 0 };
@@ -264,6 +281,7 @@ function route() {
   window.scrollTo(0, 0);
 }
 function render() {
+  cancelSpeech?.();
   dress();
   document.body.classList.toggle("learning", view === "learn");
   document.body.classList.toggle("mapping", view === "map");
@@ -403,13 +421,88 @@ function viewRest(now) {
   return [box];
 }
 
-// A flag is showing: type the country.
+// Only listen on a tap. A late result must never overwrite typing or reach another card.
+const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+let cancelSpeech = null;
+addEventListener("pagehide", () => cancelSpeech?.());
+document.addEventListener("visibilitychange", () => { if (document.hidden) cancelSpeech?.(); });
+
+function speechButton(input, top, go, label, resetPrompt) {
+  const mic = button("btn mic", null, listen);
+  mic.dataset.focus = "";
+  mic.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M9 22h6"/></svg>';
+  function listening(on) {
+    mic.title = on ? "Cancel listening" : "Speak the country";
+    mic.setAttribute("aria-label", mic.title);
+    mic.classList.toggle("primary", on);
+    go.disabled = on;
+  }
+  listening(false);
+  function listen() {
+    if (cancelSpeech) return cancelSpeech();
+
+    const retry = "Didn't catch that. Try again or type.";
+    let recognition;
+    function finish(message) {
+      if (cancelSpeech !== cancel) return;
+      cancelSpeech = null;
+      listening(false);
+      if (!message) return resetPrompt();
+      top.textContent = message;
+      top.classList.add("says");
+    }
+    function cancel() {
+      finish();
+      recognition.abort();
+    }
+    cancelSpeech = cancel;
+    listening(true);
+    top.textContent = "Starting microphone…";
+    try {
+      recognition = new Speech();
+      recognition.lang = navigator.language.startsWith("en") ? navigator.language : "en-GB";
+      recognition.onaudiostart = () => {
+        if (cancelSpeech === cancel) top.textContent = "Listening… Say the country.";
+      };
+      recognition.onresult = (event) => {
+        if (cancelSpeech !== cancel) return;
+        const name = event.results[0][0].transcript.trim().replace(/[.!?]+$/, "");
+        if (!name) return finish(retry);
+        input.value = name;
+        label();
+        finish("Check the name or tap the mic to retry.");
+      };
+      recognition.onerror = ({ error }) => {
+        if (cancelSpeech !== cancel) return;
+        if (["network", "service-not-allowed", "language-not-supported"].includes(error)) {
+          input.focus();
+          input.select();
+          finish(/Windows/.test(navigator.userAgent)
+            ? "Speech unavailable. Press Windows + H to dictate."
+            : "Speech unavailable. Try keyboard dictation.");
+          return;
+        }
+        finish(error === "not-allowed" ? "Allow microphone access or type." :
+          error === "audio-capture" ? "Check your microphone or type." : retry);
+      };
+      recognition.onend = () => finish(retry);
+      recognition.start();
+    } catch {
+      finish("Voice unavailable. Please type.");
+    }
+  }
+  return mic;
+}
+
+// A flag is showing: type or speak the country.
 function askName(cur) {
   const form = el("form", "ask typed");
   const input = el("input");
   input.id = "answer"; input.type = "text"; input.autocomplete = "off"; input.spellcheck = false;
   input.setAttribute("autocapitalize", "words"); input.setAttribute("autocorrect", "off"); input.enterKeyHint = "done";
-  input.setAttribute("aria-label", "Country"); input.placeholder = "Type the country"; input.dataset.focus = "";
+  const voice = show.voice && Speech;
+  input.setAttribute("aria-label", "Country"); input.placeholder = voice ? "Tap mic or type" : "Type the country";
+  if (!voice) input.dataset.focus = "";
   input.value = cur.typed || "";
   // "Which Congo?" and the like take the strip's place at the top, so nothing under it moves.
   const title = !cur.fresh ? "Which country?" : festive() ? "A new flag to unwrap: have a guess" : "New flag: have a guess";
@@ -419,17 +512,33 @@ function askName(cur) {
   // is typed, then "Check".
   const go = button("btn", null, () => { if (input.value.trim()) form.requestSubmit(); else mark(cur, false, { typed: "" }); });
   const label = () => { const has = !!input.value.trim(); go.textContent = has ? "Check" : "Don't know"; go.classList.toggle("primary", has); };
-  input.oninput = label; label();
+  const mic = voice ? speechButton(input, top, go, label, resetPrompt) : null;
+  function resetPrompt() {
+    top.textContent = cur.hint || title;
+    top.classList.toggle("says", !!cur.hint);
+  }
+  input.oninput = () => {
+    cancelSpeech?.();
+    resetPrompt();
+    label();
+  };
+  label();
   form.onsubmit = (e) => {
     e.preventDefault();
+    if (cancelSpeech) return;
     const v = core.judge(input.value, cur.code);
-    if (v.ask) { cur.hint = v.ask; cur.typed = input.value; top.textContent = v.ask; top.classList.add("says"); input.focus(); return; }
+    if (v.ask) {
+      cur.hint = v.ask; cur.typed = input.value;
+      top.textContent = v.ask; top.classList.add("says");
+      (mic || input).focus();
+      return;
+    }
     mark(cur, v.ok, { other: v.other, spelt: v.spelt, typed: input.value.trim() });
   };
   form.append(
     top,
     body(shaped(stage(questionFlag(cur.code, 400)), cur.code)),
-    foot(el("div", "answerrow", input, go)));
+    foot(el("div", voice ? "answerrow voice" : "answerrow", mic, input, go)));
   return form;
 }
 
@@ -793,27 +902,186 @@ function hintLine(code) {
     end.insertAdjacentHTML("beforeend", PENCIL);
     text.replaceChildren(h.text.slice(0, at), end);
     b.classList.toggle("own", h.own);
-    b.setAttribute("aria-label", `${h.own ? "Your hint" : "Hint"}: ${h.text} Press to ${h.own ? "change it" : "write your own"}.`);
+    b.setAttribute("aria-label", `${h.own ? "Your hint" : "Hint"}: ${h.text} Press to choose or write a hint.`);
   };
   b.append(text);
   fill();
   return b;
 }
-function editHint(code, done) {
-  const c = byCode.get(code), d = $("hintedit"), h = core.hint(store, code);
-  const box = el("textarea");
-  box.maxLength = core.HINT_MAX; box.rows = 3; box.value = h.own ? h.text : ""; box.placeholder = "What does it make you think of?";
-  box.setAttribute("aria-label", `Your hint for ${c.n}`); box.enterKeyHint = "done";
-  const keep = (text) => { core.setHint(store, code, text, Date.now()); save(); pushSoon(); d.close(); done(); };
+const localBoard = location.hostname === "127.0.0.1" && HINT_BOARD === "/board";
+const board = TEST && !localBoard ? "" : HINT_BOARD;
+function hintLibrary() {
+  const find = el("input"), list = el("div", "hintlist");
+  find.type = "search"; find.placeholder = "Find a country or hint";
+  find.setAttribute("aria-label", find.placeholder);
+  const ordered = [...countries].sort((a, b) => a.n.localeCompare(b.n));
+  function fill() {
+    const q = find.value.toLowerCase().trim();
+    const rows = [];
+    for (const c of ordered) {
+      const saved = core.savedHints(store, c.c);
+      if (![c.n, c.h, ...saved].some(s => s.toLowerCase().includes(q))) continue;
+      const row = button("hintcountry", null, () => editHint(c.c, fill));
+      row.append(flag(c.c, 24), el("span", null, c.n), el("small", null, saved.length ? `+${saved.length} saved ›` : "›"));
+      rows.push(row);
+    }
+    list.replaceChildren(...(rows.length ? rows : [el("p", "help", "No matches.")]));
+  }
+  const browse = el("details", "hintbrowse", el("summary", null, "Browse all hints"), find, list);
+  browse.ontoggle = () => { if (browse.open) fill(); };
+  find.oninput = fill;
+  const toggle = el("input"); toggle.type = "checkbox"; toggle.checked = !!show.community;
+  toggle.onchange = () => {
+    show.community = toggle.checked;
+    try { localStorage.setItem(SHOW, JSON.stringify(show)); } catch {}
+  };
+  const file = el("input"); file.type = "file"; file.accept = ".json,application/json"; file.hidden = true;
+  file.onchange = async () => {
+    if (!file.files.length) return;
+    try {
+      const added = core.importHints(store, JSON.parse(await file.files[0].text()), Date.now());
+      if (added) { save(); pushSoon(); fill(); }
+      toast(added ? `Added ${plural(added, "private hint")}.` : "No new hints in this backup.");
+    } catch { toast("Choose a Flags progress backup containing hints."); }
+    file.value = "";
+  };
+  return el("section", "set", el("h2", null, "Memory hints"),
+    el("p", "help", "Choose a country to see the original hint and any saved hints. Tap a hint to use it after each answer."),
+    board ? el("label", "hinttoggle", toggle, "Show other players’ hints")
+      : el("p", "help", "The shared list is not enabled here. Open a hint link from another player to add their hint."),
+    browse, button("btn", "Import hints only", () => file.click()), file,
+    el("p", "help", "Use a Flags progress backup to add private hints. Your scores and current choices stay the same."));
+}
+
+// A link shares one hint, never a progress code. Opening it previews the hint before saving.
+function hintLink(code, text) {
+  return location.origin + location.pathname + (TEST ? "?test" : "") + "#hint=" + code + "/" + encodeURIComponent(text);
+}
+function editHint(code, done, incoming = "") {
+  const c = byCode.get(code), d = $("hintedit");
+  const box = el("textarea"), choices = el("div", "hintchoices");
+  const summary = el("summary");
+  const dropdown = el("details", "hintdropdown", summary, choices);
+  dropdown.open = true;
+  const count = () => { summary.textContent = `Choose a hint (${choices.childElementCount})`; };
+  const community = board && show.community;
+  const url = board + "/" + code + ".json";
+  const shared = new Set();
+  const publishButtons = new Map();
+  function published(text) {
+    shared.add(text);
+    const b = publishButtons.get(text);
+    if (b) { b.disabled = true; b.textContent = "Shared"; }
+  }
+  box.maxLength = core.HINT_MAX; box.rows = 2; box.placeholder = "What does it make you think of?";
+  box.setAttribute("aria-label", `New hint for ${c.n}`); box.enterKeyHint = "done";
+  const keep = (text) => {
+    core.setHint(store, code, text, Date.now());
+    save(); pushSoon(); d.close(); done();
+  };
+  const confirmShare = text => confirm("Share only this hint with everyone? It will stay on the shared list even if you delete your copy. Leave out personal details.\n\n" + text);
+  async function shareOne(text) {
+    const r = await fetch(url, { method: "POST", body: JSON.stringify(text) });
+    if (!r.ok) throw new Error();
+    published(text);
+  }
+  const status = el("p", "help");
+  status.setAttribute("role", "status");
+  const seen = new Set();
+  function choice(text, source) {
+    const original = source === "Original hint";
+    if (!original && seen.has(text)) return;
+    if (!original) seen.add(text);
+    const h = core.hint(store, code);
+    const active = original ? !h.own : h.own && h.text === text;
+    const pick = button("hintpick", null, () => keep(original ? "" : text));
+    pick.setAttribute("aria-pressed", String(active));
+    pick.append(el("small", null, source + (active ? " · In use" : "")), el("span", null, text));
+    const row = el("div", "hintoption", pick);
+    if (source === "My hint") {
+      const copy = button("hintaction", "Copy link", async () => {
+        const url = hintLink(code, text);
+        try { await navigator.clipboard.writeText(url); status.textContent = "Link copied. Anyone with it can read this hint."; }
+        catch {
+          const field = el("input"); field.type = "text"; field.readOnly = true; field.value = url;
+          status.replaceChildren("Copy this hint link", field); field.select();
+        }
+      });
+      const remove = button("hintaction", "Delete", () => {
+        if (!confirm(`Delete this saved hint for ${c.n}? Any shared copies will remain.\n\n${text}`)) return;
+        const saved = core.savedHints(store, code).filter(s => s !== text);
+        const current = core.hint(store, code);
+        const x = active || !current.own ? "" : current.text;
+        store.hints[code] = { x, selected: !!x, t: Date.now(), saved: saved.filter(s => s !== x) };
+        store.dirty["hints/" + code] = 1; save(); pushSoon(); done();
+        row.remove();
+        count();
+        seen.delete(text);
+        if (shared.has(text)) choice(text, "Community");
+        if (active) {
+          const suggested = choices.querySelector(".hintpick");
+          suggested.setAttribute("aria-pressed", "true");
+          suggested.firstChild.textContent = "Original hint · In use";
+        }
+        status.textContent = "Saved hint deleted.";
+      });
+      const actions = el("div", "hintactions", copy);
+      if (board) {
+        const post = button("hintaction", "Share", async () => {
+          if (!confirmShare(text)) return;
+          post.disabled = true;
+          try {
+            await shareOne(text); status.textContent = "Shared with other players.";
+          } catch { post.disabled = false; status.textContent = "Couldn't share. Your hint is still saved."; }
+        });
+        publishButtons.set(text, post); actions.append(post);
+      }
+      actions.append(remove); row.append(actions);
+    }
+    choices.append(row);
+    count();
+  }
+  choice(c.h, "Original hint");
+  for (const text of core.savedHints(store, code)) choice(text, "My hint");
+  if (incoming) choice(incoming, "Shared with you");
+  if (community) {
+    status.textContent = "Loading shared hints…";
+    fetch(url, { cache: "no-store" }).then(r => {
+      if (!r.ok) throw new Error();
+      return r.json();
+    }).then(data => {
+      for (const text of Object.values(data || {})) {
+        if (typeof text !== "string" || !text.trim() || text.length > core.HINT_MAX) continue;
+        published(text); choice(text, "Community");
+      }
+      status.textContent = shared.size ? "" : "No shared hints yet for this country.";
+    }).catch(() => { status.textContent = "Shared hints unavailable. Try again later."; });
+  }
+  const submit = el("button", "btn primary", "Save & use");
+  const share = el("input"); share.type = "checkbox"; share.autocomplete = "off";
+  share.onchange = () => { submit.textContent = share.checked ? "Save & share" : "Save & use"; };
+  submit.disabled = true;
+  box.oninput = () => { submit.disabled = !box.value.trim(); };
   const form = el("form", null,
-    el("div", "hinthead", flag(code, 40, ""), el("h2", null, `Your hint for ${c.n}`)),
-    box,
-    el("p", "help", el("b", null, "Ours: "), c.h),
-    pair(h.own ? button("btn", "Use ours", () => keep("")) : button("btn", "Cancel", () => d.close()), el("button", "btn primary", "Save")));
-  form.onsubmit = (e) => { e.preventDefault(); if (box.value.trim() || h.own) keep(box.value); else d.close(); };
+    el("div", "hinthead", flag(code, 32), el("h2", null, c.n)),
+    dropdown, status, el("b", null, "Add a hint"), box,
+    board && el("label", "hinttoggle", share, "Share just this hint with everyone"),
+    pair(button("btn", "Close", () => d.close()), submit),
+    el("p", "help", board ? "New hints stay private by default. You can share each one later." : "Saved hints stay private. Use Copy link to share just one."));
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const text = box.value.replace(/\s+/g, " ").trim();
+    if (!text) return;
+    const send = board && share.checked && !shared.has(text);
+    if (send && !confirmShare(text)) {
+      share.checked = false; share.onchange(); return;
+    }
+    keep(text);
+    if (send) shareOne(text).then(() => toast("Hint shared."), () => toast("Hint saved. Sharing failed. Try Share again later."));
+  };
   box.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } };
   d.replaceChildren(form);
-  d.showModal(); box.focus();
+  d.showModal(); d.scrollTop = 0;
 }
 
 // A row of small flags with their names, each in a box the same size.
@@ -849,7 +1117,7 @@ function feedback(cur, now) {
   verdict.append(el("span", "later",
     o ? (cur.dir === "f" ? `you said ${o.n}` : `you picked ${o.n}`)
       : cur.other ? "not that flag"
-      : !cur.ok && cur.typed ? `you typed "${cur.typed}"`
+      : !cur.ok && cur.typed ? `you answered "${cur.typed}"`
       : cur.spelt ? "check the spelling"
       : rec.s === 2 ? `next in ${span(rec.d - now)}` : `back in ${span(rec.d - now)}`));
 
@@ -1042,10 +1310,32 @@ function viewFlags() {
   const fill = () => list.replaceChildren(...(browse.mode === "regions" ? listRegions() : listAlike()));
   find.oninput = () => { browse.find = find.value; fill(); };
   fill();
+  // Keep this list independent of the country search and the region tabs.
+  const heading = el("summary"), extras = el("div", "hintlist");
+  const saved = el("details", "hintbrowse set", heading, extras);
+  function refreshHints() {
+    const rows = [];
+    for (const c of [...countries].sort((a, b) => a.n.localeCompare(b.n))) {
+      const n = core.savedHints(store, c.c).length;
+      if (!n) continue;
+      const row = button("hintcountry", null, () => editHint(c.c, refreshHints));
+      row.append(flag(c.c, 24), el("span", null, c.n), el("small", null, `${n + 1} hints ›`));
+      rows.push(row);
+    }
+    heading.textContent = `Flags with more than one hint (${rows.length})`;
+    extras.replaceChildren(el("p", "help", "Includes the original hint and hints saved on this device."), ...rows);
+  }
+  refreshHints();
+  saved.ontoggle = refreshHints;
+  saved.refreshHints = refreshHints;
+  saved.id = "saved-flags";
   return [el("div", "tools", find, tabs),
+    saved,
     el("p", "legend", el("span", "dot learning"), "learning", el("span", "dot one"), "flag to name", el("span", "dot both"), "both ways"),
     list];
 }
+// The pencil in a flag's detail dialog can also add or remove a saved hint.
+$("hintedit").addEventListener("close", () => $("saved-flags")?.refreshHints());
 function matches(c) { const q = core.norm(browse.find); return !q || core.norm(c.n).includes(q) || c.a.some((a) => a.startsWith(q)); }
 function flagTile(c) {
   const b = button("ftile", null, () => showDetail(c.c));
@@ -1155,6 +1445,12 @@ function viewSettings() {
     return el("div", "field", l, s);
   };
   const keepShow = () => { try { localStorage.setItem(SHOW, JSON.stringify(show)); } catch {} };
+  out.push(el("section", "set", el("h2", null, "Country names"),
+    Speech && pick("voice", "Speak answers", [["", "Off"], ["on", "On"]], show.voice ? "on" : "",
+      (v) => { show.voice = !!v; keepShow(); }),
+    el("p", "help", Speech
+      ? "Tap the microphone, say the country in English, then tap Check. You can still type. Your browser may send audio to a speech service and need an internet connection."
+      : "Voice answers are unavailable in this browser. You can still type country names.")));
   const setShow = (v) => { show.footballer = v || false; keepShow(); keepPhotos(); render(); };
   // Only on the day itself (or with ?xmas): the way to have the plain page back.
   if (XMAS || xmasDay()) out.push(el("section", "set", el("h2", null, "Christmas Day"),
@@ -1166,6 +1462,7 @@ function viewSettings() {
     show.footballer && pick("fbkind", "Which player", [["now", "Current"], ["legend", "Legend"]], show.footballer, setShow),
     el("p", "help", `Shows a card of the country's best-known footballer first; tap it for the map, and again for the explanation. ${have("now")} countries have a current player and ${have("legend")} a legend; where one is missing the other is shown. The ratings are our own estimates.`)));
 
+  out.push(hintLibrary());
   const syncBox = el("section", "set", el("h2", null, "Phone and computer"));
   if (!DB) syncBox.append(el("p", "help", "Syncing isn't switched on yet, so progress is kept on this device only."));
   else {
