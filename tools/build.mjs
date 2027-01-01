@@ -4,6 +4,7 @@
 //   tools/why/*.json     why each flag looks the way it does, shown from the (i) button
 //   tools/hints.json     what to remember each flag by, a line each
 //   flags/<cc>.svg       the flag images (flagcdn.com), at their true proportions
+//   flags/back/<cc>.svg  the other side of a flag whose two sides differ (Paraguay's, from Wikimedia Commons)
 //   raw/world-50m.json   the world's outlines (world-atlas 2.0.2 countries-50m.json, from Natural Earth), for the locator map
 //   raw/world-10m.json   the same in full detail (countries-10m.json), for the countries up to ten degrees across
 //   raw/outlines/<cc>.json  finer outlines still for the very smallest, fetched by tools/outlines.mjs
@@ -579,6 +580,7 @@ const files = [
   ...fs.readdirSync(path.join(root, "icons")).map((f) => "icons/" + f),
   ...countries.map((c) => `flags/${c.c}.svg`),
   ...fs.readdirSync(path.join(root, "flags/plain")).map((f) => "flags/plain/" + f),
+  ...fs.readdirSync(path.join(root, "flags/back")).map((f) => "flags/back/" + f),
 ];
 const hash = crypto.createHash("sha256");
 // Each file's own fingerprint, so that an update fetches only what has changed (sw.js works it out the same way).

@@ -68,6 +68,10 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
   written from memory, then all checked against the flag images, 47 of 197 rewritten). The pencil opens a box to
   write your own, which takes its place and syncs: a link you make up yourself is remembered better than one you
   are given. Plain words, no box. Never shown in a question, which would turn recalling into being told (Seb, 28 Dec 2026).
+- **Paraguay's flag has two sides**, the arms on the front and the treasury's seal on the back. A question shows
+  one or the other by chance; once it is answered, and on the flag's card in All flags, the flag can be turned over
+  (tap it, or the label in its corner). Not before, or the other side would be there to check against (Seb, 1 Jan
+  2027). A flag gets this by having a picture in `flags/back/` and its code in `BACK` in `app.js`.
 - **A country's name written on its flag is scrambled in a question**: random letters in the places of the real ones,
   new each time, and the real flag in the answer (Seb, 28 Dec 2026). Nine have it: El Salvador, Nicaragua, Costa Rica,
   the Dominican Republic, Bolivia, Paraguay, and in Arabic letters Afghanistan, Egypt and Brunei. Mottoes that don't name the country stay.
@@ -128,6 +132,7 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
 |---|---|
 | `index.html`, `style.css`, `app.js` | The page: Today, the session, All flags, Progress, Settings |
 | `atlas.js`, `data/atlas.js` | The Map page's regions and the frame of each; where the flags go, written by `tools/atlas.mjs` |
+| `flags/back/` | The other side of a flag whose two sides differ (Paraguay's) |
 | `data/garble.js`, `flags/plain/` | Where the letters stand on flags with the country's name on, and those flags without it. Written by `tools/garble.mjs` |
 | `core.js` | The rules: reading a typed answer, which card is next, scheduling, merging two devices |
 | `config.js` | The address of the progress database |
@@ -196,7 +201,7 @@ and pasting the sync link brings it back, which is why the link is worth keeping
 
 ## Sources
 
-Flag images: flagcdn.com (Flagpedia). Country data: mledoze/countries, ODbL. Map outlines: Natural Earth
+Flag images: flagcdn.com (Flagpedia); the back of Paraguay's, Wikimedia Commons (public domain). Country data: mledoze/countries, ODbL. Map outlines: Natural Earth
 (public domain), from world-atlas 2.0.2; for eight small countries, OpenStreetMap contributors (ODbL) and, by way of
 geoBoundaries, Istat, the World Bank, the U.S. Department of State with ESA WorldCover, OCHA (CC BY) and Wikimedia
 Commons (public domain): each file in `raw/outlines/` says which. Footballers' photos: Wikimedia Commons, each under the licence listed in Settings (`tools/player-credits.json`). Scheduler: ts-fsrs 5.4.2, MIT.

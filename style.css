@@ -451,6 +451,9 @@ body.learning:has(.card.rest) #snow { display: block; }   /* it snows again once
    no more than the stage's padding, so nothing clips it and the flag itself doesn't move. */
 .hat { position: absolute; left: -11px; top: -12px; width: 36px; height: 32px; transform: rotate(-14deg); pointer-events: none; filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.25)); }
 .hatted { position: relative; display: block; }
+/* Turning over a flag with two faces (Paraguay's): a small label in the stage's corner, and the flag itself can be tapped. */
+.flip { position: absolute; right: 0; bottom: 0; margin: 0 !important; padding: 6px 10px; border: 1px solid var(--edge); border-radius: 999px; background: var(--card); color: var(--muted); font: 600 0.75rem/1 var(--body); cursor: pointer; }
+.flag.turns { cursor: pointer; }
 html.xmas .mark { position: relative; }
 .mark .hat { left: -8px; top: -11px; width: 20px; height: 18px; filter: none; }
 /* The gift tag on the map: Merry Christmas in the country's language. Brown paper in both themes. */

@@ -148,9 +148,32 @@ function button(cls, text, press) {
   return b;
 }
 // A flag at its true shape, as tall as h allows and never wider than its box.
-function flag(code, h, alt = "") {
+// Paraguay's flag is not the same on both sides: the arms on the front, the treasury's seal (a lion, "Paz y
+// Justicia") on the back. A question shows one or the other by chance, and only once it is answered can the flag
+// be turned over, or the other side would be there to check against (Seb, 1 Jan 2027). flags/back/<cc>.svg.
+const BACK = new Set(["py"]);
+// Which side of `code` this card shows: chosen once, so it is the same however often the card is drawn again.
+const backOf = (cur, code) => BACK.has(code) && ((cur.sides ??= {})[code] ??= Math.random() < 0.5);
+// The button that turns a flag over, for the corner of its stage; nothing for a flag with one face.
+function flipper(img, code) {
+  if (!BACK.has(code)) return null;
+  new Image().src = `flags/back/${code}.svg`;   // fetched now, so that it turns without a blank
+  const b = button("flip", null, () => {
+    const to = img.src.includes("/back/") ? `flags/${code}.svg` : `flags/back/${code}.svg`;
+    const swap = () => { img.src = to; say(); };
+    if (!img.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return swap();
+    img.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], { duration: 130, easing: "ease-in" }).onfinish = () => {
+      swap(); img.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], { duration: 130, easing: "ease-out" });
+    };
+  });
+  const say = () => { const back = img.src.includes("/back/"); b.textContent = back ? "Back · flip" : "Front · flip"; b.setAttribute("aria-label", back ? "This is the back. Show the front" : "This is the front. Show the back"); };
+  say();
+  img.classList.add("turns"); img.onclick = () => b.click();
+  return b;
+}
+function flag(code, h, alt = "", back = false) {
   const i = el("img", "flag");
-  i.src = `flags/${code}.svg`; i.alt = alt; i.draggable = false; i.decoding = "async";
+  i.src = back && BACK.has(code) ? `flags/back/${code}.svg` : `flags/${code}.svg`; i.alt = alt; i.draggable = false; i.decoding = "async";
   i.style.setProperty("--ar", byCode.get(code).ar);
   i.style.setProperty("--h", h + "px");
   return i;
@@ -158,9 +181,9 @@ function flag(code, h, alt = "") {
 // The same for a question. Eight flags have the country's name written on them, which would give it away, so there the
 // writing is random letters, new ones each time: it can be seen that there is writing, and the answer shows what
 // it says (Seb, 28 Dec 2026). The flags without it, and where the letters stand, are tools/garble.mjs's.
-function questionFlag(code, h, alt = "") {
-  const g = garble[code], i = flag(code, h, alt);
-  if (!g) return i;
+function questionFlag(code, h, alt = "", back = false) {
+  const g = garble[code], i = flag(code, h, alt, back);
+  if (!g || (back && BACK.has(code))) return i;   // the back of Paraguay's doesn't name it
   const real = i.getAttribute("src");
   i.removeAttribute("src");
   const any = (s) => s[Math.floor(Math.random() * s.length)], plain = `flags/plain/${code}.svg`;
@@ -537,7 +560,7 @@ function askName(cur) {
   };
   form.append(
     top,
-    body(shaped(stage(questionFlag(cur.code, 400)), cur.code)),
+    body(shaped(stage(questionFlag(cur.code, 400, "", backOf(cur, cur.code))), cur.code)),
     foot(el("div", voice ? "answerrow voice" : "answerrow", mic, input, go)));
   return form;
 }
@@ -556,7 +579,7 @@ function askFlag(cur) {
   const grid = el("div", "choices");
   cur.options.forEach((code, i) => {
     const b = button("choice", null, () => mark(cur, code === cur.code, { other: code === cur.code ? undefined : code }));
-    b.append(questionFlag(code, 96), el("kbd", null, String(i + 1)));
+    b.append(questionFlag(code, 96, "", backOf(cur, code)), el("kbd", null, String(i + 1)));
     b.setAttribute("aria-label", `Flag ${i + 1}`);
     grid.append(b);
   });
@@ -1147,9 +1170,9 @@ function feedback(cur, now) {
   cur.shown = alike;
   // Christmas Day: a flag that was got right wears a Santa hat. It hangs off the corner, on a wrapper the flag's
   // own size, so the flag is where and as big as it was.
-  const shown = flag(c.c, 400, c.n), hatted = cur.ok && festive() && el("span", "hatted", shown);
+  const shown = flag(c.c, 400, c.n, backOf(cur, c.c)), hatted = cur.ok && festive() && el("span", "hatted", shown);
   if (hatted) hatted.insertAdjacentHTML("beforeend", HAT);
-  const top = shaped(stage(hatted || shown), c.c);
+  const top = shaped(stage(hatted || shown, flipper(shown, c.c)), c.c);
   const region = show.answerRegion && atlas.regions.find(r => r.codes.includes(c.c));
   const map = region ? regionMap(region, null, {
     highlight: c.c,
@@ -1380,8 +1403,9 @@ function showDetail(code) {
   const c = byCode.get(code), d = $("detail"), now = Date.now();
   const line = (label, r) => el("p", "sched", el("b", null, label), !r ? "not started" : r.s === 2 ? `next review in ${span(Math.max(0, r.d - now))}` : "learning today");
   const close = button("quiet close", "Close", () => d.close());
+  const face = flag(c.c, 150, `Flag of ${c.n}`);
   d.replaceChildren(close,
-    stage(flag(c.c, 150, `Flag of ${c.n}`)),
+    stage(face, flipper(face, c.c)),
     el("h1", "name", c.n),
     hintLine(c.c),
     infoCard(c, {}),
