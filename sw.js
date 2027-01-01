@@ -7,7 +7,7 @@ importScripts("sw-assets.js");
 const CACHE = "flags-" + self.VERSION;
 // The version this file was published with (the build writes it here as well). GitHub's servers keep this file and the
 // list apart, each for up to ten minutes, so just after a release one can come new and the other old.
-const BUILT = "d440cf601b3a";
+const BUILT = "74c9e36b9ac5";
 
 // A file's fingerprint, as tools/build.mjs works it out: with Windows line ends counted as plain ones, since git
 // changes them on the way.

@@ -970,7 +970,11 @@ function miniMap(c, live, region) {
   box.addEventListener("pointerup", lift); box.addEventListener("pointercancel", lift);
   // Another way a press can end without the map being told: the browser takes the pointer away. (Leaving the
   // window for another is seen to for every map at once: see liveMaps.)
-  box.addEventListener("lostpointercapture", lift);
+  // Only when it is the map's own hold that is lost. A finger is held by the canvas it came down on, and when the
+  // drag takes hold of it for the map the canvas reports losing it: taken for the end of the press, that stopped
+  // every one-finger drag on a phone after its first step (live for some hours on 1 Jan 2027; a mouse is not
+  // held by what it presses, so the tests with one never showed it).
+  box.addEventListener("lostpointercapture", (e) => { if (e.target === box) lift(e); });
   box.addEventListener("wheel", (e) => { e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(e.deltaY * 0.0015)); later(); }, { passive: false });
   // The click that ends a drag or a pinch isn't a tap: don't let it turn the card.
   box.addEventListener("click", (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; return; }
