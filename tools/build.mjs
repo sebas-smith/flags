@@ -163,7 +163,79 @@ const fine = (pts, wide) => {
 // A ring worth drawing: it closes, and has three corners or more (the 1:10m file has a few that are a line).
 const sound = (r) => r.length >= 4 && r[0][0] === r[r.length - 1][0] && r[0][1] === r[r.length - 1][1] && new Set(r.map((p) => p.join())).size >= 3;
 const polysOf = (g) => (g.type === "Polygon" ? [g.arcs] : g.arcs);
+const byNumber = new Map(raw.map((c) => [c.ccn3, c.cca2.toLowerCase()]));
 const full = unpack(topo), least = new Map();   // for each arc, the width of the smallest piece it is part of
+// The 1:10m set (raw/world-10m.json, world-atlas 2.0.2 countries-10m.json): the same world in full detail. It is
+// used for the countries the 1:50m one is too coarse for, the small ones, in two ways (this and the islands below).
+const topo10 = read("raw/world-10m.json"), full10 = unpack(topo10);
+// A small country with a land border (Monaco, San Marino, Andorra, Luxembourg) can't simply be drawn from the
+// other file: its neighbours would still have the coarse border, and the two wouldn't meet. So the border itself
+// is changed. A country's outline is a round of stretches, each shared with one neighbour or with the sea, and
+// the two files agree on which; each stretch here takes the points of the same stretch there. Whatever else ends
+// at a corner where stretches meet (the border between the two neighbours, their coasts) has that end moved to
+// the corner's new place, a few hundred metres, so every line still meets. Nothing is done for a country whose
+// stretches don't pair off one to one (Cyprus, with its buffer zone and bases in the detailed file).
+const SMALL = 1.3;
+{
+  const ownersOf = (t) => { const m = new Map(); for (const g of t.objects.countries.geometries) for (const p of polysOf(g)) for (const r of p) for (const i of r) { const k = i < 0 ? ~i : i; if (!m.has(k)) m.set(k, []); m.get(k).push(g.properties.name); } return m; };
+  const own50 = ownersOf(topo), own10 = ownersOf(topo10);
+  const points = (from, list) => list.flatMap((i, at) => { const a = i < 0 ? [...from[~i]].reverse() : from[i]; return at ? a.slice(1) : a; });
+  const area = (pts) => pts.reduce((n, p, i) => { const q = pts[(i + 1) % pts.length]; return n + p[0] * q[1] - q[0] * p[1]; }, 0);
+  const middle = (pts) => [pts.reduce((n, p) => n + p[0], 0) / pts.length, pts.reduce((n, p) => n + p[1], 0) / pts.length];
+  // A ring as its stretches, in order round it, starting where one begins: [{ key: the neighbour's name or "" for the sea, arcs }].
+  const stretches = (own, name, ring) => {
+    const keys = ring.map((i) => own.get(i < 0 ? ~i : i).find((n) => n !== name) || "");
+    const start = Math.max(0, keys.findIndex((k, j) => k !== keys[(j + keys.length - 1) % keys.length])), out = [];
+    for (let j = 0; j < ring.length; j++) { const at = (start + j) % ring.length, last = out[out.length - 1]; if (last && last.key === keys[at]) last.arcs.push(ring[at]); else out.push({ key: keys[at], arcs: [ring[at]] }); }
+    return out;
+  };
+  const moves = [], puts = [], done = [], left = [];
+  for (const g of topo.objects.countries.geometries) {
+    const name = g.properties.name, code = g.properties.name === "Kosovo" ? "xk" : byNumber.get(g.id), g10 = topo10.objects.countries.geometries.find((h) => h.properties.name === name);
+    if (!code || !inScope.has(code) || !g10) continue;
+    const polys = polysOf(g), shares = polys.some((p) => p[0].some((i) => own50.get(i < 0 ? ~i : i).length > 1));
+    if (!shares || Math.max(...polys.map((p) => width(full, p[0]))) > SMALL) continue;
+    const plan = [];
+    let why = polys.length !== polysOf(g10).length ? "a different number of pieces" : polys.some((p) => p.length > 1) ? "a hole" : "";
+    for (const p of why ? [] : polys) {
+      const at = middle(points(full, p[0])), theirs = polysOf(g10).map((q) => q[0]).sort((a, b) => { const d = (r) => { const m = middle(points(full10, r)); return Math.hypot(m[0] - at[0], m[1] - at[1]); }; return d(a) - d(b); })[0];
+      if (points(full10, theirs).length <= points(full, p[0]).length) { why = "no more detail there"; break; }   // the Vatican is two points in it
+      if (area(points(full, p[0])) * area(points(full10, theirs)) < 0) { why = "drawn the other way round"; break; }
+      const a = stretches(own50, name, p[0]), b = stretches(own10, name, theirs);
+      const turns = a.map((_, r) => r).filter((r) => a.length === b.length && a.every((s, j) => s.key === b[(j + r) % b.length].key));
+      if (turns.length !== 1 && !(a.length === 1 && b.length === 1)) { why = `its borders don't pair off (${a.map((s) => s.key || "sea").join(", ")} / ${b.map((s) => s.key || "sea").join(", ")})`; break; }
+      a.forEach((s, j) => plan.push({ s, to: points(full10, b[(j + turns[0]) % b.length].arcs), corner: a.length > 1 }));
+    }
+    if (why) { left.push(`${code}: ${why}`); continue; }
+    for (const { s, to, corner } of plan) {
+      if (corner) moves.push([points(full, s.arcs)[0], to[0]]);
+      s.arcs.forEach((i, at) => puts.push([i, at ? [to[to.length - 1], to[to.length - 1]] : to]));   // a stretch in several arcs: the first takes it all
+    }
+    done.push(code);
+  }
+  const same = (p, q) => Math.abs(p[0] - q[0]) < 1e-9 && Math.abs(p[1] - q[1]) < 1e-9;
+  for (const arc of full) for (const end of [0, arc.length - 1]) { const m = moves.find(([from]) => same(arc[end], from)); if (m) arc[end] = m[1]; }
+  for (const [i, pts] of puts) full[i < 0 ? ~i : i] = i < 0 ? [...pts].reverse() : pts;
+  // Two pieces that touch at a corner in the coarse file can stand apart in the detailed one, with a neighbour's
+  // coast between them (Brunei's two halves, and Malaysia's shore on the bay). The neighbour's outline then jumps
+  // from one corner to the other. Every outline is walked, and a jump is filled with the detailed file's own
+  // line between those two points; one that it has no line for stops the build.
+  const made = [];
+  for (const g of topo.objects.countries.geometries) for (const p of polysOf(g)) for (const r of p) for (let j = 0; j < r.length; j++) {
+    const end = (i, last) => { const a = full[i < 0 ? ~i : i]; return a[(i < 0) === last ? 0 : a.length - 1]; };
+    const from = end(r[j], true), to = end(r[(j + 1) % r.length], false);
+    if (same(from, to)) continue;
+    let fill = made.find((m) => (same(m.a, from) && same(m.b, to)) || (same(m.a, to) && same(m.b, from)));
+    if (!fill) {
+      const line = full10.find((a) => (same(a[0], from) && same(a[a.length - 1], to)) || (same(a[0], to) && same(a[a.length - 1], from)));
+      if (!line) throw new Error(`map: ${g.properties.name}'s outline jumps from ${from} to ${to}, and the detailed file has no line between them`);
+      fill = { a: line[0], b: line[line.length - 1], i: full.push(line) - 1 }; made.push(fill);
+    }
+    r.splice(j + 1, 0, same(fill.a, from) ? fill.i : ~fill.i); j++;
+  }
+  if (made.length) console.log(`map: ${made.length} line${made.length > 1 ? "s" : ""} added between pieces that no longer touch`);
+  console.log(`map: borders from the 1:10m outlines for ${done.join(", ")}${left.length ? "; not for " + left.join("; ") : ""}`);
+}
 for (const g of topo.objects.countries.geometries) for (const p of polysOf(g)) {
   const wide = width(full, p[0]);
   for (const r of p) for (const i of r) { const k = i < 0 ? ~i : i; least.set(k, Math.min(least.get(k) ?? Infinity, wide)); }
@@ -174,7 +246,6 @@ const ring = (list) => {
   for (const i of list) { const a = i < 0 ? [...arcs[~i]].reverse() : arcs[i]; pts.push(...(pts.length ? a.slice(1) : a)); }
   return pts;
 };
-const byNumber = new Map(raw.map((c) => [c.ccn3, c.cca2.toLowerCase()]));
 const shapes = {}, otherLand = [];
 // The file follows who holds the ground; the map here follows the borders the UN recognises, since those are
 // the 197 countries being learnt (Seb spotted Cyprus without its north, 21 Dec 2026). So: Northern Cyprus is
@@ -222,13 +293,13 @@ for (const g of geos) {
   if (code) (shapes[code] ||= []).push(...polys); else otherLand.push(...polys);   // some countries come as more than one entry (Australia and its Ashmore reef)
 }
 // The island countries are too small for that file: it has Barbados as nine points, the Maldives as two of their
-// atolls, the Seychelles as one island and no Tuvalu at all. Theirs come from the 1:10m set (raw/world-10m.json,
-// world-atlas 2.0.2 countries-10m.json), every island of it. Only a country that is all islands and shares no
+// atolls, the Seychelles as one island and no Tuvalu at all. Theirs come from the 1:10m set, every island of
+// it. Only a country that is all islands and shares no
 // border, so nothing has to meet a neighbour drawn from the other file, and only up to ISLAND degrees across:
 // bigger ones are drawn well enough already.
 const ISLAND = 2.5;
 {
-  const topo10 = read("raw/world-10m.json"), full10 = unpack(topo10), uses = new Map(), took = [];
+  const uses = new Map(), took = [];
   const geos10 = topo10.objects.countries.geometries.map((g) => ({ code: byNumber.get(g.id), polys: polysOf(g) }));
   for (const g of geos10) for (const p of g.polys) for (const r of p) for (const i of r) { const k = i < 0 ? ~i : i; uses.set(k, (uses.get(k) || 0) + 1); }
   for (const code of new Set(geos10.map((g) => g.code))) {

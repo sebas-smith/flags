@@ -90,7 +90,10 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
 - **The map** is drawn from Natural Earth's 1:50m outlines, and the 30 island countries (Malta, Barbados, the
   Maldives, Tuvalu and the like) from its 1:10m ones, because the first had them as a handful of points, the Maldives
   as two atolls and no Tuvalu (Seb, 1 Jan 2027). How closely a coast is followed goes by the size of the piece, so
-  an island is as well drawn as a continent. There are
+  an island is as well drawn as a continent. Seven small countries with land borders (San Marino, Monaco,
+  Liechtenstein, Andorra, Luxembourg, Brunei, Palestine) have their borders from the 1:10m set too: the border line
+  itself is swapped, so their neighbours follow it and the two still meet. The Vatican is left, because that set has
+  it as two points. There are
   no rings: a country too small to see has a dot at its place and a round lens in the corner with it
   magnified. The borders are the UN-recognised ones: the build moves Northern Cyprus into Cyprus, Somaliland into
   Somalia and Crimea into Ukraine (the source follows who holds the ground); Morocco still includes most of
