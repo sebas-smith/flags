@@ -589,7 +589,7 @@ fs.writeFileSync(path.join(root, "data/data.js"),
 
 // Everything the page needs offline, and a version made from all of it.
 const files = [
-  "index.html", "style.css", "app.js", "core.js", "atlas.js", "config.js", "data/atlas.js", "data/garble.js", "data/data.js", "data/map.js", "data/credits.js", "data/xmas.js", "vendor/ts-fsrs.js", "manifest.webmanifest",
+  "index.html", "style.css", "app.js", "core.js", "atlas.js", "map-draw.js", "map-worker.js", "config.js", "data/atlas.js", "data/garble.js", "data/data.js", "data/map.js", "data/credits.js", "data/xmas.js", "vendor/ts-fsrs.js", "manifest.webmanifest",
   ...fs.readdirSync(path.join(root, "fonts")).map((f) => "fonts/" + f),
   ...fs.readdirSync(path.join(root, "icons")).map((f) => "icons/" + f),
   ...countries.map((c) => `flags/${c.c}.svg`),

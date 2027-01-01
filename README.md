@@ -118,8 +118,12 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
   is, scaled so that nothing changes at the country itself (the region maps of the Map page stay flat: their
   flags were placed by hand on that map), and a
   flick carries on and slows to a stop (wheel and drag with a mouse); a
-  plain tap still turns the card, and nothing is added to the screen for it. It is painted on a canvas,
-  afresh on every frame of a gesture, and only the countries in view at a detail to suit the zoom; two SVG
+  plain tap still turns the card, and nothing is added to the screen for it. It is painted on a canvas, only the countries in view at a detail to suit the zoom. While it is dragged
+  nothing is painted on the page at all: a worker (`map-worker.js`) paints a sheet of land twice the window's size, a frame
+  lays that picture down where it belongs, and a new sheet is asked for as the window nears the edge or the zoom
+  changes, with a small picture of the whole world under it meanwhile (Seb, 1 Jan 2027: "make it super smooth";
+  painting afresh on every frame took up to 217 ms a frame on the Maldives' map zoomed out, and is now the
+  fallback where there is no worker). A mouse button let go off the map no longer leaves it dragging; two SVG
   versions before it lagged or hitched as a swipe was let go (the story is in the comment above `miniMap`). In the All flags popup the map is
   fixed, because the popup scrolls (Seb, 21 Dec 2026).
 - **On an iPhone** the keyboard covers the page without resizing it (Android resizes it), so the session is
@@ -139,6 +143,7 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
 | File | What it is |
 |---|---|
 | `index.html`, `style.css`, `app.js` | The page: Today, the session, All flags, Progress, Settings |
+| `map-draw.js`, `map-worker.js` | Painting the map's land, and the worker that paints it ahead of the page so that dragging the map never waits |
 | `atlas.js`, `data/atlas.js` | The Map page's regions and the frame of each; where the flags go, written by `tools/atlas.mjs` |
 | `flags/back/` | The other side of a flag whose two sides differ (Paraguay's) |
 | `data/garble.js`, `flags/plain/` | Where the letters stand on flags with the country's name on, and those flags without it. Written by `tools/garble.mjs` |

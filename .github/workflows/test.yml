@@ -18,7 +18,7 @@ jobs:
         with:
           node-version: 24
       - name: The code has no syntax errors
-        run: for f in app.js core.js atlas.js config.js; do echo "$f"; node --input-type=module --check < "$f"; done
+        run: for f in app.js core.js atlas.js config.js map-draw.js map-worker.js; do echo "$f"; node --input-type=module --check < "$f"; done
       - name: The tests pass
         run: node tools/test.mjs
       - name: The build was run

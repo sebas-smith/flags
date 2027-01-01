@@ -3,6 +3,7 @@ import { DB as REAL_DB, HINT_BOARD } from "./config.js";
 import * as core from "./core.js";
 import * as atlas from "./atlas.js";
 import world from "./data/map.js";
+import { GRAINS, grain, scene, draw, ASPECT, NORTH, SOUTH, SEEN } from "./map-draw.js";
 import xmas from "./data/xmas.js";
 import garble from "./data/garble.js";
 const { countries, groups, byCode, cid, parts } = core;
@@ -610,107 +611,31 @@ function mark(cur, ok, extra) {
 // The outlines at a coarser grain, for when the map is zoomed out: points within `tol` degrees of the line
 // between their neighbours are dropped, and pieces smaller than that are left out. Made once for each grain.
 // Drawing every point of the whole world when a pixel is half a degree across is what made redraws slow.
-const GRAINS = [[14, 0], [35, 0.06], [80, 0.12], [Infinity, 0.22]];   // [views up to this many degrees tall, grain]: about half a pixel at each
-const grains = new Map();
 // Made ahead, in a quiet moment after the page opens, so the first zoom out doesn't have to stop and make one.
 (window.requestIdleCallback || setTimeout)(() => GRAINS.forEach(([, tol]) => grain(tol)));
-function grain(tol) {
-  if (!tol) return world;
-  if (grains.has(tol)) return grains.get(tol);
-  const thin = (r) => {
-    const n = r.length / 2, xs = new Float64Array(n), ys = new Float64Array(n);
-    let x = r[0], lo = x, hi = x, s = r[1], t = r[1];
-    for (let i = 0; i < n; i++) {   // east-west counted on from the first point, so a ring across the date line is in one piece
-      if (i) x += r[2 * i] - r[2 * i - 2] - Math.round((r[2 * i] - r[2 * i - 2]) / 360) * 360;
-      xs[i] = x; ys[i] = r[2 * i + 1];
-      if (x < lo) lo = x; if (x > hi) hi = x; if (ys[i] < s) s = ys[i]; if (ys[i] > t) t = ys[i];
-    }
-    if (hi - lo < tol * 1.5 && t - s < tol * 1.5) return null;
-    const keep = new Uint8Array(n), mid = n >> 1, stack = [[0, mid], [mid, n - 1]];
-    keep[0] = keep[mid] = keep[n - 1] = 1;
-    while (stack.length) {
-      const [a, b] = stack.pop(), dx = xs[b] - xs[a], dy = ys[b] - ys[a], len = Math.hypot(dx, dy);
-      let far = -1, most = tol;
-      for (let i = a + 1; i < b; i++) {
-        const d = len ? Math.abs(dy * (xs[i] - xs[a]) - dx * (ys[i] - ys[a])) / len : Math.hypot(xs[i] - xs[a], ys[i] - ys[a]);
-        if (d > most) { most = d; far = i; }
-      }
-      if (far > 0) { keep[far] = 1; stack.push([a, far], [far, b]); }
-    }
-    const out = [];
-    for (let i = 0; i < n; i++) if (keep[i]) out.push(xs[i], ys[i]);
-    return out.length >= 8 ? out : null;
-  };
-  const each = (polys) => polys.map((p) => p.map(thin).filter(Boolean)).filter((p) => p.length);
-  const made = { shapes: Object.fromEntries(Object.entries(world.shapes).map(([code, polys]) => [code, each(polys)])), other: each(world.other) };
-  grains.set(tol, made);
-  return made;
+// The worker that draws the map ahead of the page (see miniMap), shared by every map; null where the browser can't.
+let mapWorker = null, mapWorkerDead = false, mapIds = 0;
+const mapHandlers = new Map();   // each map's id -> what to do with a picture that comes back for it
+function sheets() {
+  if (mapWorkerDead || typeof Worker === "undefined" || typeof OffscreenCanvas === "undefined" || !OffscreenCanvas.prototype.transferToImageBitmap) return null;
+  if (!mapWorker) {
+    try {
+      mapWorker = new Worker(new URL("./map-worker.js", import.meta.url), { type: "module" });
+      mapWorker.onmessage = ({ data }) => { const to = mapHandlers.get(data.id); if (to) to(data); else data.bitmap?.close(); };
+      mapWorker.onerror = () => { mapWorkerDead = true; mapWorker = null; for (const to of [...mapHandlers.values()]) to({ dead: true }); };
+    } catch { mapWorkerDead = true; return null; }
+  }
+  return mapWorker;
 }
 // The Map page uses it too, for a region at a time (see viewMap): `region` is then { has(code), fit(W, H), over(ctx, at), tap(x, y, code) }.
 function miniMap(c, live, region) {
   let h = c.mv[2];
-  const [lon0, lat0, , lens] = c.mv, k = Math.cos((lat0 * Math.PI) / 180), ASPECT = 2.2;
-  const NORTH = 85, SOUTH = -60, HALF = 180 * k;   // the edges of the world that is drawn (no Antarctica), and half its width in drawn units
-  // Drawn units: x is degrees east of the country's centre, squeezed by k; y is degrees south of it.
-  // A country's own map is Mercator's, as Google Maps is (Seb, 1 Jan 2027: "just go mercator"): the further from
-  // the equator, the more it is stretched north to south, by as much as it is east to west, so every place has its
-  // true shape, and Greenland is enormous. It is scaled so that at the country itself a unit is still a degree
-  // of latitude, which is what the heights in the data are in. The region maps stay flat: their flags were
-  // placed by hand on that map (tools/atlas/), and on another one the lines would miss their countries.
-  const M = (lat) => (Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) * 180) / Math.PI, M0 = M(lat0);
-  const Y = region ? (lat) => lat0 - lat : (lat) => (M0 - M(lat)) * k;
+  const [lon0, lat0, , lens] = c.mv, SETUP = { lon0, lat0, flat: !!region, own: c.c, here: region?.codes || null };
+  // The shapes to draw and how (map-draw.js, which the worker that draws ahead uses too): k is how much east-west
+  // is squeezed, HALF half the world's width in drawn units, Y where a latitude falls.
+  const sc = scene(SETUP), { k, HALF, Y, build } = sc;
   // It starts no wider than once round the world: Russia's and Canada's maps would otherwise open on three of them.
   if (!region) h = Math.min(h, (2 * HALF) / ASPECT);
-  // The country's own pieces, and how big the biggest is in drawn units (east-west counted on from point to
-  // point, for a piece across the date line): what decides whether it can be seen.
-  const own = world.shapes[c.c] || [], SEEN = 10;
-  let ownSize = Infinity;
-  if (own.length) {
-    ownSize = 0;
-    for (const [r] of own) {
-      let x = 0, x0 = 0, x1 = 0, y0 = r[1], y1 = r[1];
-      for (let i = 2; i < r.length; i += 2) { x += r[i] - r[i - 2] - Math.round((r[i] - r[i - 2]) / 360) * 360; if (x < x0) x0 = x; if (x > x1) x1 = x; if (r[i + 1] < y0) y0 = r[i + 1]; if (r[i + 1] > y1) y1 = r[i + 1]; }
-      ownSize = Math.max(ownSize, (x1 - x0) * k, Y(y0) - Y(y1));
-    }
-  }
-  // Each country's outline as a shape ready to paint, with the box it fills, made once for each grain.
-  const built = new Map();
-  const build = (tol) => {
-    if (built.has(tol)) return built.get(tol);
-    const set = grain(tol), list = [];
-    // Every point of some outlines in drawn units: to(x, y, first of its ring), then shut() as each ring ends.
-    const walk = (polys, to, shut) => {
-      for (const poly of polys) for (const r of poly) {
-        // East-west is counted from the centre, and each point from the one before it, so a ring that reaches
-        // the far side of the world (Russia's far east, Fiji) is in one piece and not a line across the map.
-        let x = r[0] + Math.round((lon0 - r[0]) / 360) * 360;
-        for (let i = 0; i < r.length; i += 2) {
-          if (i) x += r[i] - r[i - 2] - Math.round((r[i] - r[i - 2]) / 360) * 360;
-          to((x - lon0) * k, Y(r[i + 1]), !i);
-        }
-        shut?.();
-      }
-    };
-    // Only the box is worked out here. The shape to paint is made the first time it is asked for, which is when
-    // the country first comes into view: making all the world's for every map took most of the time a card with
-    // a lens needed to appear, and all but a few were never seen.
-    const add = (polys, here, code) => {
-      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-      walk(polys, (px, py) => { if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py; });
-      if (x1 < x0) return;
-      list.push({ x0, x1, y0, y1, here, code, own: polys === own, get path() {
-        const path = new Path2D();
-        walk(polys, (px, py, first) => (first ? path.moveTo(px, py) : path.lineTo(px, py)), () => path.closePath());
-        Object.defineProperty(this, "path", { value: path });
-        return path;
-      } });
-    };
-    for (const poly of set.other) add([poly], false);
-    for (const code in set.shapes) if (code !== c.c) add(set.shapes[code], !!region?.has(code), code);
-    add(own, true);   // the country itself is always at full detail
-    built.set(tol, list);
-    return list;
-  };
   const tone = {};
   const tones = (node) => {   // the page's colours, which a canvas can't take from the stylesheet itself
     const css = getComputedStyle(node), get = (name) => css.getPropertyValue(name).trim();
@@ -725,36 +650,12 @@ function miniMap(c, live, region) {
     if (canvas.width !== w || canvas.height !== t) { canvas.width = w; canvas.height = t; }
     return true;
   };
-  const paint = (canvas, v, dot, seenPx = SEEN) => {
+  const paint = (canvas, v, dot, seenPx) => {
     const W = canvas.width, H = canvas.height;
     if (!W || !H) return;
-    const ctx = canvas.getContext("2d"), s = Math.max(W / (v.h * ASPECT), H / v.h), hw = W / 2 / s, hh = H / 2 / s;
+    const ctx = canvas.getContext("2d"), s = Math.max(W / (v.h * ASPECT), H / v.h);
     const px = (window.devicePixelRatio || 1) / s;   // one screen pixel, in drawn units
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H);
-    ctx.setTransform(s, 0, 0, s, W / 2 - v.x * s, H / 2 - v.y * s);
-    // The world goes round: east of the date line is the same world again, and west of it, as many times as the
-    // window is wide (Seb, 1 Jan 2027: "the infinite scroll map like google maps"). Each copy is the same shapes
-    // moved one world's width along; `copies` is [how far along, what of it is in view].
-    const all = build(GRAINS.find(([upTo]) => v.h <= upTo)[1]), ROUND = 2 * HALF, copies = [];
-    for (let n = Math.floor((v.x - hw + HALF) / ROUND) - 1; n <= Math.floor((v.x + hw + HALF) / ROUND) + 1; n++) {
-      const by = n * ROUND, seen = all.filter((o) => o.x1 + by > v.x - hw && o.x0 + by < v.x + hw && o.y1 > v.y - hh && o.y0 < v.y + hh);
-      if (seen.length) copies.push([by, seen]);
-    }
-    const each = (draw) => { for (const [by, seen] of copies) { ctx.setTransform(s, 0, 0, s, W / 2 - (v.x - by) * s, H / 2 - v.y * s); for (const o of seen) draw(o); } ctx.setTransform(s, 0, 0, s, W / 2 - v.x * s, H / 2 - v.y * s); };
-    ctx.lineJoin = "round";
-    ctx.fillStyle = tone.land; ctx.strokeStyle = tone.well; ctx.lineWidth = 0.75 * px;
-    each((o) => { if (!o.here) ctx.fill(o.path, "evenodd"); });
-    each((o) => { if (!o.here) ctx.stroke(o.path); });
-    // A country too small to see is drawn fatter, by however much brings its biggest piece up to SEEN pixels
-    // across: the Vatican comes out as a dot, the Maldives as a string of beads in the shape of the country, and
-    // zooming in thins it back to the true outline. There used to be a dot on the map for these, one size for
-    // all, and it sat oddly on a country that could half be seen round it, like the Bahamas (Seb, 1 Jan 2027).
-    const fat = seenPx * px - ownSize;   // the lens asks for less: it is there to show the true shape
-    each((o) => {
-      if (!o.here) return;
-      if (o.own && fat > px) { ctx.strokeStyle = tone.mark; ctx.lineWidth = fat; ctx.stroke(o.path); ctx.fillStyle = tone.here; ctx.fill(o.path, "evenodd"); }
-      else { ctx.fillStyle = tone.here; ctx.strokeStyle = tone.ink; ctx.lineWidth = px; ctx.fill(o.path, "evenodd"); ctx.stroke(o.path); }
-    });
+    draw(ctx, sc, { v, s, W, H, px, tone, seenPx, tall: v.h });
     if (region) region.over(ctx, { v, s, W, H, d: window.devicePixelRatio || 1, tone, build });
     if (dot) { ctx.fillStyle = tone.mark; ctx.beginPath(); ctx.arc(0, 0, 4.5 * px, 0, 2 * Math.PI); ctx.fill(); }
   };
@@ -776,7 +677,9 @@ function miniMap(c, live, region) {
     if (region) { const f = region.fit(box.clientWidth, box.clientHeight); if (f) { h = view.h = home.h = f.h; view.x = f.x; view.y = home.y = f.y; } }
     paint(canvas, view, dot);
     if (glass && fit(glassCanvas)) paint(glassCanvas, glassView, false, 3);
+    ahead?.();
   };
+  let ahead = null;   // for a map that can be dragged: starts the drawing ahead (below)
   new ResizeObserver(show).observe(box);
   box.redraw = () => { if (canvas.width && canvas.isConnected) paint(canvas, view, dot); };
   if (!live) return box;
@@ -793,9 +696,78 @@ function miniMap(c, live, region) {
     const top = Math.min(Y(NORTH), home.y - home.h / 2) + view.h / 2, bottom = Math.max(Y(SOUTH), home.y + home.h / 2) - view.h / 2;
     view.y = top > bottom ? (top + bottom) / 2 : Math.min(bottom, Math.max(top, view.y));
   };
+  // Dragging must never wait for drawing. Painting the land afresh on every frame, which is how this was done,
+  // takes 4 to 20 thousandths of a second of the browser's time a frame and up to 90 for a country drawn fat, so a
+  // long drag ran at some 15 frames a second (Seb, 1 Jan 2027: "make it super smooth"). Now a worker
+  // (map-worker.js) paints a sheet: the land for twice the window's width and height round where the map is
+  // looking. A frame only lays that picture down where it belongs, which costs next to nothing, and asks for a
+  // new sheet when the window nears the edge of this one or the zoom has changed. Until the new one comes the old
+  // is shown, moved and stretched, and where it doesn't reach, a small picture of the whole world made at the
+  // start: soft for a moment, never blank and never a stall. This is how Google Maps does it.
+  // With no worker (an old browser), or before the first sheet has come, a frame paints the land itself as before.
+  const id = ++mapIds, worker = sheets();
+  let sheet = null, base = null, pending = false, seq = 0;
+  const scaleOf = (W, H) => Math.max(W / (view.h * ASPECT), H / view.h);
+  const ask = (kind, v, s, W, H, px, tall) => worker.postMessage({ id, seq, kind, setup: SETUP, v, s, W, H, px, tone: { ...tone }, seenPx: SEEN, tall });
+  const want = () => {
+    const W = canvas.width, H = canvas.height, s = scaleOf(W, H), grow = Math.min(2, Math.sqrt(8e6 / (W * H)));   // no more than eight million pixels
+    pending = true;
+    ask("sheet", { x: view.x, y: view.y }, s, Math.round(W * grow), Math.round(H * grow), (window.devicePixelRatio || 1) / s, view.h);
+  };
+  const frame = () => {
+    const W = canvas.width, H = canvas.height;
+    if (!W || !H) return;
+    const s = scaleOf(W, H), ROUND = 2 * HALF;
+    let at = null;
+    if (sheet) {
+      const r = s / sheet.s, exact = Math.abs(r - 1) < 0.001, w = sheet.W * r, t = sheet.H * r;
+      let dx = sheet.x - view.x; dx -= Math.round(dx / ROUND) * ROUND;   // the nearest way round to it
+      let left = W / 2 + dx * s - w / 2, top = H / 2 + (sheet.y - view.y) * s - t / 2;
+      if (exact) { left = Math.round(left); top = Math.round(top); }   // on whole pixels, so it is as sharp as it was painted
+      const room = Math.min(W, H) / 4;
+      at = { left, top, w, t, exact, covers: left <= 0 && top <= 0 && left + w >= W && top + t >= H, roomy: left <= -room && top <= -room && left + w >= W + room && top + t >= H + room };
+    }
+    if (!at || (!at.covers && !base)) paint(canvas, view, dot);   // nothing ready to lay down
+    else {
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H);
+      if (!at.covers) {
+        // Only the part of the small picture that is in the window, which when zoomed right in is a few of its dots.
+        const hw = W / 2 / s, hh = H / 2 / s, bw = base.W / base.s, bt = base.H / base.s, y0 = Math.max(base.y - bt / 2, view.y - hh), y1 = Math.min(base.y + bt / 2, view.y + hh);
+        for (let n = Math.floor((view.x - hw + HALF) / ROUND); y1 > y0 && n <= Math.floor((view.x + hw + HALF) / ROUND); n++) {
+          const left = base.x + n * ROUND - bw / 2, x0 = Math.max(left, view.x - hw), x1 = Math.min(left + bw, view.x + hw);
+          if (x1 > x0) ctx.drawImage(base.bitmap, (x0 - left) * base.s, (y0 - base.y + bt / 2) * base.s, (x1 - x0) * base.s, (y1 - y0) * base.s, W / 2 + (x0 - view.x) * s, H / 2 + (y0 - view.y) * s, (x1 - x0) * s, (y1 - y0) * s);
+        }
+        ctx.clearRect(at.left, at.top, at.w, at.t);
+      }
+      ctx.drawImage(sheet.bitmap, at.left, at.top, at.w, at.t);
+      ctx.setTransform(s, 0, 0, s, W / 2 - view.x * s, H / 2 - view.y * s);
+      if (region) region.over(ctx, { v: view, s, W, H, d: window.devicePixelRatio || 1, tone, build });
+      if (dot) { ctx.fillStyle = tone.mark; ctx.beginPath(); ctx.arc(0, 0, (4.5 * (window.devicePixelRatio || 1)) / s, 0, 2 * Math.PI); ctx.fill(); }
+    }
+    if (worker && !pending && !(at && at.exact && at.roomy)) want();
+  };
+  if (worker) {
+    mapHandlers.set(id, (m) => {
+      if (!canvas.isConnected || m.dead) { mapHandlers.delete(id); m.bitmap?.close(); sheet = base = null; pending = false; if (m.dead && canvas.isConnected) frame(); return; }
+      if (m.seq !== seq) { m.bitmap.close(); if (m.kind === "sheet") { pending = false; later(); } return; }   // asked for before the map changed size or colours
+      if (m.kind === "base") { base?.bitmap.close(); base = m; return; }
+      sheet?.bitmap.close(); sheet = m; pending = false;
+      later();
+    });
+    ahead = () => {   // the map has just been painted afresh, at a new size or in new colours: what was drawn ahead is no use
+      seq++; pending = false;
+      sheet?.bitmap.close(); base?.bitmap.close(); sheet = base = null;
+      const wide = 2 * HALF, tall = Y(SOUTH) - Y(NORTH), s = Math.min(2048 / wide, 2048 / tall);
+      ask("base", { x: 0, y: (Y(NORTH) + Y(SOUTH)) / 2 }, s, Math.round(wide * s), Math.round(tall * s), 1 / s);
+      want();
+    };
+    if (canvas.width) ahead();
+  }
+  box.redraw = () => { if (canvas.width && canvas.isConnected) frame(); };
   const apply = () => {
-    clamp(); paint(canvas, view, dot);
-    if (glass) glass.hidden = view.h < lens[2] * 5;   // zoomed in far enough to see it without the lens
+    clamp(); frame();
+    if (glass) glass.hidden = view.h < lens[2] * 2.5;   // zoomed in far enough to see it as big as the lens shows it
   };
   const scale = () => Math.min((view.h * ASPECT) / box.clientWidth, view.h / box.clientHeight);   // drawn units for each pixel
   const zoomAt = (px, py, factor) => {   // keeping the point under px, py where it is
@@ -839,6 +811,7 @@ function miniMap(c, live, region) {
     glide = requestAnimationFrame(step);
   };
   box.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;   // only the main button drags
     if (!fingers.size) { moved = false; travel = 0; trail = []; }
     if (glide) { cancelAnimationFrame(glide); glide = 0; moved = true; }   // a touch on a gliding map stops it, and isn't a tap
     fingers.set(e.pointerId, [e.clientX, e.clientY]);
@@ -847,6 +820,10 @@ function miniMap(c, live, region) {
   box.addEventListener("pointermove", (e) => {
     const was = fingers.get(e.pointerId);
     if (!was) return;
+    // A mouse button let go where the map couldn't see it (off the map before it had moved far enough to be a
+    // drag, or outside the window) left the map thinking it was still held, and following the mouse about
+    // (Seb, 1 Jan 2027). A move with no button down is the proof that it was.
+    if (e.pointerType === "mouse" && !(e.buttons & 1)) { fingers.delete(e.pointerId); trail = []; return; }
     const u = scale();
     if (fingers.size === 1) {
       travel += Math.hypot(e.clientX - was[0], e.clientY - was[1]);
@@ -878,6 +855,10 @@ function miniMap(c, live, region) {
     }
   };
   box.addEventListener("pointerup", lift); box.addEventListener("pointercancel", lift);
+  // The other ways a press can end without the map being told: the browser takes the pointer away, or the window
+  // is left for another (alt-tab with the button down).
+  box.addEventListener("lostpointercapture", lift);
+  window.addEventListener("blur", () => { if (box.isConnected) { fingers.clear(); trail = []; } });
   box.addEventListener("wheel", (e) => { e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(e.deltaY * 0.0015)); later(); }, { passive: false });
   // The click that ends a drag or a pinch isn't a tap: don't let it turn the card.
   box.addEventListener("click", (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; return; }
@@ -1352,7 +1333,7 @@ function regionMap(region, go, { highlight, hide = () => false } = {}) {
     if (near) return showDetail(near.code);
     if (code) go(atlas.regions.findIndex((r) => r.codes.includes(code)));
   };
-  const box = miniMap({ c: "", n: "", s: region.name, mv: [f.lon, f.lat, 40, 0] }, true, { has: (code) => inside.has(code), fit, over, tap: go ? tap : null });
+  const box = miniMap({ c: "", n: "", s: region.name, mv: [f.lon, f.lat, 40, 0] }, true, { codes: region.codes, fit, over, tap: go ? tap : null });
   box.setAttribute("aria-label", `Map of ${region.name} with the flags of ${region.codes.filter(code => !hide(code)).map(code => byCode.get(code).n).join(", ")}`);
   document.fonts?.ready.then(() => box.redraw());
   return box;
