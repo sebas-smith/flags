@@ -597,8 +597,8 @@ function mark(cur, ok, extra) {
 
 // Where the country is: a map of its surroundings with the country lit up. Land is drawn flat, centred on the
 // country (longitude squeezed by its latitude, so shapes look right where the country is).
-// A country too small to see at that scale has a dot at its place and a lens in the corner: a round, magnified
-// view of it. No rings (Seb, 21 Dec 2026: the outline is clear enough, zoom in or use a lens for the tiny).
+// A country too small to see at that scale is drawn fatter (see paint) and has a lens in the corner: a round,
+// magnified view of it. No rings (Seb, 21 Dec 2026: the outline is clear enough, zoom in or use a lens for the tiny).
 // When `live`, two fingers zoom it and one drags it anywhere in the world (a mouse: wheel and drag), and a flick
 // glides to a stop; a plain tap is left alone, so it still turns the card. Nothing is added to the screen for
 // this. It is meant to feel like any map app (Seb: "just like google maps panning wise").
@@ -652,6 +652,18 @@ function miniMap(c, live, region) {
   const [lon0, lat0, , lens] = c.mv, k = Math.cos((lat0 * Math.PI) / 180), ASPECT = 2.2;
   const NORTH = 85, SOUTH = -60, HALF = 180 * k;   // the edges of the world that is drawn (no Antarctica), and half its width in drawn units
   // Drawn units: x is degrees east of the country's centre, squeezed by k; y is degrees south of it.
+  // The country's own pieces, and how big the biggest is in drawn units (east-west counted on from point to
+  // point, for a piece across the date line): what decides whether it can be seen.
+  const own = world.shapes[c.c] || [], SEEN = 10;
+  let ownSize = Infinity;
+  if (own.length) {
+    ownSize = 0;
+    for (const [r] of own) {
+      let x = 0, x0 = 0, x1 = 0, y0 = r[1], y1 = r[1];
+      for (let i = 2; i < r.length; i += 2) { x += r[i] - r[i - 2] - Math.round((r[i] - r[i - 2]) / 360) * 360; if (x < x0) x0 = x; if (x > x1) x1 = x; if (r[i + 1] < y0) y0 = r[i + 1]; if (r[i + 1] > y1) y1 = r[i + 1]; }
+      ownSize = Math.max(ownSize, (x1 - x0) * k, y1 - y0);
+    }
+  }
   // Each country's outline as a shape ready to paint, with the box it fills, made once for each grain.
   const built = new Map();
   const build = (tol) => {
@@ -677,7 +689,7 @@ function miniMap(c, live, region) {
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
       walk(polys, (px, py) => { if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py; });
       if (x1 < x0) return;
-      list.push({ x0, x1, y0, y1, here, code, get path() {
+      list.push({ x0, x1, y0, y1, here, code, own: polys === own, get path() {
         const path = new Path2D();
         walk(polys, (px, py, first) => (first ? path.moveTo(px, py) : path.lineTo(px, py)), () => path.closePath());
         Object.defineProperty(this, "path", { value: path });
@@ -686,7 +698,7 @@ function miniMap(c, live, region) {
     };
     for (const poly of set.other) add([poly], false);
     for (const code in set.shapes) if (code !== c.c) add(set.shapes[code], !!region?.has(code), code);
-    add(world.shapes[c.c] || [], true);   // the country itself is always at full detail
+    add(own, true);   // the country itself is always at full detail
     built.set(tol, list);
     return list;
   };
@@ -716,15 +728,23 @@ function miniMap(c, live, region) {
     ctx.fillStyle = tone.land; ctx.strokeStyle = tone.well; ctx.lineWidth = 0.75 * px;
     for (const o of seen) if (!o.here) ctx.fill(o.path, "evenodd");
     for (const o of seen) if (!o.here) ctx.stroke(o.path);
-    ctx.fillStyle = tone.here; ctx.strokeStyle = tone.ink; ctx.lineWidth = px;
-    for (const o of seen) if (o.here) { ctx.fill(o.path, "evenodd"); ctx.stroke(o.path); }
+    // A country too small to see is drawn fatter, by however much brings its biggest piece up to SEEN pixels
+    // across: the Vatican comes out as a dot, the Maldives as a string of beads in the shape of the country, and
+    // zooming in thins it back to the true outline. There used to be a dot on the map for these, one size for
+    // all, and it sat oddly on a country that could half be seen round it, like the Bahamas (Seb, 1 Jan 2027).
+    const fat = SEEN * px - ownSize;
+    for (const o of seen) if (o.here) {
+      if (o.own && fat > px) { ctx.strokeStyle = tone.mark; ctx.lineWidth = fat; ctx.stroke(o.path); ctx.fillStyle = tone.here; ctx.fill(o.path, "evenodd"); }
+      else { ctx.fillStyle = tone.here; ctx.strokeStyle = tone.ink; ctx.lineWidth = px; ctx.fill(o.path, "evenodd"); ctx.stroke(o.path); }
+    }
     if (region) region.over(ctx, { v, s, W, H, d: window.devicePixelRatio || 1, tone, build });
     if (dot) { ctx.fillStyle = tone.mark; ctx.beginPath(); ctx.arc(0, 0, 4.5 * px, 0, 2 * Math.PI); ctx.fill(); }
   };
   const box = el("span", "map");
   box.setAttribute("role", "img");
   box.setAttribute("aria-label", `Map: ${c.n} is in ${c.s}`);
-  const view = { x: 0, y: 0, h }, canvas = document.createElement("canvas"), dot = !region && (!!lens || !world.shapes[c.c]);
+  const view = { x: 0, y: 0, h }, canvas = document.createElement("canvas"), dot = !region && !world.shapes[c.c];
+  const home = { y: 0, h };   // where the map starts: it can always be dragged back to there
   box.append(canvas);
   let glass = null, glassCanvas = null, glassView = null;
   if (lens) {
@@ -735,7 +755,7 @@ function miniMap(c, live, region) {
   const show = () => {
     if (!fit(canvas)) return;   // not on the page, or the card is turned over
     tones(box);
-    if (region) { const f = region.fit(box.clientWidth, box.clientHeight); if (f) { h = view.h = f.h; view.x = f.x; view.y = f.y; } }
+    if (region) { const f = region.fit(box.clientWidth, box.clientHeight); if (f) { h = view.h = home.h = f.h; view.x = f.x; view.y = home.y = f.y; } }
     paint(canvas, view, dot);
     if (glass && fit(glassCanvas)) paint(glassCanvas, glassView, false);
   };
@@ -751,7 +771,10 @@ function miniMap(c, live, region) {
     view.h = Math.min(far, Math.max(near(), view.h));
     const roomX = Math.max(0, HALF - (view.h * wide()) / 2);
     view.x = Math.min(roomX, Math.max(-roomX, view.x));
-    const top = lat0 - NORTH + view.h / 2, bottom = lat0 - SOUTH - view.h / 2;
+    // North and south it stops at the world's edge, or at the edge of where it started if that was past it: a
+    // country far north or south starts in the middle of its map with some of the window off the world, and
+    // holding it to the world made the first touch a jump (Seb, 1 Jan 2027).
+    const top = Math.min(lat0 - NORTH, home.y - home.h / 2) + view.h / 2, bottom = Math.max(lat0 - SOUTH, home.y + home.h / 2) - view.h / 2;
     view.y = top > bottom ? (top + bottom) / 2 : Math.min(bottom, Math.max(top, view.y));
   };
   const apply = () => {

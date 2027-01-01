@@ -3,7 +3,7 @@
 // of them does, and each file's own fingerprint. A new version takes what hasn't changed from the old copy and
 // fetches only the rest, takes over at once, and the old copy is thrown away. (It used to fetch all of it, 5 MB in
 // 225 files, so the app needed opening or refreshing a few times before an update showed: Seb, 28 Dec 2026.)
-// version: 95acb6977f8f
+// version: 6c8f48f643f8
 importScripts("sw-assets.js");
 const CACHE = "flags-" + self.VERSION;
 

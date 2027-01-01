@@ -105,8 +105,11 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
   finer than the page can show. The lens of a country in one or two pieces closes right in on it (the Vatican used
   to be two dots wide in its own lens); one in many pieces shows at least half a degree, for the islands round the
   main one. Where thinning makes two lines cross that didn't (a coarse shore cutting over a finer inlet next door), the build thins the coarser one again more finely, just there, and says how many. A speck far from the rest of its country doesn't count for how much its map shows. A country's shape is made ready to paint only when it first comes into view. There are
-  no rings: a country too small to see has a dot at its place and a round lens in the corner with it
-  magnified. The borders are the UN-recognised ones: the build moves Northern Cyprus into Cyprus, Somaliland into
+  no rings: a country too small to see is drawn fatter, by as much as brings its biggest piece up to ten pixels (so
+  the Vatican is a dot and the Maldives a string of beads; it used to be a dot of one size on top, which sat oddly
+  on the Bahamas: Seb, 1 Jan 2027), and has a round lens in the corner with it magnified. The map can always be
+  dragged back to where it started, even where that is past the world's edge, so the first touch on a far-north
+  or far-south country's map doesn't jump. The borders are the UN-recognised ones: the build moves Northern Cyprus into Cyprus, Somaliland into
   Somalia and Crimea into Ukraine (the source follows who holds the ground); Morocco still includes most of
   Western Sahara. On the answer screen two fingers zoom the map and one drags it anywhere in the world, and a
   flick carries on and slows to a stop (wheel and drag with a mouse); a
