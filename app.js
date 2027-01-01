@@ -627,6 +627,14 @@ function sheets() {
   }
   return mapWorker;
 }
+// The maps that can be dragged. One whose card has left the page is let go of when the next is made: the sheets
+// it holds are some 20 MB a map on a phone, and kept for good they would fill its memory in a long session.
+const liveMaps = new Set();   // each { gone(), drop(), release(), recolor() }
+const sweepMaps = () => { for (const m of liveMaps) if (m.gone()) { m.drop(); liveMaps.delete(m); } };
+// A press can end without the map being told when the window is left for another (alt-tab with the button down).
+window.addEventListener("blur", () => { sweepMaps(); for (const m of liveMaps) m.release(); });
+// A canvas doesn't follow the stylesheet: when the phone goes dark or light the map is painted again in the new colours.
+window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", () => { sweepMaps(); for (const m of liveMaps) m.recolor(); });
 // The Map page uses it too, for a region at a time (see viewMap): `region` is then { has(code), fit(W, H), over(ctx, at), tap(x, y, code) }.
 function miniMap(c, live, region) {
   let h = c.mv[2];
@@ -673,14 +681,16 @@ function miniMap(c, live, region) {
   }
   const show = () => {
     if (!fit(canvas)) return;   // not on the page, or the card is turned over
+    mounted = true;
     tones(box);
     if (region) { const f = region.fit(box.clientWidth, box.clientHeight); if (f) { h = view.h = home.h = f.h; view.x = f.x; view.y = home.y = f.y; } }
     paint(canvas, view, dot);
     if (glass && fit(glassCanvas)) paint(glassCanvas, glassView, false, 3);
     ahead?.();
   };
-  let ahead = null;   // for a map that can be dragged: starts the drawing ahead (below)
-  new ResizeObserver(show).observe(box);
+  let ahead = null, mounted = false;   // ahead: for a map that can be dragged, starts the drawing ahead (below)
+  const watch = new ResizeObserver(show);
+  watch.observe(box);
   box.redraw = () => { if (canvas.width && canvas.isConnected) paint(canvas, view, dot); };
   if (!live) return box;
 
@@ -705,8 +715,21 @@ function miniMap(c, live, region) {
   // is shown, moved and stretched, and where it doesn't reach, a small picture of the whole world made at the
   // start: soft for a moment, never blank and never a stall. This is how Google Maps does it.
   // With no worker (an old browser), or before the first sheet has come, a frame paints the land itself as before.
-  const id = ++mapIds, worker = sheets();
-  let sheet = null, base = null, pending = false, seq = 0;
+  sweepMaps();
+  const id = ++mapIds;
+  let worker = sheets(), sheet = null, base = null, pending = false, seq = 0, soon = 0, gone = false;
+  const shut = () => { sheet?.bitmap.close(); base?.bitmap.close(); sheet = base = null; };
+  liveMaps.add({
+    gone: () => mounted && !canvas.isConnected,   // it was on the page and no longer is
+    drop: () => { gone = true; shut(); mapHandlers.delete(id); clearTimeout(soon); watch.disconnect(); },
+    release: () => { fingers.clear(); trail = []; },
+    recolor: () => {
+      if (!canvas.isConnected || !canvas.width) return;
+      tones(box); paint(canvas, view, dot);
+      if (glass && glassCanvas.width) paint(glassCanvas, glassView, false, 3);
+      ahead?.();
+    },
+  });
   const scaleOf = (W, H) => Math.max(W / (view.h * ASPECT), H / view.h);
   const ask = (kind, v, s, W, H, px, tall) => worker.postMessage({ id, seq, kind, setup: SETUP, v, s, W, H, px, tone: { ...tone }, seenPx: SEEN, tall });
   const want = () => {
@@ -724,7 +747,10 @@ function miniMap(c, live, region) {
       let dx = sheet.x - view.x; dx -= Math.round(dx / ROUND) * ROUND;   // the nearest way round to it
       let left = W / 2 + dx * s - w / 2, top = H / 2 + (sheet.y - view.y) * s - t / 2;
       if (exact) { left = Math.round(left); top = Math.round(top); }   // on whole pixels, so it is as sharp as it was painted
-      const room = Math.min(W, H) / 4;
+      // Room to move before a new one is wanted: a quarter of the window, or half of what this sheet has to spare
+      // where that is less (a very big window's sheet is held to eight million pixels, and asked for a quarter
+      // it could never have, the map asked for a new sheet on every frame for ever).
+      const room = Math.max(0, Math.min(Math.min(W, H) / 4, (sheet.W - W) / 4, (sheet.H - H) / 4));
       at = { left, top, w, t, exact, covers: left <= 0 && top <= 0 && left + w >= W && top + t >= H, roomy: left <= -room && top <= -room && left + w >= W + room && top + t >= H + room };
     }
     if (!at || (!at.covers && !base)) paint(canvas, view, dot);   // nothing ready to lay down
@@ -745,24 +771,29 @@ function miniMap(c, live, region) {
       if (region) region.over(ctx, { v: view, s, W, H, d: window.devicePixelRatio || 1, tone, build });
       if (dot) { ctx.fillStyle = tone.mark; ctx.beginPath(); ctx.arc(0, 0, (4.5 * (window.devicePixelRatio || 1)) / s, 0, 2 * Math.PI); ctx.fill(); }
     }
-    if (worker && !pending && !(at && at.exact && at.roomy)) want();
+    if (worker && mounted && !gone && !pending && !(at && at.exact && at.roomy)) want();   // mounted: not for a canvas that has yet to be given its size
   };
   if (worker) {
     mapHandlers.set(id, (m) => {
-      if (!canvas.isConnected || m.dead) { mapHandlers.delete(id); m.bitmap?.close(); sheet = base = null; pending = false; if (m.dead && canvas.isConnected) frame(); return; }
-      if (m.seq !== seq) { m.bitmap.close(); if (m.kind === "sheet") { pending = false; later(); } return; }   // asked for before the map changed size or colours
+      if (m.dead) { worker = null; shut(); mapHandlers.delete(id); clearTimeout(soon); pending = false; if (canvas.isConnected) frame(); return; }   // the worker failed: the page paints
+      if (gone || m.seq !== seq) { m.bitmap.close(); return; }   // asked for before the map changed size or colours: the one asked for since is still to come
       if (m.kind === "base") { base?.bitmap.close(); base = m; return; }
       sheet?.bitmap.close(); sheet = m; pending = false;
       later();
     });
     ahead = () => {   // the map has just been painted afresh, at a new size or in new colours: what was drawn ahead is no use
-      seq++; pending = false;
-      sheet?.bitmap.close(); base?.bitmap.close(); sheet = base = null;
-      const wide = 2 * HALF, tall = Y(SOUTH) - Y(NORTH), s = Math.min(2048 / wide, 2048 / tall);
-      ask("base", { x: 0, y: (Y(NORTH) + Y(SOUTH)) / 2 }, s, Math.round(wide * s), Math.round(tall * s), 1 / s);
-      want();
+      // Nothing is asked for until the size has settled: a card changes size several times as it opens and as
+      // the phone's keyboard slides away, and every size asked for is one the worker paints before the next.
+      seq++; pending = true; shut();
+      clearTimeout(soon);
+      soon = setTimeout(() => {
+        pending = false;
+        if (gone || !worker || !canvas.isConnected || !canvas.width) return;
+        const wide = 2 * HALF, tall = Y(SOUTH) - Y(NORTH), s = Math.min(2048 / wide, 2048 / tall);
+        ask("base", { x: 0, y: (Y(NORTH) + Y(SOUTH)) / 2 }, s, Math.round(wide * s), Math.round(tall * s), 1 / s);
+        want();
+      }, 80);
     };
-    if (canvas.width) ahead();
   }
   box.redraw = () => { if (canvas.width && canvas.isConnected) frame(); };
   const apply = () => {
@@ -828,7 +859,8 @@ function miniMap(c, live, region) {
     if (fingers.size === 1) {
       travel += Math.hypot(e.clientX - was[0], e.clientY - was[1]);
       if (!moved && travel < 6) return;   // a wobbly tap is still a tap
-      if (!moved) { moved = true; try { box.setPointerCapture(e.pointerId); } catch {} }
+      moved = true;   // and it is held on to, so the drag goes on past the map's edge (also when it began by catching a glide)
+      if (!box.hasPointerCapture(e.pointerId)) try { box.setPointerCapture(e.pointerId); } catch {}
       view.x -= (e.clientX - was[0]) * u; view.y -= (e.clientY - was[1]) * u;
       // Every position the finger reported, not just the one a frame: a truer speed for the glide.
       for (const p of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) trail.push([p.timeStamp, p.clientX, p.clientY]);
@@ -855,10 +887,9 @@ function miniMap(c, live, region) {
     }
   };
   box.addEventListener("pointerup", lift); box.addEventListener("pointercancel", lift);
-  // The other ways a press can end without the map being told: the browser takes the pointer away, or the window
-  // is left for another (alt-tab with the button down).
+  // Another way a press can end without the map being told: the browser takes the pointer away. (Leaving the
+  // window for another is seen to for every map at once: see liveMaps.)
   box.addEventListener("lostpointercapture", lift);
-  window.addEventListener("blur", () => { if (box.isConnected) { fingers.clear(); trail = []; } });
   box.addEventListener("wheel", (e) => { e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(e.deltaY * 0.0015)); later(); }, { passive: false });
   // The click that ends a drag or a pinch isn't a tap: don't let it turn the card.
   box.addEventListener("click", (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; return; }
