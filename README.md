@@ -87,7 +87,10 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
   for the page. Fingers zoom the whole picture, flags included, close
   enough to study an emblem; a tap on a flag or country opens it, and on land outside the region goes there. The
   names can be hidden. It is for studying, so it shows every flag, met or not.
-- **The map** is drawn from Natural Earth's 1:50m outlines (every country but Tuvalu has a shape). There are
+- **The map** is drawn from Natural Earth's 1:50m outlines, and the 30 island countries (Malta, Barbados, the
+  Maldives, Tuvalu and the like) from its 1:10m ones, because the first had them as a handful of points, the Maldives
+  as two atolls and no Tuvalu (Seb, 1 Jan 2027). How closely a coast is followed goes by the size of the piece, so
+  an island is as well drawn as a continent. There are
   no rings: a country too small to see has a dot at its place and a round lens in the corner with it
   magnified. The borders are the UN-recognised ones: the build moves Northern Cyprus into Cyprus, Somaliland into
   Somalia and Crimea into Ukraine (the source follows who holds the ground); Morocco still includes most of
@@ -119,7 +122,7 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
 | `core.js` | The rules: reading a typed answer, which card is next, scheduling, merging two devices |
 | `config.js` | The address of the progress database |
 | `data/data.js` | The countries in teaching order, and the look-alike groups. Written by the build |
-| `data/map.js` | The world's outlines for the locator map. Written by the build from `raw/world-50m.json`, thinned |
+| `data/map.js` | The world's outlines for the locator map. Written by the build from `raw/world-50m.json`, and `raw/world-10m.json` for the island countries, thinned |
 | `flags/*.svg` | The flag images, from flagcdn.com |
 | `sw.js`, `sw-assets.js` | Keeps the site on the device for offline use; an update fetches only the files that changed. The build writes `sw-assets.js` and the `// version:` line in `sw.js` |
 | `tools/content.json` | The look-alike groups and archived flag descriptions |

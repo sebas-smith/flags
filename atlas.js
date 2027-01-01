@@ -21,7 +21,8 @@ regions.sort((a, b) => rank(a) - rank(b));
 // Where a flag's line ends, and the land that counts for the frame, where the plain answer won't do: the far
 // parts of a country (Siberia, the Azores, the Canaries, islands near Antarctica) would make the map tiny.
 const SPOT = { ru: [40, 56], ki: [173, 1.4] };
-const LAND = { ru: [29, 56, 44, 67], pt: [-9.5, -6.2, 37, 42.1], es: [-9.3, 4.3, 36, 43.8], za: [16.5, 32.9, -34.9, -22.1], ki: [172.9, 173.1, 1.3, 1.5], ec: [-81, -75.2, -5, 1.4] };
+const LAND = { ru: [29, 56, 44, 67], pt: [-9.5, -6.2, 37, 42.1], es: [-9.3, 4.3, 36, 43.8], za: [16.5, 32.9, -34.9, -22.1], ki: [172.9, 173.1, 1.3, 1.5], ec: [-81, -75.2, -5, 1.4],
+  mu: [57.3, 57.8, -20.5, -20], sc: [55.4, 55.5, -4.8, -4.6] };   // their main islands: Rodrigues and Aldabra are far out to sea, and Eastern Africa was laid out without them
 export const spot = (code) => SPOT[code] || byCode.get(code).mv;
 const TOP = 71.5;   // nothing further north counts: the Arctic islands are a third of a map with nobody on them
 

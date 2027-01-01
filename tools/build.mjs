@@ -5,6 +5,7 @@
 //   tools/hints.json     what to remember each flag by, a line each
 //   flags/<cc>.svg       the flag images (flagcdn.com), at their true proportions
 //   raw/world-50m.json   the world's outlines (world-atlas 2.0.2 countries-50m.json, from Natural Earth), for the locator map
+//   raw/world-10m.json   the same in full detail (countries-10m.json), used for the island countries only
 // Writes data/data.js (the countries in the order they are taught, and the groups), data/map.js (the outlines)
 // and sw-assets.js (the list
 // of files the service worker keeps for offline use, with a version that changes whenever any of them does).
@@ -116,13 +117,15 @@ function ratio(code) {
 // ---- The locator map ----
 // The outlines come as TopoJSON: shared border lines ("arcs") stored once as steps from point to point. Each
 // country is rebuilt as polygons of [lon, lat] rings. This is the 1:50m set (the 1:110m one had no outline for
-// 30 of the 197, and coarse ones for the rest); only Tuvalu is too small for it. Each arc is thinned first
-// (points that sit within TOL degrees of the line between their neighbours are dropped), which keeps borders
-// matching because two countries share the one arc, and keeps the file to about a third of the full detail.
+// 30 of the 197, and coarse ones for the rest). Each arc is thinned first (points that sit within a tolerance
+// of the line between their neighbours are dropped), which keeps borders matching because two countries share
+// the one arc. The tolerance goes by size: FINE of the width of the smallest piece the arc belongs to, and never
+// more than TOL degrees. So a big country is as light as before, and an island keeps its coast: at one TOL for
+// all, and every point rounded to a hundredth of a degree (a kilometre), Malta and Barbados came out as six
+// points each and Nauru as four (Seb, 1 Jan 2027: "make island outlines accurate").
 const topo = read("raw/world-50m.json");
-const TOL = 0.03;
-const [sx, sy] = topo.transform.scale, [tx, ty] = topo.transform.translate;
-const thin = (pts) => {
+const TOL = 0.03, FINE = 0.003;
+const thin = (pts, tol) => {
   if (pts.length < 8) return pts;
   const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
   const closed = pts[0][0] === pts[pts.length - 1][0] && pts[0][1] === pts[pts.length - 1][1];
@@ -130,7 +133,7 @@ const thin = (pts) => {
   if (closed) keep[pts.length >> 1] = 1;
   while (stack.length) {
     const [a, b] = stack.pop(), [ax, ay] = pts[a], [bx, by] = pts[b], dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy);
-    let far = -1, most = TOL;
+    let far = -1, most = tol;
     for (let i = a + 1; i < b; i++) {
       const d = len ? Math.abs(dy * (pts[i][0] - ax) - dx * (pts[i][1] - ay)) / len : Math.hypot(pts[i][0] - ax, pts[i][1] - ay);
       if (d > most) { most = d; far = i; }
@@ -139,7 +142,33 @@ const thin = (pts) => {
   }
   return pts.filter((_, i) => keep[i]);
 };
-const arcs = topo.arcs.map((arc) => { let x = 0, y = 0; return thin(arc.map(([dx, dy]) => [(x += dx) * sx + tx, (y += dy) * sy + ty])); });
+// A file's arcs as points, and how wide a ring of them is in degrees (east-west counted on from point to point,
+// so a ring across the date line isn't taken for one that goes round the world).
+const unpack = (t) => { const [sx, sy] = t.transform.scale, [tx, ty] = t.transform.translate; return t.arcs.map((arc) => { let x = 0, y = 0; return arc.map(([dx, dy]) => [(x += dx) * sx + tx, (y += dy) * sy + ty]); }); };
+const width = (from, list) => {
+  let x = 0, lo = 0, hi = 0, s = Infinity, n = -Infinity, was = null;
+  for (const i of list) for (const [px, py] of i < 0 ? [...from[~i]].reverse() : from[i]) {
+    if (was !== null) x += px - was - Math.round((px - was) / 360) * 360;
+    was = px; lo = Math.min(lo, x); hi = Math.max(hi, x); s = Math.min(s, py); n = Math.max(n, py);
+  }
+  return Math.max(hi - lo, n - s);
+};
+// Thinned to suit a piece that wide, and rounded no more finely than that needs (which is what keeps the file small).
+// The two ends are always rounded the finest way: an arc meets others there, each rounded to suit itself, and a
+// ring of them has to close.
+const fine = (pts, wide) => {
+  const tol = Math.min(TOL, wide * FINE), places = tol >= 0.02 ? 2 : tol >= 0.002 ? 3 : 4, kept = thin(pts, tol);
+  return kept.map(([x, y], i) => { const to = i && i < kept.length - 1 ? places : 4; return [+x.toFixed(to), +y.toFixed(to)]; });
+};
+// A ring worth drawing: it closes, and has three corners or more (the 1:10m file has a few that are a line).
+const sound = (r) => r.length >= 4 && r[0][0] === r[r.length - 1][0] && r[0][1] === r[r.length - 1][1] && new Set(r.map((p) => p.join())).size >= 3;
+const polysOf = (g) => (g.type === "Polygon" ? [g.arcs] : g.arcs);
+const full = unpack(topo), least = new Map();   // for each arc, the width of the smallest piece it is part of
+for (const g of topo.objects.countries.geometries) for (const p of polysOf(g)) {
+  const wide = width(full, p[0]);
+  for (const r of p) for (const i of r) { const k = i < 0 ? ~i : i; least.set(k, Math.min(least.get(k) ?? Infinity, wide)); }
+}
+const arcs = full.map((pts, i) => fine(pts, least.get(i) ?? Infinity));
 const ring = (list) => {
   const pts = [];
   for (const i of list) { const a = i < 0 ? [...arcs[~i]].reverse() : arcs[i]; pts.push(...(pts.length ? a.slice(1) : a)); }
@@ -192,6 +221,27 @@ for (const g of geos) {
   const code = g.name === "Kosovo" ? "xk" : byNumber.get(g.id);   // Kosovo has no number in the file
   if (code) (shapes[code] ||= []).push(...polys); else otherLand.push(...polys);   // some countries come as more than one entry (Australia and its Ashmore reef)
 }
+// The island countries are too small for that file: it has Barbados as nine points, the Maldives as two of their
+// atolls, the Seychelles as one island and no Tuvalu at all. Theirs come from the 1:10m set (raw/world-10m.json,
+// world-atlas 2.0.2 countries-10m.json), every island of it. Only a country that is all islands and shares no
+// border, so nothing has to meet a neighbour drawn from the other file, and only up to ISLAND degrees across:
+// bigger ones are drawn well enough already.
+const ISLAND = 2.5;
+{
+  const topo10 = read("raw/world-10m.json"), full10 = unpack(topo10), uses = new Map(), took = [];
+  const geos10 = topo10.objects.countries.geometries.map((g) => ({ code: byNumber.get(g.id), polys: polysOf(g) }));
+  for (const g of geos10) for (const p of g.polys) for (const r of p) for (const i of r) { const k = i < 0 ? ~i : i; uses.set(k, (uses.get(k) || 0) + 1); }
+  for (const code of new Set(geos10.map((g) => g.code))) {
+    const mine = geos10.filter((g) => g.code === code);
+    if (!code || !inScope.has(code) || mine.length !== 1) continue;   // Australia comes as two entries, and isn't one of these
+    const polys = mine[0].polys, alone = polys.every((p) => p.every((r) => r.every((i) => uses.get(i < 0 ? ~i : i) === 1)));
+    if (!alone || Math.max(...polys.map((p) => width(full10, p[0]))) > ISLAND) continue;
+    const was = (shapes[code] || []).reduce((n, p) => n + p[0].length, 0);
+    shapes[code] = polys.map((p) => { const wide = width(full10, p[0]); return p.map((r) => fine(r.flatMap((i, at) => { const a = i < 0 ? [...full10[~i]].reverse() : full10[i]; return at ? a.slice(1) : a; }), wide)).filter(sound); }).filter((p) => p.length);
+    took.push(`${code} ${was}>${shapes[code].reduce((n, p) => n + p[0].length, 0)}`);
+  }
+  console.log(`map: ${took.length} island countries from the 1:10m outlines (points before>after): ${took.join(", ")}`);
+}
 // What the map shows for a country: [centre lon, centre lat, degrees of latitude from top to bottom, lens].
 // Centred on the country's usual centre point, and tall enough to show the country with its surroundings,
 // counting only the pieces near that centre (so France isn't sized by French Guiana, nor the United States by
@@ -199,6 +249,10 @@ for (const g of geos) {
 // gets a lens: [lon, lat, degrees of latitude] of a magnified view of that piece, shown in a corner of the map,
 // and the map is centred on that piece. (It used to get a ring round it; Seb, 21 Dec 2026: no circles, zoom
 // in or show a lens.)
+// The lens shows the widest piece, which for two countries isn't the island that matters: the Seychelles' widest
+// is Aldabra, a ring of reef a thousand kilometres from Mahé, and Kiribati's an atoll south of Tarawa. For those,
+// the piece nearest this point [lon, lat].
+const MAIN = { sc: [55.46, -4.67], ki: [173.0, 1.42] };
 function mapView(c) {
   let [lat, lon] = c.latlng;
   const code = c.cca2.toLowerCase(), k = Math.cos((lat * Math.PI) / 180);
@@ -209,17 +263,19 @@ function mapView(c) {
     const a = Math.min(...xs), b = Math.max(...xs), lo = Math.min(...ys), hi = Math.max(...ys);
     if (Math.abs((a + b) / 2 - lon) > 28 || Math.abs((lo + hi) / 2 - lat) > 20) continue;
     x0 = Math.min(x0, a); x1 = Math.max(x1, b); y0 = Math.min(y0, lo); y1 = Math.max(y1, hi);
-    const dim = Math.max(hi - lo, (b - a) * k);
-    if (!big || dim > big.dim) big = { dim, lon: (a + b) / 2, lat: (lo + hi) / 2 };
+    const dim = Math.max(hi - lo, (b - a) * k), at = { dim, lon: (a + b) / 2, lat: (lo + hi) / 2 };
+    const off = (p) => Math.hypot((near(MAIN[code][0]) - p.lon) * k, MAIN[code][1] - p.lat);
+    if (!big || (MAIN[code] ? off(at) < off(big) : dim > big.dim)) big = at;
   }
   const size = x1 > x0 ? Math.max(y1 - y0, ((x1 - x0) * k) / 1.5) : 0;
   let h = Math.min(160, Math.max(16, size * 3.6));   // the country takes about a quarter of the height: enough round it to see where it is
   let lens = 0;
   if (big && big.dim / h < 0.05) { lens = [+big.lon.toFixed(2), +big.lat.toFixed(2), +Math.max(0.5, big.dim * 2.4).toFixed(2)]; lon = big.lon; lat = big.lat; }
-  if (lens || !big) h = Math.max(h, 44);   // a speck, or nothing to draw (Tuvalu): show enough of the region round it to say where it is
+  if (lens || !big) h = Math.max(h, 44);   // a speck, or nothing to draw: show enough of the region round it to say where it is
   return [+lon.toFixed(2), +lat.toFixed(2), +h.toFixed(1), lens];
 }
-const flat = (polys) => polys.map((p) => p.map((r) => r.flatMap(([x, y]) => [+x.toFixed(2), +y.toFixed(2)])));
+for (const [code, polys] of [...Object.entries(shapes), ["other land", otherLand]]) for (const p of polys) for (const r of p) if (!sound(r)) throw new Error(`map: a ring of ${code} doesn't close, or is a line`);
+const flat = (polys) => polys.map((p) => p.map((r) => r.flat()));   // rounded already, arc by arc
 fs.mkdirSync(path.join(root, "data"), { recursive: true });
 fs.writeFileSync(path.join(root, "data/map.js"),
   "// Written by tools/build.mjs: don't edit by hand. Outlines as polygons of rings of lon, lat, lon, lat, ...\nexport default " +
