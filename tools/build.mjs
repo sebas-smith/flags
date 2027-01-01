@@ -5,7 +5,8 @@
 //   tools/hints.json     what to remember each flag by, a line each
 //   flags/<cc>.svg       the flag images (flagcdn.com), at their true proportions
 //   raw/world-50m.json   the world's outlines (world-atlas 2.0.2 countries-50m.json, from Natural Earth), for the locator map
-//   raw/world-10m.json   the same in full detail (countries-10m.json), used for the island countries only
+//   raw/world-10m.json   the same in full detail (countries-10m.json), for the countries up to ten degrees across
+//   raw/outlines/<cc>.json  finer outlines still for the very smallest, fetched by tools/outlines.mjs
 // Writes data/data.js (the countries in the order they are taught, and the groups), data/map.js (the outlines)
 // and sw-assets.js (the list
 // of files the service worker keeps for offline use, with a version that changes whenever any of them does).
@@ -120,11 +121,21 @@ function ratio(code) {
 // 30 of the 197, and coarse ones for the rest). Each arc is thinned first (points that sit within a tolerance
 // of the line between their neighbours are dropped), which keeps borders matching because two countries share
 // the one arc. The tolerance goes by size: FINE of the width of the smallest piece the arc belongs to, and never
-// more than TOL degrees. So a big country is as light as before, and an island keeps its coast: at one TOL for
+// more than TOL degrees. (A piece counts as at least a quarter as wide as its country's widest: an islet of a
+// big country is only ever looked at from as far off as the country is, so it needn't be finer than that shows.)
+// So a big country is as light as before, and an island keeps its coast: at one TOL for
 // all, and every point rounded to a hundredth of a degree (a kilometre), Malta and Barbados came out as six
 // points each and Nauru as four (Seb, 1 Jan 2027: "make island outlines accurate").
 const topo = read("raw/world-50m.json");
-const TOL = 0.03, FINE = 0.003;
+const TOL = 0.03, FINE = 0.003, PART = 4;
+const LENS = 0.5;   // the least a lens shows, in degrees, for a country in more than two pieces: room for the islands round the main one
+// A country's pieces, each a list of rings of points, thinned for the map: each to suit its own width, but no
+// finer than suits the country (its widest piece, or what its lens shows if that is more), and a speck too
+// small to show at that is left out, though never the widest.
+const pieces = (polys) => {
+  const wides = polys.map((p) => width([p[0]], [0])), widest = Math.max(...wides), shown = polys.length > 2 ? LENS / 2.4 : 0;   // a lens of LENS shows everything as it would a piece this wide
+  return polys.map((p, n) => { const wide = Math.max(wides[n], widest / PART, shown); return wides[n] < widest && wides[n] < Math.min(TOL, wide * FINE) * 1.5 ? [] : p.map((r) => uncrossed([{ pts: r, tol: Math.min(TOL, wide * FINE) }]).out[0]).filter(sound); }).filter((p) => p.length);
+};
 const thin = (pts, tol) => {
   if (pts.length < 8) return pts;
   const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
@@ -156,11 +167,41 @@ const width = (from, list) => {
 // Thinned to suit a piece that wide, and rounded no more finely than that needs (which is what keeps the file small).
 // The two ends are always rounded the finest way: an arc meets others there, each rounded to suit itself, and a
 // ring of them has to close.
-const fine = (pts, wide) => {
-  const tol = Math.min(TOL, wide * FINE), places = tol >= 0.02 ? 2 : tol >= 0.002 ? 3 : 4, kept = thin(pts, tol);
+const fine = (pts, wide, tol = Math.min(TOL, wide * FINE)) => {
+  const places = tol >= 0.02 ? 2 : tol >= 0.002 ? 3 : 4, kept = thin(pts, tol);
   return kept.map(([x, y], i) => { const to = i && i < kept.length - 1 ? places : 4; return [+x.toFixed(to), +y.toFixed(to)]; });
 };
+// Thinning can make lines cross that didn't: a coarse shore cuts straight over an inlet, and the finer shore of
+// the country next door, or its own other bank, is in the way (Saudi Arabia's over Qatar's; the mouths of the Ems
+// and the Senegal). So: where two thinned lines cross, or one crosses itself, the coarser is thinned again at half
+// the tolerance, until nothing crosses or it has been halved HALVINGS times. `lines` is [{ pts, tol }], and the
+// thinned lines come back in the same order; what still crosses (it did before thinning) is counted.
+const HALVINGS = 7;
+const side = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+const crossings = (out) => {   // pairs [line, line] whose segments cross, found through a grid so that only near ones are tried
+  const G = 0.5, grid = new Map(), found = new Map();
+  out.forEach((pts, n) => { for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; if (Math.abs(a[0] - b[0]) > 180) continue;
+    for (let gx = Math.floor(Math.min(a[0], b[0]) / G); gx <= Math.floor(Math.max(a[0], b[0]) / G); gx++) for (let gy = Math.floor(Math.min(a[1], b[1]) / G); gy <= Math.floor(Math.max(a[1], b[1]) / G); gy++) { const k = gx * 4096 + gy; if (!grid.has(k)) grid.set(k, []); grid.get(k).push([n, i]); } } });
+  for (const cell of grid.values()) for (let p = 0; p < cell.length; p++) for (let q = p + 1; q < cell.length; q++) {
+    const [m, i] = cell[p], [n, j] = cell[q];
+    if (m === n && Math.abs(i - j) < 2) continue;
+    const a = out[m][i - 1], b = out[m][i], c = out[n][j - 1], d = out[n][j];
+    if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) found.set(m + " " + n, [m, n]);
+  }
+  return [...found.values()];
+};
+const uncrossed = (lines) => {
+  const tols = lines.map((l) => l.tol), out = lines.map((l) => fine(l.pts, 0, l.tol));
+  let bad = crossings(out), redone = 0;
+  for (let round = 0; bad.length && round < HALVINGS; round++) {
+    const again = new Set(bad.map(([m, n]) => (tols[m] >= tols[n] ? m : n)));
+    for (const n of again) { tols[n] /= 2; out[n] = fine(lines[n].pts, 0, tols[n]); }
+    redone += again.size; bad = crossings(out);
+  }
+  return { out, redone, left: bad.length };
+};
 // A ring worth drawing: it closes, and has three corners or more (the 1:10m file has a few that are a line).
+const closes = (r) => r.length > 1 && r[0][0] === r[r.length - 1][0] && r[0][1] === r[r.length - 1][1];
 const sound = (r) => r.length >= 4 && r[0][0] === r[r.length - 1][0] && r[0][1] === r[r.length - 1][1] && new Set(r.map((p) => p.join())).size >= 3;
 const polysOf = (g) => (g.type === "Polygon" ? [g.arcs] : g.arcs);
 const byNumber = new Map(raw.map((c) => [c.ccn3, c.cca2.toLowerCase()]));
@@ -168,14 +209,17 @@ const full = unpack(topo), least = new Map();   // for each arc, the width of th
 // The 1:10m set (raw/world-10m.json, world-atlas 2.0.2 countries-10m.json): the same world in full detail. It is
 // used for the countries the 1:50m one is too coarse for, the small ones, in two ways (this and the islands below).
 const topo10 = read("raw/world-10m.json"), full10 = unpack(topo10);
-// A small country with a land border (Monaco, San Marino, Andorra, Luxembourg) can't simply be drawn from the
-// other file: its neighbours would still have the coarse border, and the two wouldn't meet. So the border itself
-// is changed. A country's outline is a round of stretches, each shared with one neighbour or with the sea, and
+// Finer outlines still, for the very smallest: { code: { source, licence, from, polys: [ring, ...] } } (tools/outlines.mjs).
+const outlines = Object.fromEntries(fs.readdirSync(path.join(root, "raw/outlines")).filter((f) => f.endsWith(".json")).sort().map((f) => [f.slice(0, -5), read("raw/outlines/" + f)]));
+// A country with a land border can't simply be drawn from the other file: its neighbours would still have the
+// coarse border, and the two wouldn't meet. So the border itself is changed, for every country up to SMALL
+// degrees across (a wider one is thinned to TOL whichever file it comes from, so there is nothing to gain). A country's outline is a round of stretches, each shared with one neighbour or with the sea, and
 // the two files agree on which; each stretch here takes the points of the same stretch there. Whatever else ends
 // at a corner where stretches meet (the border between the two neighbours, their coasts) has that end moved to
-// the corner's new place, a few hundred metres, so every line still meets. Nothing is done for a country whose
-// stretches don't pair off one to one (Cyprus, with its buffer zone and bases in the detailed file).
-const SMALL = 1.3;
+// the corner's new place, a few hundred metres, so every line still meets. Only the pieces of a country that
+// have a border are done (its islands stay as they are), and nothing is done for a country whose pieces or
+// stretches don't pair off one to one between the files: the build says which.
+const SMALL = 10;
 {
   const ownersOf = (t) => { const m = new Map(); for (const g of t.objects.countries.geometries) for (const p of polysOf(g)) for (const r of p) for (const i of r) { const k = i < 0 ? ~i : i; if (!m.has(k)) m.set(k, []); m.get(k).push(g.properties.name); } return m; };
   const own50 = ownersOf(topo), own10 = ownersOf(topo10);
@@ -193,12 +237,13 @@ const SMALL = 1.3;
   for (const g of topo.objects.countries.geometries) {
     const name = g.properties.name, code = g.properties.name === "Kosovo" ? "xk" : byNumber.get(g.id), g10 = topo10.objects.countries.geometries.find((h) => h.properties.name === name);
     if (!code || !inScope.has(code) || !g10) continue;
-    const polys = polysOf(g), shares = polys.some((p) => p[0].some((i) => own50.get(i < 0 ? ~i : i).length > 1));
-    if (!shares || Math.max(...polys.map((p) => width(full, p[0]))) > SMALL) continue;
+    const bordered = (own, list) => list.filter((p) => p[0].some((i) => own.get(i < 0 ? ~i : i).length > 1));
+    const polys = bordered(own50, polysOf(g)), polys10 = bordered(own10, polysOf(g10));
+    if (!polys.length || Math.max(...polysOf(g).map((p) => width(full, p[0]))) > SMALL) continue;
     const plan = [];
-    let why = polys.length !== polysOf(g10).length ? "a different number of pieces" : polys.some((p) => p.length > 1) ? "a hole" : "";
+    let why = polys.length !== polys10.length ? "a different number of pieces with borders" : "";
     for (const p of why ? [] : polys) {
-      const at = middle(points(full, p[0])), theirs = polysOf(g10).map((q) => q[0]).sort((a, b) => { const d = (r) => { const m = middle(points(full10, r)); return Math.hypot(m[0] - at[0], m[1] - at[1]); }; return d(a) - d(b); })[0];
+      const at = middle(points(full, p[0])), theirs = polys10.map((q) => q[0]).sort((a, b) => { const d = (r) => { const m = middle(points(full10, r)); return Math.hypot(m[0] - at[0], m[1] - at[1]); }; return d(a) - d(b); })[0];
       if (points(full10, theirs).length <= points(full, p[0]).length) { why = "no more detail there"; break; }   // the Vatican is two points in it
       if (area(points(full, p[0])) * area(points(full10, theirs)) < 0) { why = "drawn the other way round"; break; }
       const a = stretches(own50, name, p[0]), b = stretches(own10, name, theirs);
@@ -214,6 +259,7 @@ const SMALL = 1.3;
     done.push(code);
   }
   const same = (p, q) => Math.abs(p[0] - q[0]) < 1e-9 && Math.abs(p[1] - q[1]) < 1e-9;
+  const settle = (moves, puts) => {
   for (const arc of full) for (const end of [0, arc.length - 1]) { const m = moves.find(([from]) => same(arc[end], from)); if (m) arc[end] = m[1]; }
   for (const [i, pts] of puts) full[i < 0 ? ~i : i] = i < 0 ? [...pts].reverse() : pts;
   // Two pieces that touch at a corner in the coarse file can stand apart in the detailed one, with a neighbour's
@@ -229,18 +275,52 @@ const SMALL = 1.3;
     if (!fill) {
       const line = full10.find((a) => (same(a[0], from) && same(a[a.length - 1], to)) || (same(a[0], to) && same(a[a.length - 1], from)));
       if (!line) throw new Error(`map: ${g.properties.name}'s outline jumps from ${from} to ${to}, and the detailed file has no line between them`);
-      fill = { a: line[0], b: line[line.length - 1], i: full.push(line) - 1 }; made.push(fill);
+      fill = { a: line[0], b: line[line.length - 1], i: full.push([...line]) - 1 }; made.push(fill);
     }
     r.splice(j + 1, 0, same(fill.a, from) ? fill.i : ~fill.i); j++;
   }
   if (made.length) console.log(`map: ${made.length} line${made.length > 1 ? "s" : ""} added between pieces that no longer touch`);
-  console.log(`map: borders from the 1:10m outlines for ${done.join(", ")}${left.length ? "; not for " + left.join("; ") : ""}`);
+  };
+  settle(moves, puts);
+  console.log(`map: borders from the 1:10m outlines for ${done.length} countries: ${done.join(", ")}`);
+  if (left.length) console.log(`map: not for ${left.length}: ${left.join("; ")}`);
+  // The very smallest again, from the finer outlines (raw/outlines), the same way: the outline there is one round
+  // with no stretches marked, so it is cut at the points nearest the corners the country has now. One that is
+  // wholly inside another (San Marino, the Vatican) has no corners: the round is its border.
+  const moves2 = [], puts2 = [], done2 = [];
+  for (const [code, fine] of Object.entries(outlines)) {
+    const g = topo.objects.countries.geometries.find((h) => byNumber.get(h.id) === code), polys = g ? polysOf(g).filter((p) => p[0].some((i) => own50.get(i < 0 ? ~i : i).length > 1)) : [];
+    if (!polys.length) continue;   // an island country: see below
+    if (polys.length > 1) throw new Error(`map: ${code} has more than one piece with a border, and one finer outline`);
+    const ring = polys[0][0], a = stretches(own50, g.properties.name, ring), round = fine.polys[0].slice(0, -1);
+    if (area(round) * area(points(full, ring)) < 0) round.reverse();
+    if (a.length === 1) { a[0].arcs.forEach((i, n) => puts2.push([i, n ? [round[0], round[0]] : [...round, round[0]]])); done2.push(code); continue; }
+    const k = Math.cos((round[0][1] * Math.PI) / 180), corners = a.map((s) => points(full, s.arcs)[0]);
+    const at = corners.map((c) => round.reduce((best, p, i) => (Math.hypot((p[0] - c[0]) * k, p[1] - c[1]) < Math.hypot((round[best][0] - c[0]) * k, round[best][1] - c[1]) ? i : best), 0));
+    let used = 0;
+    a.forEach((s, j) => {
+      const to = [];
+      for (let i = at[j]; ; i = (i + 1) % round.length) { to.push(round[i]); if (i === at[(j + 1) % a.length] && to.length > 1) break; if (to.length > round.length + 1) throw new Error(`map: ${code}: its corners fall on one point of the finer outline`); }
+      used += to.length - 1;
+      moves2.push([corners[j], to[0]]);
+      s.arcs.forEach((i, n) => puts2.push([i, n ? [to[to.length - 1], to[to.length - 1]] : to]));
+    });
+    if (used !== round.length) throw new Error(`map: ${code}: the finer outline's stretches don't go round in the same order`);
+    done2.push(code);
+  }
+  settle(moves2, puts2);
+  console.log(`map: borders from the finer outlines for ${done2.join(", ")}`);
 }
-for (const g of topo.objects.countries.geometries) for (const p of polysOf(g)) {
-  const wide = width(full, p[0]);
-  for (const r of p) for (const i of r) { const k = i < 0 ? ~i : i; least.set(k, Math.min(least.get(k) ?? Infinity, wide)); }
+for (const g of topo.objects.countries.geometries) {
+  const wides = polysOf(g).map((p) => width(full, p[0])), widest = Math.max(...wides);
+  polysOf(g).forEach((p, at) => { const wide = Math.max(wides[at], widest / PART); for (const r of p) for (const i of r) { const k = i < 0 ? ~i : i; least.set(k, Math.min(least.get(k) ?? Infinity, wide)); } });
 }
-const arcs = full.map((pts, i) => fine(pts, least.get(i) ?? Infinity));
+const thinned = uncrossed(full.map((pts, i) => ({ pts, tol: Math.min(TOL, (least.get(i) ?? Infinity) * FINE) })));
+const arcs = thinned.out;
+console.log(`map: ${thinned.redone} lines thinned again, more finely, because they crossed another or themselves; ${thinned.left} crossings left`);
+const shared = new Map();
+for (const g of topo.objects.countries.geometries) for (const p of polysOf(g)) for (const r of p) for (const i of r) { const k = i < 0 ? ~i : i; shared.set(k, (shared.get(k) || 0) + 1); }
+const ownersCount = (i) => shared.get(i < 0 ? ~i : i) || 0;
 const ring = (list) => {
   const pts = [];
   for (const i of list) { const a = i < 0 ? [...arcs[~i]].reverse() : arcs[i]; pts.push(...(pts.length ? a.slice(1) : a)); }
@@ -288,16 +368,16 @@ give("Somaliland", "Somalia");
 give("Russia", "Ukraine", ([x0, x1, y0, y1]) => x0 > 32 && x1 < 37 && y0 > 44 && y1 < 46.5);   // Crimea
 for (const g of geos) {
   if (g.name === "Antarctica" || !g.polys.length) continue;
-  const polys = g.polys.map((p) => p.map(ring));
+  const polys = g.polys.map((p) => p.map(ring)).filter((p) => !closes(p[0]) || sound(p[0]));   // an islet thinned and rounded down to a line is left out
   const code = g.name === "Kosovo" ? "xk" : byNumber.get(g.id);   // Kosovo has no number in the file
   if (code) (shapes[code] ||= []).push(...polys); else otherLand.push(...polys);   // some countries come as more than one entry (Australia and its Ashmore reef)
 }
 // The island countries are too small for that file: it has Barbados as nine points, the Maldives as two of their
 // atolls, the Seychelles as one island and no Tuvalu at all. Theirs come from the 1:10m set, every island of
 // it. Only a country that is all islands and shares no
-// border, so nothing has to meet a neighbour drawn from the other file, and only up to ISLAND degrees across:
-// bigger ones are drawn well enough already.
-const ISLAND = 2.5;
+// border, so nothing has to meet a neighbour drawn from the other file, and only up to ISLAND degrees across
+// (as for borders). An islet too small to show at its country's closest view is left out, but never the last.
+const ISLAND = 10;
 {
   const uses = new Map(), took = [];
   const geos10 = topo10.objects.countries.geometries.map((g) => ({ code: byNumber.get(g.id), polys: polysOf(g) }));
@@ -308,10 +388,40 @@ const ISLAND = 2.5;
     const polys = mine[0].polys, alone = polys.every((p) => p.every((r) => r.every((i) => uses.get(i < 0 ? ~i : i) === 1)));
     if (!alone || Math.max(...polys.map((p) => width(full10, p[0]))) > ISLAND) continue;
     const was = (shapes[code] || []).reduce((n, p) => n + p[0].length, 0);
-    shapes[code] = polys.map((p) => { const wide = width(full10, p[0]); return p.map((r) => fine(r.flatMap((i, at) => { const a = i < 0 ? [...full10[~i]].reverse() : full10[i]; return at ? a.slice(1) : a; }), wide)).filter(sound); }).filter((p) => p.length);
+    shapes[code] = pieces(polys.map((p) => p.map((r) => r.flatMap((i, at) => { const a = i < 0 ? [...full10[~i]].reverse() : full10[i]; return at ? a.slice(1) : a; }))));
     took.push(`${code} ${was}>${shapes[code].reduce((n, p) => n + p[0].length, 0)}`);
   }
   console.log(`map: ${took.length} island countries from the 1:10m outlines (points before>after): ${took.join(", ")}`);
+  // And the island countries that have a finer outline, every island of it.
+  const finer = [];
+  for (const [code, o] of Object.entries(outlines)) {
+    if (topo.objects.countries.geometries.some((g) => byNumber.get(g.id) === code && polysOf(g).some((p) => p[0].some((i) => (least.has(i < 0 ? ~i : i) && ownersCount(i) > 1))))) continue;   // has a border: done above
+    const was = (shapes[code] || []).reduce((n, p) => n + p[0].length, 0);
+    shapes[code] = pieces(o.polys.map((r) => [r]));
+    finer.push(`${code} ${was}>${shapes[code].reduce((n, p) => n + p[0].length, 0)} in ${shapes[code].length}`);
+  }
+  console.log(`map: island countries from the finer outlines (points before>after, pieces): ${finer.join(", ")}`);
+}
+// Cyprus is one island in five parts in the detailed file (the republic, the north, the UN's buffer zone between
+// them and the two British bases) and in two in the coarse one, so its borders don't pair off. It has no
+// neighbour to meet, though: its outline is the shore of the five together, every line that only one of them has.
+{
+  const parts = ["Cyprus", "N. Cyprus", "Cyprus U.N. Buffer Zone", "Dhekelia", "Akrotiri"].map((name) => topo10.objects.countries.geometries.find((g) => g.properties.name === name));
+  const uses = new Map(), shore = [], rings = [];
+  for (const g of parts) for (const p of polysOf(g)) for (const i of p[0]) { const k = i < 0 ? ~i : i; uses.set(k, (uses.get(k) || 0) + 1); }
+  for (const g of parts) for (const p of polysOf(g)) for (const i of p[0]) if (uses.get(i < 0 ? ~i : i) === 1) shore.push(i < 0 ? [...full10[~i]].reverse() : full10[i]);
+  while (shore.length) {   // end to end, until each round closes
+    const r = [...shore.pop()];
+    while (r[0][0] !== r[r.length - 1][0] || r[0][1] !== r[r.length - 1][1]) {
+      const at = shore.findIndex((a) => a[0][0] === r[r.length - 1][0] && a[0][1] === r[r.length - 1][1]);
+      if (at < 0) throw new Error("map: the shore of Cyprus doesn't join up");
+      r.push(...shore.splice(at, 1)[0].slice(1));
+    }
+    rings.push(r);
+  }
+  const was = shapes.cy.reduce((n, p) => n + p[0].length, 0);
+  shapes.cy = pieces(rings.map((r) => [r]));
+  console.log(`map: Cyprus from the shore of its five parts in the 1:10m outlines, ${was}>${shapes.cy.reduce((n, p) => n + p[0].length, 0)} points in ${shapes.cy.length} piece${shapes.cy.length > 1 ? "s" : ""}`);
 }
 // What the map shows for a country: [centre lon, centre lat, degrees of latitude from top to bottom, lens].
 // Centred on the country's usual centre point, and tall enough to show the country with its surroundings,
@@ -320,30 +430,39 @@ const ISLAND = 2.5;
 // gets a lens: [lon, lat, degrees of latitude] of a magnified view of that piece, shown in a corner of the map,
 // and the map is centred on that piece. (It used to get a ring round it; Seb, 21 Dec 2026: no circles, zoom
 // in or show a lens.)
-// The lens shows the widest piece, which for two countries isn't the island that matters: the Seychelles' widest
-// is Aldabra, a ring of reef a thousand kilometres from Mahé, and Kiribati's an atoll south of Tarawa. For those,
-// the piece nearest this point [lon, lat].
-const MAIN = { sc: [55.46, -4.67], ki: [173.0, 1.42] };
+// The lens shows the widest piece, which for a few countries isn't the island that matters: the Seychelles' widest
+// is Aldabra, a ring of reef a thousand kilometres from Mahé, and Kiribati's, the Maldives' and Tuvalu's are atolls
+// a long way from the capital's. For those, the piece nearest this point [lon, lat].
+const MAIN = { sc: [55.46, -4.67], ki: [173.0, 1.42], mv: [73.51, 4.17], tv: [179.2, -8.52] };   // Mahé, Tarawa, Malé, Funafuti
 function mapView(c) {
   let [lat, lon] = c.latlng;
   const code = c.cca2.toLowerCase(), k = Math.cos((lat * Math.PI) / 180);
   const near = (x) => x + Math.round((lon - x) / 360) * 360;   // the same longitude, counted on the centre's side of the world
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, big = null;
+  const near0 = [];
   for (const [outer] of shapes[code] || []) {
     const xs = outer.map((p) => near(p[0])), ys = outer.map((p) => p[1]);
     const a = Math.min(...xs), b = Math.max(...xs), lo = Math.min(...ys), hi = Math.max(...ys);
     if (Math.abs((a + b) / 2 - lon) > 28 || Math.abs((lo + hi) / 2 - lat) > 20) continue;
-    x0 = Math.min(x0, a); x1 = Math.max(x1, b); y0 = Math.min(y0, lo); y1 = Math.max(y1, hi);
-    const dim = Math.max(hi - lo, (b - a) * k), at = { dim, lon: (a + b) / 2, lat: (lo + hi) / 2 };
+    near0.push({ a, b, lo, hi, dim: Math.max(hi - lo, (b - a) * k), lon: (a + b) / 2, lat: (lo + hi) / 2 });
+  }
+  // A speck a long way off doesn't count for how much the map shows: with every islet drawn, New Zealand's was
+  // sized by one of the Kermadecs, a thousand kilometres north, and the country came out a third smaller.
+  const widest = Math.max(0, ...near0.map((p) => p.dim));
+  for (const at of near0) {
+    if (at.dim >= widest * 0.03) { x0 = Math.min(x0, at.a); x1 = Math.max(x1, at.b); y0 = Math.min(y0, at.lo); y1 = Math.max(y1, at.hi); }
     const off = (p) => Math.hypot((near(MAIN[code][0]) - p.lon) * k, MAIN[code][1] - p.lat);
-    if (!big || (MAIN[code] ? off(at) < off(big) : dim > big.dim)) big = at;
+    if (!big || (MAIN[code] ? off(at) < off(big) : at.dim > big.dim)) big = at;
   }
   const size = x1 > x0 ? Math.max(y1 - y0, ((x1 - x0) * k) / 1.5) : 0;
   let h = Math.min(160, Math.max(16, size * 3.6));   // the country takes about a quarter of the height: enough round it to see where it is
   let lens = 0;
-  if (big && big.dim / h < 0.05) { lens = [+big.lon.toFixed(2), +big.lat.toFixed(2), +Math.max(0.5, big.dim * 2.4).toFixed(2)]; lon = big.lon; lat = big.lat; }
+  // The lens shows the piece with room round it. For a country in more than two pieces it shows at least LENS
+  // degrees, so the islands round the main one are in it; for one in a piece or two it closes right in, or the
+  // Vatican would be a dot in its own lens (it is a hundredth of a degree across, hence the four places).
+  if (big && big.dim / h < 0.05) { lens = [+big.lon.toFixed(4), +big.lat.toFixed(4), +Math.max((shapes[code] || []).length > 2 ? LENS : 0.02, big.dim * 2.4).toFixed(3)]; lon = big.lon; lat = big.lat; }
   if (lens || !big) h = Math.max(h, 44);   // a speck, or nothing to draw: show enough of the region round it to say where it is
-  return [+lon.toFixed(2), +lat.toFixed(2), +h.toFixed(1), lens];
+  return [+lon.toFixed(lens ? 4 : 2), +lat.toFixed(lens ? 4 : 2), +h.toFixed(1), lens];
 }
 for (const [code, polys] of [...Object.entries(shapes), ["other land", otherLand]]) for (const p of polys) for (const r of p) if (!sound(r)) throw new Error(`map: a ring of ${code} doesn't close, or is a line`);
 const flat = (polys) => polys.map((p) => p.map((r) => r.flat()));   // rounded already, arc by arc

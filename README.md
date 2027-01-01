@@ -87,13 +87,19 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
   for the page. Fingers zoom the whole picture, flags included, close
   enough to study an emblem; a tap on a flag or country opens it, and on land outside the region goes there. The
   names can be hidden. It is for studying, so it shows every flag, met or not.
-- **The map** is drawn from Natural Earth's 1:50m outlines, and the 30 island countries (Malta, Barbados, the
-  Maldives, Tuvalu and the like) from its 1:10m ones, because the first had them as a handful of points, the Maldives
-  as two atolls and no Tuvalu (Seb, 1 Jan 2027). How closely a coast is followed goes by the size of the piece, so
-  an island is as well drawn as a continent. Seven small countries with land borders (San Marino, Monaco,
-  Liechtenstein, Andorra, Luxembourg, Brunei, Palestine) have their borders from the 1:10m set too: the border line
-  itself is swapped, so their neighbours follow it and the two still meet. The Vatican is left, because that set has
-  it as two points. There are
+- **The map** is drawn from three sets of outlines, each country from the coarsest that shows it well (Seb, 1 Jan
+  2027: "make island outlines accurate", then "do all"). Natural Earth's 1:50m set had Malta and Barbados as six
+  points, the Maldives as two atolls and no Tuvalu, so every country up to ten degrees across takes its coast and
+  borders from the 1:10m set: the island countries whole, and for a country with neighbours the border line itself
+  is swapped, so both sides follow it and still meet (the build says which it couldn't do: Belgium, Malaysia,
+  Azerbaijan and the Emirates, whose borders are cut up differently in the two sets). That set keeps points on a
+  grid of a few hundred metres, which leaves the Vatican as two points and Nauru as nine, so eight of the smallest
+  (the Vatican, Monaco, San Marino, Nauru, Tuvalu, the Marshall Islands, Kiribati, the Maldives) have finer
+  outlines still, from geoBoundaries and OpenStreetMap: `node tools/outlines.mjs` fetches them into
+  `raw/outlines/`. How closely a line is followed goes by the size of the piece and of its country, so nothing is
+  finer than the page can show. The lens of a country in one or two pieces closes right in on it (the Vatican used
+  to be two dots wide in its own lens); one in many pieces shows at least half a degree, for the islands round the
+  main one. Where thinning makes two lines cross that didn't (a coarse shore cutting over a finer inlet next door), the build thins the coarser one again more finely, and says how many. A speck far from the rest of its country doesn't count for how much its map shows. A country's shape is made ready to paint only when it first comes into view. There are
   no rings: a country too small to see has a dot at its place and a round lens in the corner with it
   magnified. The borders are the UN-recognised ones: the build moves Northern Cyprus into Cyprus, Somaliland into
   Somalia and Crimea into Ukraine (the source follows who holds the ground); Morocco still includes most of
@@ -125,7 +131,8 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
 | `core.js` | The rules: reading a typed answer, which card is next, scheduling, merging two devices |
 | `config.js` | The address of the progress database |
 | `data/data.js` | The countries in teaching order, and the look-alike groups. Written by the build |
-| `data/map.js` | The world's outlines for the locator map. Written by the build from `raw/world-50m.json`, and `raw/world-10m.json` for the island countries, thinned |
+| `data/map.js` | The world's outlines for the locator map. Written by the build from `raw/world-50m.json`, `raw/world-10m.json` and `raw/outlines/`, thinned |
+| `tools/outlines.mjs` | Fetches the finer outlines of the eight smallest countries into `raw/outlines/`, with where each is from and its licence |
 | `flags/*.svg` | The flag images, from flagcdn.com |
 | `sw.js`, `sw-assets.js` | Keeps the site on the device for offline use; an update fetches only the files that changed. The build writes `sw-assets.js` and the `// version:` line in `sw.js` |
 | `tools/content.json` | The look-alike groups and archived flag descriptions |
@@ -189,7 +196,9 @@ and pasting the sync link brings it back, which is why the link is worth keeping
 ## Sources
 
 Flag images: flagcdn.com (Flagpedia). Country data: mledoze/countries, ODbL. Map outlines: Natural Earth
-(public domain), from world-atlas 2.0.2. Footballers' photos: Wikimedia Commons, each under the licence listed in Settings (`tools/player-credits.json`). Scheduler: ts-fsrs 5.4.2, MIT.
+(public domain), from world-atlas 2.0.2; for eight small countries, OpenStreetMap contributors (ODbL) and, by way of
+geoBoundaries, Istat, the World Bank, the U.S. Department of State with ESA WorldCover, OCHA (CC BY) and Wikimedia
+Commons (public domain): each file in `raw/outlines/` says which. Footballers' photos: Wikimedia Commons, each under the licence listed in Settings (`tools/player-credits.json`). Scheduler: ts-fsrs 5.4.2, MIT.
 Fonts: Bricolage Grotesque and Instrument Sans, SIL Open Font License.
 
 ## Memory hints

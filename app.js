@@ -634,22 +634,32 @@ function miniMap(c, live, region) {
   const build = (tol) => {
     if (built.has(tol)) return built.get(tol);
     const set = grain(tol), list = [];
-    const add = (polys, here, code) => {
-      const path = new Path2D();
-      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    // Every point of some outlines in drawn units: to(x, y, first of its ring), then shut() as each ring ends.
+    const walk = (polys, to, shut) => {
       for (const poly of polys) for (const r of poly) {
         // East-west is counted from the centre, and each point from the one before it, so a ring that reaches
         // the far side of the world (Russia's far east, Fiji) is in one piece and not a line across the map.
         let x = r[0] + Math.round((lon0 - r[0]) / 360) * 360;
         for (let i = 0; i < r.length; i += 2) {
           if (i) x += r[i] - r[i - 2] - Math.round((r[i] - r[i - 2]) / 360) * 360;
-          const px = (x - lon0) * k, py = lat0 - r[i + 1];
-          if (i) path.lineTo(px, py); else path.moveTo(px, py);
-          if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py;
+          to((x - lon0) * k, lat0 - r[i + 1], !i);
         }
-        path.closePath();
+        shut?.();
       }
-      if (x1 >= x0) list.push({ path, x0, x1, y0, y1, here, code });
+    };
+    // Only the box is worked out here. The shape to paint is made the first time it is asked for, which is when
+    // the country first comes into view: making all the world's for every map took most of the time a card with
+    // a lens needed to appear, and all but a few were never seen.
+    const add = (polys, here, code) => {
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      walk(polys, (px, py) => { if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py; });
+      if (x1 < x0) return;
+      list.push({ x0, x1, y0, y1, here, code, get path() {
+        const path = new Path2D();
+        walk(polys, (px, py, first) => (first ? path.moveTo(px, py) : path.lineTo(px, py)), () => path.closePath());
+        Object.defineProperty(this, "path", { value: path });
+        return path;
+      } });
     };
     for (const poly of set.other) add([poly], false);
     for (const code in set.shapes) if (code !== c.c) add(set.shapes[code], !!region?.has(code), code);
@@ -1508,7 +1518,7 @@ function viewSettings() {
       el("div", "row", button("btn", "Open test mode", () => { location.href = location.pathname + "?test"; }))));
 
   out.push(el("section", "set about", el("h2", null, "About"),
-    el("p", "help", "Reviews are timed by FSRS-6 (ts-fsrs), aiming for 9 in 10 remembered. Flag images come from flagcdn.com. Country names, capitals and regions come from the mledoze/countries dataset (ODbL). The map outlines are Natural Earth's, by way of world-atlas. The footballers' photos come from Wikimedia Commons, shrunk and cropped to fit the card."),
+    el("p", "help", "Reviews are timed by FSRS-6 (ts-fsrs), aiming for 9 in 10 remembered. Flag images come from flagcdn.com. Country names, capitals and regions come from the mledoze/countries dataset (ODbL). The map outlines are Natural Earth's, by way of world-atlas. Eight very small countries have finer ones: Monaco and Nauru © OpenStreetMap contributors (ODbL); and by way of geoBoundaries, San Marino from Istat, Tuvalu and the Marshall Islands from the World Bank, Kiribati from the U.S. Department of State and ESA WorldCover (all CC BY 4.0), the Maldives from OCHA (CC BY 3.0 IGO) and the Vatican from Wikimedia Commons (public domain). The footballers' photos come from Wikimedia Commons, shrunk and cropped to fit the card."),
     // The photos' licences ask for the maker and the licence to be named, with a way to the original.
     creditsBox()));
   return out;
