@@ -125,19 +125,22 @@ function hintMarks(r) {
   for (const [k, t] of Object.entries(r?.marks || {})) if (Number.isFinite(t)) out[k] = t;
   return out;
 }
+// A mark's time: now, or just after the mark it replaces if this device's clock is behind the one that made it
+// (a hint deleted on such a device came back at the next sync).
+const markAfter = (was, now) => Math.max(now, Math.abs(was || 0) + 1);
 function putHint(store, code, x, texts, marks, now) {
-  store.hints[code] = { x, t: now, saved: texts.filter(s => s !== x), selected: !!x, marks };
+  store.hints[code] = { x, t: Math.max(now, (store.hints[code]?.t || 0) + 1), saved: texts.filter(s => s !== x), selected: !!x, marks };
   store.dirty["hints/" + code] = 1;
 }
 export function setHint(store, code, text, now) {
   const x = text.replace(/\s+/g, " ").trim().slice(0, HINT_MAX), marks = hintMarks(store.hints[code]);
-  if (x) marks[hintTag(x)] = now;
+  if (x) marks[hintTag(x)] = markAfter(marks[hintTag(x)], now);
   putHint(store, code, x, savedHints(store, code), marks, now);
 }
 // Delete one of the learner's own hints. If it was the one in use, the site's takes its place.
 export function deleteHint(store, code, text, now) {
   const h = hint(store, code), marks = hintMarks(store.hints[code]);
-  marks[hintTag(text)] = -now;
+  marks[hintTag(text)] = -markAfter(marks[hintTag(text)], now);
   putHint(store, code, h.own && h.text !== text ? h.text : "", savedHints(store, code).filter(s => s !== text), marks, now);
 }
 // Two devices' records for one country: the newer one's choice, and every hint either has saved, unless it was
@@ -175,24 +178,30 @@ export function importHints(store, backup, now) {
 export function answer(store, id, good, now) {
   const before = { card: store.cards[id], day: store.days[dayKey(now)] };
   const old = store.cards[id];
-  // Never earlier than the card's last answer: with the clock put back (a phone set wrong, a flight), the
-  // scheduler refused the answer outright.
-  const when = new Date(Math.max(now, old?.lr || 0));
+  // With the clock put back (a phone that was set wrong, then put right) `now` is before the card's last answer.
+  // The scheduler refuses that outright, so it is asked as if at the last answer, and the wait it gives is
+  // counted from now. The record is stamped later than the one it replaces whatever the clock says: the newer
+  // stamp wins between devices, and with an older one the answer was thrown away at the next sync.
+  const when = new Date(Math.max(now, old?.lr || 0)), later = (t) => Math.max(now, (t || 0) + 1);
   const next = scheduler.next(old ? toFsrs(old) : createEmptyCard(when), when, good ? Rating.Good : Rating.Again).card;
   store.cards[id] = {
-    s: next.state, d: next.due.getTime(), st: next.stability, df: next.difficulty, r: next.reps, l: next.lapses,
-    ls: next.learning_steps, sd: next.scheduled_days, lr: now, f: old ? old.f : now, t: now,
+    s: next.state, d: now + (next.due.getTime() - when.getTime()), st: next.stability, df: next.difficulty, r: next.reps, l: next.lapses,
+    ls: next.learning_steps, sd: next.scheduled_days, lr: now, f: old ? old.f : now, t: later(old?.t),
   };
   store.dirty["cards/" + id] = 1;
   const k = dayKey(now), day = store.days[k] || { n: 0, c: 0, x: 0 };
-  store.days[k] = { n: day.n + 1, c: day.c + (good ? 1 : 0), x: day.x || 0, t: now };
+  store.days[k] = { ...day, n: day.n + 1, c: day.c + (good ? 1 : 0), x: day.x || 0, t: later(day.t) };
   store.dirty["days/" + k] = 1;
   return before;
 }
-export function undo(store, id, before, now) {
+// The card goes back as it was. The day's count goes down by the one answer (`good`: it was right), and isn't put
+// back whole: answers given since in another tab, or synced in from the phone, are in it too.
+export function undo(store, id, before, now, good = false) {
   if (before.card) store.cards[id] = before.card; else delete store.cards[id];
-  const k = dayKey(now);
-  if (before.day) store.days[k] = before.day; else delete store.days[k];
+  const k = dayKey(now), day = store.days[k];
+  if (!day) return;
+  if (!before.day && day.n <= 1) { delete store.days[k]; return; }
+  store.days[k] = { ...day, n: Math.max(0, day.n - 1), c: Math.max(0, day.c - (good ? 1 : 0)), t: Math.max(now, day.t + 1) };
 }
 
 // How likely the card is to be remembered right now (0 to 1).
@@ -229,7 +238,8 @@ export function today(store, now) {
   for (const c of countries) {
     const f = cards[cid("f", c.c)], n = cards[cid("n", c.c)];
     if (!f) { if (fresh.length < allowance - metF) fresh.push(cid("f", c.c)); }
-    else if (!n && f.s === 2 && f.d >= end && !seenToday(cid("f", c.c)) && reverse.length < allowance - metN) reverse.push(cid("n", c.c));
+    // "5 more" is five more flags: the extra doesn't raise the number of these as well.
+    else if (!n && f.s === 2 && f.d >= end && !seenToday(cid("f", c.c)) && reverse.length < pace(store) - metN) reverse.push(cid("n", c.c));
   }
   return { learning, reviews, reverse, fresh, later, left: learning.length + reviews.length + reverse.length + fresh.length };
 }

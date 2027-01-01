@@ -55,9 +55,12 @@ function adopt() {
   return took;
 }
 function save() {
-  adopt();
+  const took = adopt();
   try { const text = JSON.stringify(store); localStorage.setItem(KEY, text); known = text; }
   catch { toast("This device couldn't save your progress. Free some space, or check that the browser allows storage."); }
+  // Another tab joined a sync link or erased, and this save was the first to find out: its copy is now this page's,
+  // and the page starts again on it (what the page was in the middle of belongs to the old one).
+  if (took === "code") location.reload();
 }
 
 // What this device shows, apart from progress: kept on its own so that erasing progress or joining another
@@ -710,12 +713,17 @@ function sheets() {
 }
 // The maps that can be dragged. One whose card has left the page is let go of when the next is made: the sheets
 // it holds are some 20 MB a map on a phone, and kept for good they would fill its memory in a long session.
-const liveMaps = new Set();   // each { gone(), drop(), release(), recolor() }
+const liveMaps = new Set();   // each { gone(), drop(), release() }
 const sweepMaps = () => { for (const m of liveMaps) if (m.gone()) { m.drop(); liveMaps.delete(m); } };
 // A press can end without the map being told when the window is left for another (alt-tab with the button down).
+// Not while the page is being built: a map is made before it is put on the page. A moment later the new ones are
+// on it and the old ones are off. (A map whose side of the card was never shown was never let go: 154 of them
+// after 155 cards with the footballer first.)
+let sweeping = 0;
+const sweepSoon = () => { clearTimeout(sweeping); sweeping = setTimeout(sweepMaps, 0); };
 window.addEventListener("blur", () => { sweepMaps(); for (const m of liveMaps) m.release(); });
 // A canvas doesn't follow the stylesheet: when the phone goes dark or light the map is painted again in the new colours.
-window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", () => { sweepMaps(); for (const m of liveMaps) m.recolor(); });
+window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", () => { sweepMaps(); for (const m of document.querySelectorAll(".map")) m.recolor?.(); });
 // The Map page uses it too, for a region at a time (see viewMap): `region` is then { has(code), fit(W, H), over(ctx, at), tap(x, y, code) }.
 function miniMap(c, live, region) {
   let h = c.mv[2];
@@ -773,6 +781,12 @@ function miniMap(c, live, region) {
   const watch = new ResizeObserver(show);
   watch.observe(box);
   box.redraw = () => { if (canvas.width && canvas.isConnected) paint(canvas, view, dot); };
+  box.recolor = () => {   // in the page's new colours
+    if (!canvas.isConnected || !canvas.width) return;
+    tones(box); paint(canvas, view, dot);
+    if (glass && glassCanvas.width) paint(glassCanvas, glassView, false, 3);
+    ahead?.();
+  };
   if (!live) return box;
 
   box.classList.add("live");
@@ -796,20 +810,14 @@ function miniMap(c, live, region) {
   // is shown, moved and stretched, and where it doesn't reach, a small picture of the whole world made at the
   // start: soft for a moment, never blank and never a stall. This is how Google Maps does it.
   // With no worker (an old browser), or before the first sheet has come, a frame paints the land itself as before.
-  sweepMaps();
+  sweepSoon();
   const id = ++mapIds;
   let worker = sheets(), sheet = null, base = null, pending = false, seq = 0, soon = 0, gone = false;
   const shut = () => { sheet?.bitmap.close(); base?.bitmap.close(); sheet = base = null; };
   liveMaps.add({
-    gone: () => mounted && !canvas.isConnected,   // it was on the page and no longer is
+    gone: () => !canvas.isConnected,   // no longer on the page (looked at once the page has been built: see sweepSoon)
     drop: () => { gone = true; shut(); mapHandlers.delete(id); clearTimeout(soon); watch.disconnect(); },
     release: () => { fingers.clear(); trail = []; },
-    recolor: () => {
-      if (!canvas.isConnected || !canvas.width) return;
-      tones(box); paint(canvas, view, dot);
-      if (glass && glassCanvas.width) paint(glassCanvas, glassView, false, 3);
-      ahead?.();
-    },
   });
   const scaleOf = (W, H) => Math.max(W / (view.h * ASPECT), H / view.h);
   const ask = (kind, v, s, W, H, px, tall) => worker.postMessage({ id, seq, kind, setup: SETUP, v, s, W, H, px, tone: { ...tone }, seenPx: SEEN, tall });
@@ -1021,7 +1029,7 @@ function infoCard(c, state, alike = [], said, map = miniMap(c)) {
   // has either; for the rest the tag has said it all.
   const x = festive() && xmas[c.c];
   const mapLabel = map.getAttribute("aria-label");
-  faces.push([el("span", "face front", map, x && el("span", "xtag", x[2] || x[1]), el("span", "facts", fact("Capital", c.cap), fact("Region", c.s))), mapLabel || `Map, capital and region of ${c.n}.`]);
+  faces.push([el("span", "face front", map, x && el("span", "xtag", x[2] || x[1]), el("span", "facts", fact("Capital", c.cap?.replace("Jayawardenepura", "Jaya\u00adwardene\u00adpura")), fact("Region", c.s))), mapLabel || `Map, capital and region of ${c.n}.`]);
   if (x && (x[2] || x[3])) {
     const greet = el("b", "xgreet", x[1]);
     greet.dir = "auto";
@@ -1332,21 +1340,23 @@ function feedback(cur, now) {
   // as it was.
   const day = core.dayKey(cur.at);
   if (cur.missed) out.append(foot(pair(button("btn", "Undo", () => {
-    const { card, count, hung } = cur.missed, t = Date.now();
-    store.cards[cur.id] = { ...card, t }; store.days[day] = { ...count, t };
+    const { card, hung } = cur.missed, t = Math.max(Date.now(), store.cards[cur.id].t + 1), now = store.days[day];
+    // One fewer right today; the rest of the day's count is left as it is now (other answers may have come in).
+    store.cards[cur.id] = { ...card, t }; store.days[day] = { ...now, c: Math.max(0, now.c - 1), t: Math.max(Date.now(), now.t + 1) };
     store.dirty["cards/" + cur.id] = store.dirty["days/" + day] = 1;
     if (hung) unhang(cur.code);
     Object.assign(cur, { ok: false, missed: null });
     save(); pushSoon(); render();
   }), next)));
   else if (!cur.ok && cur.dir === "f" && cur.typed && !cur.other) out.append(foot(pair(button("btn", "I knew it", () => {
-    cur.missed = { card: store.cards[cur.id], count: store.days[day], hung: !tree.includes(cur.code) };
+    cur.missed = { card: store.cards[cur.id], hung: !tree.includes(cur.code) };
+    const wrong = store.cards[cur.id].t;
     core.undo(store, cur.id, cur.before, cur.at);
     Object.assign(cur, { ok: true, before: core.answer(store, cur.id, true, cur.at) });
     hang(cur.code);
     // Stamped now, not at the first answer: the wrong answer may already be in the database with that time,
     // and only a later one replaces it there and on the other device.
-    store.cards[cur.id].t = store.days[core.dayKey(cur.at)].t = Date.now();
+    store.cards[cur.id].t = Math.max(Date.now(), wrong + 1); store.days[day].t = Math.max(Date.now(), store.days[day].t);
     save(); pushSoon(); render();
   }), next)));
   else out.append(foot(next));
@@ -1599,10 +1609,11 @@ function viewProgress() {
   out.push(bars);
 
   // Reviews coming up, a day at a time.
-  const end = core.dayEnd(now), week = Array(7).fill(0);
+  const end = core.dayEnd(now), week = Array(7).fill(0), q = core.today(store, now), due = new Set([...q.learning, ...q.reviews, ...q.later.map(([id]) => id)]);
   for (const [id, r] of Object.entries(store.cards)) {
     if (!core.isCard(id)) continue;
-    const i = r.s === 2 ? Math.max(0, Math.ceil((r.d - end) / 86400e3)) : 0;
+    // Today is what Today says: a country is asked one way a day, so its other card, due too, is tomorrow's.
+    const i = due.has(id) ? 0 : Math.max(1, r.s === 2 ? Math.ceil((r.d - end) / 86400e3) : 1);
     if (i < 7) week[i]++;
   }
   const top = Math.max(1, ...week);
@@ -1740,6 +1751,7 @@ function exportFile() {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 async function eraseAll() {
+  fromOther();   // as in useCode
   const old = store.code;
   store = { ...blank(), code: newCode() };
   tree = []; localStorage.removeItem(TREE);
@@ -1762,6 +1774,7 @@ function useCode(text) {
   const code = (/([a-z2-9]{32})\s*$/.exec(text.trim()) || [])[1];
   if (!code || !okCode(code)) return false;
   if (code !== store.code) {
+    fromOther();   // what another tab saved a moment ago is taken in first: found at the save below, it would undo the join
     store.code = code;
     for (const kind of ["cards", "days", "hints"]) for (const k of Object.keys(store[kind])) store.dirty[`${kind}/${k}`] = 1;   // what this device has goes up too
     // Nothing goes up until what is there has come down and been merged: sent blind, this device's older record
@@ -1812,7 +1825,11 @@ function forget(code) {
   const keep = () => { try { if (list.length) localStorage.setItem(GONE, JSON.stringify(list)); else localStorage.removeItem(GONE); } catch {} };
   keep();
   if (!DB) return;
-  for (const c of [...list]) fetch(`${DB}/v1/${c}.json`, { method: "DELETE" }).then((r) => { if (r.ok) { list = list.filter((x) => x !== c); keep(); } }, () => {});
+  for (const c of [...list]) fetch(`${DB}/v1/${c}.json`, { method: "DELETE" }).then((r) => {
+    if (!r.ok) return;
+    try { list = JSON.parse(localStorage.getItem(GONE)) || []; } catch { list = []; }   // as it is now: another erase may have added to it
+    list = list.filter((x) => x !== c); keep();
+  }, () => {});
 }
 function paintSync() { for (const line of document.querySelectorAll(".syncline")) line.textContent = syncText(); }
 // Hints go on their own: the database refuses a whole batch if it refuses any of it, and a hint must never hold
@@ -1837,7 +1854,8 @@ async function send(paths, leaving) {
 let pushTimer;
 function pushSoon() {
   clearTimeout(pushTimer);
-  pushTimer = setTimeout(() => store.unmerged ? sync() : push().then(() => { sync$.at = Date.now(); sync$.failed = false; }, () => { sync$.failed = true; }).then(paintSync), 1500);
+  // After a sync that failed, a sync and not a bare push: what is there is fetched and merged before anything goes up.
+  pushTimer = setTimeout(() => store.unmerged || sync$.failed ? sync() : push().then(() => { sync$.at = Date.now(); sync$.failed = false; }, () => { sync$.failed = true; }).then(paintSync), 1500);
 }
 
 // ---- Start ----

@@ -30,17 +30,18 @@ const NAME = { CG: "Republic of the Congo", TR: "Turkey", FM: "Micronesia" };
 const CAPITAL = { SZ: "Mbabane", LK: "Sri Jayawardenepura Kotte", MN: "Ulaanbaatar", US: "Washington, D.C.", AG: "St. John's" };
 // Spellings accepted on top of the dataset's own. Lower case, plain letters.
 const ALIASES = {
-  US: ["usa", "us", "america", "united states of america", "the states"], GB: ["uk", "great britain", "britain"],
+  US: ["usa", "us", "u s a", "america", "united states of america", "the states"], GB: ["uk", "great britain", "britain"],
   AE: ["uae", "emirates", "arab emirates"], TR: ["turkey", "turkiye"], CZ: ["czech republic", "czech"], CV: ["cabo verde"],
   VA: ["vatican", "holy see"], CI: ["cote d ivoire", "cote divoire"],
   CD: ["drc", "dr congo", "democratic republic of congo", "congo kinshasa", "dem rep congo"],
-  CG: ["congo brazzaville", "republic of congo", "congo republic"],
+  CG: ["congo brazzaville", "republic of congo", "congo republic", "r congo", "rep congo", "rep of congo"],   // "r congo" is one letter from "dr congo", and was marked as that
+  ZA: ["s africa"], SS: ["s sudan"], NZ: ["nz"],
   KR: ["south korea", "republic of korea", "s korea"], KP: ["north korea", "dprk", "n korea"], MK: ["macedonia"], SZ: ["swaziland"],
-  MM: ["burma"], TL: ["east timor", "timor"], FM: ["federated states of micronesia"], ST: ["sao tome"],
+  MM: ["burma"], TL: ["east timor", "timor", "e timor"], FM: ["federated states of micronesia"], ST: ["sao tome"],
   KN: ["saint kitts", "st kitts"], VC: ["saint vincent", "st vincent"], AG: ["antigua"], TT: ["trinidad"],
   BA: ["bosnia"], PG: ["png"], CF: ["car"], RU: ["russian federation"], NL: ["holland"], SA: ["saudi"],
   SB: ["solomons"], VN: ["viet nam"], KG: ["kirghizia", "kyrgyz republic", "kyrgyz"], PS: ["state of palestine"],
-  BN: ["brunei darussalam"], DO: ["dominican"], CH: ["swiss"], BF: ["burkina"], MH: ["marshall is"], GM: ["the gambia"], BS: ["the bahamas"], MV: ["maldive islands"], WS: ["western samoa"],
+  BN: ["brunei darussalam"], DO: ["dominican", "dominican rep"], CH: ["swiss"], BF: ["burkina"], MH: ["marshall is"], GM: ["the gambia"], BS: ["the bahamas"], MV: ["maldive islands"], WS: ["western samoa"],
 };
 // Spellings in the dataset that are wrong for English: "island" is Iceland in Icelandic, and one slip from Ireland.
 const NOT = { IS: ["island"] };

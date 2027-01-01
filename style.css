@@ -165,7 +165,7 @@ button.infocard:has(.map.live:active) { transform: none; }   /* a finger on the 
 .whybox { flex: 1 0 auto; display: grid; align-items: center; padding: 12px 16px; }
 /* Everything on the card starts at the same left edge, 16 in: the facts, the explanation, the look-alikes. */
 .back .alikebox { flex: none; padding: 12px 16px; border-top: 1px solid var(--line); }
-.back .alikebox:only-child { flex: 1; border: 0; display: flex; flex-direction: column; }
+.back .alikebox:only-child { flex: 1; border: 0; padding: 8px 16px; display: flex; flex-direction: column; }
 .back .alikebox:only-child .alike { flex: 1; align-content: center; }
 .back .eyebrow { display: block; margin-bottom: 8px; font-size: 0.75rem; line-height: 1.25; text-align: start; }
 .back .alike { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0; }

@@ -7,7 +7,7 @@ importScripts("sw-assets.js");
 const CACHE = "flags-" + self.VERSION;
 // The version this file was published with (the build writes it here as well). GitHub's servers keep this file and the
 // list apart, each for up to ten minutes, so just after a release one can come new and the other old.
-const BUILT = "74c9e36b9ac5";
+const BUILT = "63bf146a1b8a";
 
 // A file's fingerprint, as tools/build.mjs works it out: with Windows line ends counted as plain ones, since git
 // changes them on the way.
@@ -26,6 +26,10 @@ self.addEventListener("install", (e) => {
     // Nothing is deleted here, whatever goes wrong: the copy under this version's name can be the very one the app is
     // running from. Files are only added to it, each checked first, so what an update that didn't finish has left is
     // made use of too (this version's own copy is looked in like the older ones). "activate" throws the old ones away.
+    // The one thing thrown away: what earlier updates that never finished have left. They are every copy after the
+    // first (the one in use is the oldest: "activate" leaves only it), bar this version's own. Left to pile up, a
+    // run of failed releases filled a nearly full phone and the next good one couldn't be saved.
+    for (const k of (await caches.keys()).filter((k) => k.startsWith("flags-")).slice(1)) if (k !== CACHE) await caches.delete(k);
     const cache = await caches.open(CACHE), old = [];
     for (const k of await caches.keys()) if (k.startsWith("flags-")) old.push(await caches.open(k));
     const done = await Promise.allSettled(self.ASSETS.map(async ([url, want]) => {
