@@ -91,15 +91,16 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
   2027: "make island outlines accurate", then "do all"). Natural Earth's 1:50m set had Malta and Barbados as six
   points, the Maldives as two atolls and no Tuvalu, so every country up to ten degrees across takes its coast and
   borders from the 1:10m set: the island countries whole, and for a country with neighbours the border line itself
-  is swapped, so both sides follow it and still meet (the build says which it couldn't do: Belgium, Malaysia,
-  Azerbaijan and the Emirates, whose borders are cut up differently in the two sets). That set keeps points on a
+  is swapped, so both sides follow it and still meet (where the two sets cut a border up differently, as with the Scheldt on Belgium's, the bay between Brunei's
+  halves on Malaysia's, or an enclave only one of them has, the build pairs them off all the same, and says so if it
+  ever can't). That set keeps points on a
   grid of a few hundred metres, which leaves the Vatican as two points and Nauru as nine, so eight of the smallest
   (the Vatican, Monaco, San Marino, Nauru, Tuvalu, the Marshall Islands, Kiribati, the Maldives) have finer
   outlines still, from geoBoundaries and OpenStreetMap: `node tools/outlines.mjs` fetches them into
   `raw/outlines/`. How closely a line is followed goes by the size of the piece and of its country, so nothing is
   finer than the page can show. The lens of a country in one or two pieces closes right in on it (the Vatican used
   to be two dots wide in its own lens); one in many pieces shows at least half a degree, for the islands round the
-  main one. Where thinning makes two lines cross that didn't (a coarse shore cutting over a finer inlet next door), the build thins the coarser one again more finely, and says how many. A speck far from the rest of its country doesn't count for how much its map shows. A country's shape is made ready to paint only when it first comes into view. There are
+  main one. Where thinning makes two lines cross that didn't (a coarse shore cutting over a finer inlet next door), the build thins the coarser one again more finely, just there, and says how many. A speck far from the rest of its country doesn't count for how much its map shows. A country's shape is made ready to paint only when it first comes into view. There are
   no rings: a country too small to see has a dot at its place and a round lens in the corner with it
   magnified. The borders are the UN-recognised ones: the build moves Northern Cyprus into Cyprus, Somaliland into
   Somalia and Crimea into Ukraine (the source follows who holds the ground); Morocco still includes most of

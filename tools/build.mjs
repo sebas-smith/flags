@@ -136,8 +136,9 @@ const pieces = (polys) => {
   const wides = polys.map((p) => width([p[0]], [0])), widest = Math.max(...wides), shown = polys.length > 2 ? LENS / 2.4 : 0;   // a lens of LENS shows everything as it would a piece this wide
   return polys.map((p, n) => { const wide = Math.max(wides[n], widest / PART, shown); return wides[n] < widest && wides[n] < Math.min(TOL, wide * FINE) * 1.5 ? [] : p.map((r) => uncrossed([{ pts: r, tol: Math.min(TOL, wide * FINE) }]).out[0]).filter(sound); }).filter((p) => p.length);
 };
-const thin = (pts, tol) => {
-  if (pts.length < 8) return pts;
+const thin = (pts, tol) => thinned(pts, tol).map((i) => pts[i]);
+const thinned = (pts, tol) => {   // which points are kept
+  if (pts.length < 8) return pts.map((_, i) => i);
   const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
   const closed = pts[0][0] === pts[pts.length - 1][0] && pts[0][1] === pts[pts.length - 1][1];
   const stack = closed ? [[0, pts.length >> 1], [pts.length >> 1, pts.length - 1]] : [[0, pts.length - 1]];
@@ -151,7 +152,7 @@ const thin = (pts, tol) => {
     }
     if (far > 0) { keep[far] = 1; stack.push([a, far], [far, b]); }
   }
-  return pts.filter((_, i) => keep[i]);
+  return [...keep.keys()].filter((i) => keep[i]);
 };
 // A file's arcs as points, and how wide a ring of them is in degrees (east-west counted on from point to point,
 // so a ring across the date line isn't taken for one that goes round the world).
@@ -174,9 +175,10 @@ const fine = (pts, wide, tol = Math.min(TOL, wide * FINE)) => {
 // Thinning can make lines cross that didn't: a coarse shore cuts straight over an inlet, and the finer shore of
 // the country next door, or its own other bank, is in the way (Saudi Arabia's over Qatar's; the mouths of the Ems
 // and the Senegal). So: where two thinned lines cross, or one crosses itself, the coarser is thinned again at half
-// the tolerance, until nothing crosses or it has been halved HALVINGS times. `lines` is [{ pts, tol }], and the
-// thinned lines come back in the same order; what still crosses (it did before thinning) is counted.
-const HALVINGS = 7;
+// the tolerance between the two points where it crosses, and only there (doing the whole line made the file a
+// third bigger), for up to ROUNDS rounds. `lines` is [{ pts, tol }], and the thinned lines come back in the same
+// order; what still crosses (it did before thinning) is counted.
+const ROUNDS = 12;
 const side = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
 const crossings = (out) => {   // pairs [line, line] whose segments cross, found through a grid so that only near ones are tried
   const G = 0.5, grid = new Map(), found = new Map();
@@ -186,19 +188,38 @@ const crossings = (out) => {   // pairs [line, line] whose segments cross, found
     const [m, i] = cell[p], [n, j] = cell[q];
     if (m === n && Math.abs(i - j) < 2) continue;
     const a = out[m][i - 1], b = out[m][i], c = out[n][j - 1], d = out[n][j];
-    if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) found.set(m + " " + n, [m, n]);
+    if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) found.set(m + " " + i + " " + n + " " + j, [m, i, n, j]);
   }
   return [...found.values()];
 };
 const uncrossed = (lines) => {
-  const tols = lines.map((l) => l.tol), out = lines.map((l) => fine(l.pts, 0, l.tol));
-  let bad = crossings(out), redone = 0;
-  for (let round = 0; bad.length && round < HALVINGS; round++) {
-    const again = new Set(bad.map(([m, n]) => (tols[m] >= tols[n] ? m : n)));
-    for (const n of again) { tols[n] /= 2; out[n] = fine(lines[n].pts, 0, tols[n]); }
-    redone += again.size; bad = crossings(out);
+  const placesOf = (tol) => (tol >= 0.02 ? 2 : tol >= 0.002 ? 3 : 4);
+  // For each line: the points kept, and for each of those the tolerance of the stretch that starts at it.
+  const kept = lines.map((l) => thinned(l.pts, l.tol)), tols = lines.map((l, n) => new Map(kept[n].map((i) => [i, l.tol])));
+  const draw = (n) => kept[n].map((i, at) => { const [x, y] = lines[n].pts[i], to = at && at < kept[n].length - 1 ? placesOf(Math.min(tols[n].get(i), tols[n].get(kept[n][at - 1]))) : 4; return [+x.toFixed(to), +y.toFixed(to)]; });
+  const out = lines.map((_, n) => draw(n)), redone = new Set();
+  let bad = crossings(out);
+  for (let round = 0; bad.length && round < ROUNDS; round++) {
+    const again = new Map();   // line -> the starts of the stretches to thin again
+    const can = (n, j) => kept[n][j] - kept[n][j - 1] > 1, tol = (n, j) => tols[n].get(kept[n][j - 1]);
+    const mark = (n, j) => { if (!again.has(n)) again.set(n, new Set()); again.get(n).add(kept[n][j - 1]); };
+    for (const [m, i, n, j] of bad) {
+      const first = can(m, i) && (!can(n, j) || tol(m, i) >= tol(n, j)), second = can(n, j) && (!can(m, i) || tol(n, j) >= tol(m, i));
+      if (first) mark(m, i); if (second) mark(n, j);
+    }
+    if (!again.size) break;
+    for (const [n, starts] of again) {
+      for (const a of starts) {
+        const at = kept[n].indexOf(a), b = kept[n][at + 1], half = tols[n].get(a) / 2;
+        const more = thinned(lines[n].pts.slice(a, b + 1), half).map((i) => i + a);
+        kept[n].splice(at, 2, ...more);
+        for (const i of more.slice(0, -1)) tols[n].set(i, half);
+      }
+      out[n] = draw(n); redone.add(n);
+    }
+    bad = crossings(out);
   }
-  return { out, redone, left: bad.length };
+  return { out, redone: redone.size, left: bad.length };
 };
 // A ring worth drawing: it closes, and has three corners or more (the 1:10m file has a few that are a line).
 const closes = (r) => r.length > 1 && r[0][0] === r[r.length - 1][0] && r[0][1] === r[r.length - 1][1];
@@ -241,13 +262,38 @@ const SMALL = 10;
     const polys = bordered(own50, polysOf(g)), polys10 = bordered(own10, polysOf(g10));
     if (!polys.length || Math.max(...polysOf(g).map((p) => width(full, p[0]))) > SMALL) continue;
     const plan = [];
-    let why = polys.length !== polys10.length ? "a different number of pieces with borders" : "";
+    // The detailed file can have more pieces with borders (an enclave the coarse one leaves out): each coarse piece
+    // takes the nearest, and no two the same.
+    let why = code === "cy" ? "done on its own, below" : polys.length > polys10.length ? "fewer pieces with borders in the detailed file" : "";
+    const taken = new Set();
     for (const p of why ? [] : polys) {
       const at = middle(points(full, p[0])), theirs = polys10.map((q) => q[0]).sort((a, b) => { const d = (r) => { const m = middle(points(full10, r)); return Math.hypot(m[0] - at[0], m[1] - at[1]); }; return d(a) - d(b); })[0];
-      if (points(full10, theirs).length <= points(full, p[0]).length) { why = "no more detail there"; break; }   // the Vatican is two points in it
+      if (taken.has(theirs)) { why = "two of its pieces are nearest the same detailed one"; break; }
+      taken.add(theirs);
+      if (points(full10, theirs).length <= points(full, p[0]).length) { if (polys.length === 1) { why = "no more detail there"; break; } continue; }   // the Vatican is two points in it; a piece of several is just left
       if (area(points(full, p[0])) * area(points(full10, theirs)) < 0) { why = "drawn the other way round"; break; }
-      const a = stretches(own50, name, p[0]), b = stretches(own10, name, theirs);
-      const turns = a.map((_, r) => r).filter((r) => a.length === b.length && a.every((s, j) => s.key === b[(j + r) % b.length].key));
+      let a = stretches(own50, name, p[0]), b = stretches(own10, name, theirs);
+      const turnsOf = () => a.map((_, r) => r).filter((r) => a.length === b.length && a.every((s, j) => s.key === b[(j + r) % b.length].key));
+      // The detailed file has neighbours the coarse one leaves out (Gibraltar on Spain's shore, Ceuta and Melilla
+      // on Morocco's): that border is taken as part of the stretch it interrupts.
+      for (let j = 0; b.length > 2 && j < b.length; j++) {
+        const before = b[(j + b.length - 1) % b.length], after = b[(j + 1) % b.length];
+        if (a.some((s) => s.key === b[j].key) || before.key !== after.key || before === after) continue;
+        before.arcs.push(...b[j].arcs, ...after.arcs);
+        b = b.filter((s) => s !== b[j] && s !== after); j = -1;
+      }
+      if (turnsOf().length !== 1 && !(a.length === 1 && b.length === 1)) {
+        // One border in the coarse file can be two in the detailed one with a little water between (the Scheldt
+        // on Belgium's with the Netherlands, the bay between Brunei's halves on Malaysia's). That water is left
+        // out here and the coarse border taken line by line; the gap it leaves is filled in settle().
+        const b2 = b.filter((s, j) => !(b.length > 2 && !s.key && b[(j + b.length - 1) % b.length].key && b[(j + b.length - 1) % b.length].key === b[(j + 1) % b.length].key));
+        const count = (list, key) => list.filter((s) => s.key === key).length;
+        const a2 = a.flatMap((s) => (s.arcs.length > 1 && count(b2, s.key) === count(a, s.key) - 1 + s.arcs.length ? s.arcs.map((i) => ({ key: s.key, arcs: [i] })) : [s]));
+        if (b2.length < b.length) { const keep = [a, b]; a = a2; b = b2; if (turnsOf().length !== 1) [a, b] = keep; }
+      }
+      // Borders that come round twice in the same order (Indonesia's two with Timor-Leste): the turn that puts the corners nearest.
+      const far = (r) => a.reduce((n, s, j) => { const p = points(full, s.arcs)[0], q = points(full10, b[(j + r) % b.length].arcs)[0]; return n + Math.hypot(p[0] - q[0], p[1] - q[1]); }, 0);
+      const turns = turnsOf().sort((r, t) => far(r) - far(t)).slice(0, 1);
       if (turns.length !== 1 && !(a.length === 1 && b.length === 1)) { why = `its borders don't pair off (${a.map((s) => s.key || "sea").join(", ")} / ${b.map((s) => s.key || "sea").join(", ")})`; break; }
       a.forEach((s, j) => plan.push({ s, to: points(full10, b[(j + turns[0]) % b.length].arcs), corner: a.length > 1 }));
     }
@@ -315,9 +361,9 @@ for (const g of topo.objects.countries.geometries) {
   const wides = polysOf(g).map((p) => width(full, p[0])), widest = Math.max(...wides);
   polysOf(g).forEach((p, at) => { const wide = Math.max(wides[at], widest / PART); for (const r of p) for (const i of r) { const k = i < 0 ? ~i : i; least.set(k, Math.min(least.get(k) ?? Infinity, wide)); } });
 }
-const thinned = uncrossed(full.map((pts, i) => ({ pts, tol: Math.min(TOL, (least.get(i) ?? Infinity) * FINE) })));
-const arcs = thinned.out;
-console.log(`map: ${thinned.redone} lines thinned again, more finely, because they crossed another or themselves; ${thinned.left} crossings left`);
+const redrawn = uncrossed(full.map((pts, i) => ({ pts, tol: Math.min(TOL, (least.get(i) ?? Infinity) * FINE) })));
+const arcs = redrawn.out;
+console.log(`map: ${redrawn.redone} lines thinned again where they crossed another or themselves; ${redrawn.left} crossings left`);
 const shared = new Map();
 for (const g of topo.objects.countries.geometries) for (const p of polysOf(g)) for (const r of p) for (const i of r) { const k = i < 0 ? ~i : i; shared.set(k, (shared.get(k) || 0) + 1); }
 const ownersCount = (i) => shared.get(i < 0 ? ~i : i) || 0;
