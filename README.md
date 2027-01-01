@@ -114,7 +114,9 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
   or far-south country's map doesn't jump. The borders are the UN-recognised ones: the build moves Northern Cyprus into Cyprus, Somaliland into
   Somalia and Crimea into Ukraine (the source follows who holds the ground); Morocco still includes most of
   Western Sahara. On the answer screen two fingers zoom the map and one drags it anywhere in the world, round and round east
-  or west as on Google Maps (Seb, 1 Jan 2027; it used to stop at the date line), and a
+  or west as on Google Maps (Seb, 1 Jan 2027; it used to stop at the date line), and a country's own map is Mercator's, as Google's
+  is, scaled so that nothing changes at the country itself (the region maps of the Map page stay flat: their
+  flags were placed by hand on that map), and a
   flick carries on and slows to a stop (wheel and drag with a mouse); a
   plain tap still turns the card, and nothing is added to the screen for it. It is painted on a canvas,
   afresh on every frame of a gesture, and only the countries in view at a detail to suit the zoom; two SVG

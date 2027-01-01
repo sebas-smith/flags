@@ -652,6 +652,15 @@ function miniMap(c, live, region) {
   const [lon0, lat0, , lens] = c.mv, k = Math.cos((lat0 * Math.PI) / 180), ASPECT = 2.2;
   const NORTH = 85, SOUTH = -60, HALF = 180 * k;   // the edges of the world that is drawn (no Antarctica), and half its width in drawn units
   // Drawn units: x is degrees east of the country's centre, squeezed by k; y is degrees south of it.
+  // A country's own map is Mercator's, as Google Maps is (Seb, 1 Jan 2027: "just go mercator"): the further from
+  // the equator, the more it is stretched north to south, by as much as it is east to west, so every place has its
+  // true shape, and Greenland is enormous. It is scaled so that at the country itself a unit is still a degree
+  // of latitude, which is what the heights in the data are in. The region maps stay flat: their flags were
+  // placed by hand on that map (tools/atlas/), and on another one the lines would miss their countries.
+  const M = (lat) => (Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) * 180) / Math.PI, M0 = M(lat0);
+  const Y = region ? (lat) => lat0 - lat : (lat) => (M0 - M(lat)) * k;
+  // It starts no wider than once round the world: Russia's and Canada's maps would otherwise open on three of them.
+  if (!region) h = Math.min(h, (2 * HALF) / ASPECT);
   // The country's own pieces, and how big the biggest is in drawn units (east-west counted on from point to
   // point, for a piece across the date line): what decides whether it can be seen.
   const own = world.shapes[c.c] || [], SEEN = 10;
@@ -661,7 +670,7 @@ function miniMap(c, live, region) {
     for (const [r] of own) {
       let x = 0, x0 = 0, x1 = 0, y0 = r[1], y1 = r[1];
       for (let i = 2; i < r.length; i += 2) { x += r[i] - r[i - 2] - Math.round((r[i] - r[i - 2]) / 360) * 360; if (x < x0) x0 = x; if (x > x1) x1 = x; if (r[i + 1] < y0) y0 = r[i + 1]; if (r[i + 1] > y1) y1 = r[i + 1]; }
-      ownSize = Math.max(ownSize, (x1 - x0) * k, y1 - y0);
+      ownSize = Math.max(ownSize, (x1 - x0) * k, Y(y0) - Y(y1));
     }
   }
   // Each country's outline as a shape ready to paint, with the box it fills, made once for each grain.
@@ -677,7 +686,7 @@ function miniMap(c, live, region) {
         let x = r[0] + Math.round((lon0 - r[0]) / 360) * 360;
         for (let i = 0; i < r.length; i += 2) {
           if (i) x += r[i] - r[i - 2] - Math.round((r[i] - r[i - 2]) / 360) * 360;
-          to((x - lon0) * k, lat0 - r[i + 1], !i);
+          to((x - lon0) * k, Y(r[i + 1]), !i);
         }
         shut?.();
       }
@@ -757,7 +766,7 @@ function miniMap(c, live, region) {
   box.append(canvas);
   let glass = null, glassCanvas = null, glassView = null;
   if (lens) {
-    glassView = { x: (lens[0] - lon0) * k, y: lat0 - lens[1], h: lens[2] };
+    glassView = { x: (lens[0] - lon0) * k, y: Y(lens[1]), h: lens[2] };
     glass = el("span", "lens"); glassCanvas = document.createElement("canvas");
     glass.append(glassCanvas); box.append(glass);
   }
@@ -775,13 +784,13 @@ function miniMap(c, live, region) {
   box.classList.add("live");
   const near = () => (region ? h / 14 : lens ? Math.min(h / 8, lens[2] * 1.5) : h / 8);   // the closest zoom in
   const clamp = () => {   // the window stays on the world north and south; east and west it goes round
-    const far = Math.max(h, NORTH - SOUTH);   // the furthest zoom out: the whole world's height
+    const far = Math.max(h, Y(SOUTH) - Y(NORTH));   // the furthest zoom out: the whole world's height
     view.h = Math.min(far, Math.max(near(), view.h));
     view.x = ((((view.x + HALF) % (2 * HALF)) + 2 * HALF) % (2 * HALF)) - HALF;   // the same place, counted from the nearest copy
     // North and south it stops at the world's edge, or at the edge of where it started if that was past it: a
     // country far north or south starts in the middle of its map with some of the window off the world, and
     // holding it to the world made the first touch a jump (Seb, 1 Jan 2027).
-    const top = Math.min(lat0 - NORTH, home.y - home.h / 2) + view.h / 2, bottom = Math.max(lat0 - SOUTH, home.y + home.h / 2) - view.h / 2;
+    const top = Math.min(Y(NORTH), home.y - home.h / 2) + view.h / 2, bottom = Math.max(Y(SOUTH), home.y + home.h / 2) - view.h / 2;
     view.y = top > bottom ? (top + bottom) / 2 : Math.min(bottom, Math.max(top, view.y));
   };
   const apply = () => {
