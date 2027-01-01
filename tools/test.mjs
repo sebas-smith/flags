@@ -3,6 +3,8 @@ import fs from "node:fs";
 import assert from "node:assert/strict";
 import * as core from "../core.js";
 
+process.env.TZ = "Europe/London";   // the days the clocks change are checked below, wherever this runs
+
 // ---- Typed answers ----
 const J = (typed, code) => core.judge(typed, code);
 const right = [
@@ -14,6 +16,7 @@ const right = [
   ["Kyrgyzstan", "kg"], ["Kyrgystan", "kg"], ["Kazakstan", "kz"], ["Phillipines", "ph"], ["Vatican", "va"], ["Holland", "nl"], ["East Timor", "tl"],
   ["Cabo Verde", "cv"], ["Macedonia", "mk"], ["Palestine", "ps"], ["Taiwan", "tw"], ["Kosovo", "xk"], ["Guinea-Bissau", "gw"], ["Guinea Bissau", "gw"],
   ["Sao Tome and Principe", "st"], ["Micronesia", "fm"], ["Papua New Guinea", "pg"], ["Equatorial Guinea", "gq"], ["Dominican Republic", "do"],
+  ["U.S.", "us"], ["U.S.A.", "us"], ["u.s.a", "us"], ["U. S. A.", "us"], ["U.K.", "gb"], ["U.A.E.", "ae"], ["D.R.C.", "cd"], ["D.R. Congo", "cd"], ["S. Korea", "kr"],
 ];
 for (const [typed, code] of right) assert.equal(J(typed, code).ok, true, `"${typed}" should be right for ${code}: ${JSON.stringify(J(typed, code))}`);
 
@@ -38,6 +41,7 @@ assert.equal(J("Irland", "ie").ok, true); assert.equal(J("Czech", "cz").ok, true
 const seen = new Map();
 for (const c of core.countries) {
   assert.equal(J(c.n, c.c).ok, true, `${c.n} should be right for itself`);
+  for (const o of core.countries) if (o !== c) for (const a of [o.n, ...o.a]) assert.ok(!J(a, c.c).ok, `"${a}" should be wrong for ${c.c}`);
   for (const a of c.a) { assert.ok(!seen.has(a), `"${a}" is both ${seen.get(a)} and ${c.c}`); seen.set(a, c.c); }
 }
 
@@ -65,9 +69,15 @@ assert.equal(store.days[core.dayKey(now)].n, 20); assert.equal(store.days[core.d
 // Day 2: yesterday's ten are due, with ten more new ones; the reverse cards still wait (their flags were seen today).
 now += DAY;
 q = core.today(store, now);
-assert.equal(q.reviews.length, 10); assert.equal(q.fresh.length, 10); assert.equal(q.reverse.length, 10);
+assert.equal(q.reviews.length, 10); assert.equal(q.fresh.length, 10); assert.equal(q.reverse.length, 0);
 let asked = [];
-for (let id; (id = core.pick(store, now, false, asked.at(-1))); ) { asked.push(id); core.answer(store, id, true, now); now += 10e3; if (asked.length > 60) break; }
+const count = q.left;
+for (let id; (id = core.pick(store, now, false, asked.at(-1))); ) {
+  asked.push(id); core.answer(store, id, true, now); now += 10e3;
+  assert.equal(core.today(store, now).left, count - asked.length, "each answer takes one off what is left");
+  if (asked.length > 60) break;
+}
+assert.equal(asked.length, count, "as many questions as Today said");
 // Whichever of a country's two cards came first today, the other did not follow.
 for (const id of asked) assert.ok(!asked.includes(core.sibling(id)), `${id} and its sibling both came up on one day`);
 assert.equal(asked.filter((id) => id[0] === "f" && asked.indexOf(id) >= 10).length, 10, "ten new flags");
@@ -103,6 +113,47 @@ assert.deepEqual(store.cards[some], before, "undo puts the card back");
   assert.equal(core.pick(s, t, false, "f_fr", new Set(["nl", "lu", "ru"])).slice(0, 2), "f_", "with nothing else due it still gives a card");
   const fresh = core.emptyStore(), first = core.countries[0].c, second = core.countries[1].c;
   assert.equal(core.pick(fresh, t, false, null, new Set([first])), "f_" + second, "a new flag that was just named waits a turn");
+}
+
+// A country with both its cards waiting is counted once, and asked once: the one that has waited longer, or the one
+// being learnt. The other comes another day.
+{
+  const t = new Date(2026, 11, 21, 9, 0).getTime(), end = core.dayEnd(t);
+  const card = (s, d) => ({ s, d, st: 5, df: 5, r: 3, l: 0, ls: 0, sd: 5, lr: t - 5 * DAY, f: t - 20 * DAY, t: t - 5 * DAY });
+  for (const [f, n, first] of [[card(2, t - DAY), card(2, t - 2 * DAY), "n_fr"], [card(2, t - DAY), card(2, t - DAY), "f_fr"], [card(3, t - DAY), card(2, t - 2 * DAY), "f_fr"], [card(2, end + DAY), card(2, t), "n_fr"]]) {
+    const s = core.emptyStore(); s.cards = { f_fr: f, n_fr: n };
+    const q = core.today(s, t);
+    assert.equal(q.left - q.fresh.length, 1); assert.equal([...q.learning, ...q.reviews][0], first);
+    core.answer(s, first, true, t);
+    assert.equal(core.today(s, t + MIN).left, q.fresh.length, "the other one is held back");
+    if (first === "n_fr" && f.d < end) assert.equal(core.daysToReview(s, t + MIN), 1, "until tomorrow");
+  }
+  const s = core.emptyStore();
+  assert.equal(core.daysToReview(s, t), null);
+  s.cards = { f_fr: card(2, t + 3 * DAY), f_de: card(2, t + 9 * DAY) };
+  assert.equal(core.daysToReview(s, t), 3);
+  assert.equal(core.daysToReview(s, t + 17 * 3600e3), 3, "at two in the morning it is still the evening before");
+}
+// Asking for more flags gives that many, however many were met today.
+{
+  const t = new Date(2026, 11, 21, 9, 0).getTime(), k = core.dayKey(t);
+  for (const [met, x, pace] of [[10, 0, 10], [20, 0, 10], [15, 5, 10], [15, 5, 5]]) {
+    const s = core.emptyStore(); s.meta.newPerDay = pace;
+    for (const c of core.countries.slice(0, met)) core.answer(s, "f_" + c.c, true, t);
+    s.days[k].x = x;
+    assert.equal(core.today(s, t).fresh.length, 0);
+    s.days[k].x = core.moreToday(s, t, 5);
+    assert.equal(core.today(s, t).fresh.length, 5, `${met} met, ${x} extra, ${pace} a day`);
+  }
+  assert.equal(core.moreToday(core.emptyStore(), t, 5), 5);
+}
+// A streak goes by the date, over the days the clocks change too (28 March and 31 October 2027 in London).
+for (const [month, day] of [[2, 30], [10, 2]]) {
+  const s = core.emptyStore();
+  for (let i = 0; i < 11; i++) s.days[core.dayKey(new Date(2027, month, day - i, 12).getTime())] = { n: 1, t: 1 };
+  for (const [h, m] of [[4, 30], [12, 0], [23, 30], [27, 30]]) assert.equal(core.streak(s, new Date(2027, month, day, h, m).getTime()), 11, `${h}:${m}`);
+  assert.equal(core.streak(s, new Date(2027, month, day + 1, 9).getTime()), 11, "today hasn't started");
+  assert.equal(core.streak(s, new Date(2027, month, day + 2, 9).getTime()), 0);
 }
 
 // ---- Two devices ----
@@ -184,6 +235,39 @@ for (const c of core.countries) {
   core.merge(b, { hints: structuredClone(a.hints) });
   assert.deepEqual(core.savedHints(b, "fr"), core.savedHints(a, "fr"));
   assert.equal(core.merge(core.emptyStore(), { hints: { zz: { x: "a", t: 1 }, fr: { x: 5, t: 1 }, de: { x: "a".repeat(500), t: 1 } } }), 0, "rubbish is ignored");
+}
+// Hints written on two devices are all kept, a deleted one stays deleted, and both devices end up the same.
+{
+  const meet = (a, b) => { for (let i = 0; i < 2; i++) { core.merge(a, { hints: structuredClone(b.hints) }); core.merge(b, { hints: structuredClone(a.hints) }); } };
+  const same = (a, b, hints, used) => {
+    for (const s of [a, b]) { assert.deepEqual(core.savedHints(s, "fr").sort(), [...hints].sort()); assert.equal(core.hint(s, "fr").own ? core.hint(s, "fr").text : "", used); }
+    assert.deepEqual(a.hints, b.hints);
+    assert.equal(core.merge(a, { hints: structuredClone(b.hints) }), 0, "and there is nothing more to take");
+  };
+  const a = core.emptyStore(), b = core.emptyStore();
+  core.setHint(a, "fr", "phone", 10); core.setHint(b, "fr", "laptop", 20);
+  core.merge(b, { hints: structuredClone(a.hints) });
+  assert.ok(b.dirty["hints/fr"], "the joined record is sent");
+  meet(a, b); same(a, b, ["phone", "laptop"], "laptop");
+  // Deleted on one while the other, which hasn't heard, writes another.
+  core.deleteHint(a, "fr", "phone", 30); core.setHint(b, "fr", "third", 40);
+  meet(a, b); same(a, b, ["laptop", "third"], "third");
+  assert.ok(!JSON.stringify(a.hints).includes("phone"), "the words of a deleted hint are not kept");
+  // The one in use is deleted: back to the site's. Written again later, it is back.
+  core.deleteHint(b, "fr", "third", 50); meet(a, b); same(a, b, ["laptop"], "");
+  core.setHint(a, "fr", "third", 60); meet(a, b); same(a, b, ["laptop", "third"], "third");
+  // Deleted on one, chosen again later on the other: kept.
+  core.deleteHint(a, "fr", "laptop", 70); core.setHint(b, "fr", "laptop", 80);
+  meet(a, b); same(a, b, ["laptop", "third"], "laptop");
+  // Records from before there were marks: both kept, and a deletion still counts.
+  const c = core.emptyStore(), d = core.emptyStore();
+  c.hints.fr = { x: "old", t: 10, saved: ["older"], selected: true }; d.hints.fr = { x: "other", t: 20, saved: ["older"], selected: true };
+  meet(c, d); same(c, d, ["old", "older", "other"], "other");
+  core.deleteHint(c, "fr", "older", 30); core.merge(c, { hints: { fr: { x: "other", t: 20, saved: ["older"], selected: true } } });
+  assert.ok(!core.savedHints(c, "fr").includes("older"));
+  // Bringing it back from a backup is a choice too.
+  assert.equal(core.importHints(c, { hints: { fr: { x: "older" } } }, 40), 1);
+  meet(c, d); same(c, d, ["old", "older", "other"], "other");
 }
 // ---- The Map page ----
 // Every country is on one map, and every map, at each of its sizes, is as its flags were placed by hand and has nothing

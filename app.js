@@ -15,10 +15,12 @@ const { countries, groups, byCode, cid, parts } = core;
 const TEST = new URLSearchParams(location.search).has("test");
 const DB = TEST ? "" : REAL_DB;
 const KEY = TEST ? "flags-test" : "flags-v1";
+let known = null;   // what is saved on this device, as this page last read or wrote it
 let store = load();
 function load() {
   try {
-    const s = JSON.parse(localStorage.getItem(KEY));
+    known = localStorage.getItem(KEY);
+    const s = JSON.parse(known);
     if (s && typeof s.cards === "object") return { ...core.emptyStore(), ...s };
   } catch {}
   return blank();
@@ -28,8 +30,33 @@ function blank() {
   if (TEST) s.meta.newPerDay = countries.length;   // test mode: every flag is on offer straight away
   return s;
 }
+// The app can be open twice on one device: two tabs, or the home-screen app and a tab. Each used to read what was
+// saved once, when it opened, and write the whole of its own copy back, so the one that saved last wiped out what
+// the other had done: answers, a join to another device's sync link, even an erase (review, 1 Jan 2027). Now
+// what the other has saved is taken in before this one saves, when it says it has saved (the "storage" event)
+// and when this one comes back to the front. Record by record the newer wins, as between two devices; a different
+// sync code means the other joined or erased, and its copy is taken whole. Returns "code" for that, true if
+// anything was taken.
+function adopt() {
+  let text, s;
+  try { text = localStorage.getItem(KEY); if (text === known || text == null) return false; s = JSON.parse(text); } catch { return false; }
+  known = text;
+  if (!s || typeof s.cards !== "object") return false;
+  if (s.code !== store.code) { store = { ...core.emptyStore(), ...s }; return "code"; }
+  let took = false;
+  const take = (p, set) => { set(); if (s.dirty?.[p]) store.dirty[p] = 1; else delete store.dirty[p]; took = true; };   // still to go to the database if the other hadn't sent it
+  for (const kind of ["cards", "days", "hints"]) for (const [k, r] of Object.entries(s[kind] || {})) {
+    const mine = store[kind][k], p = `${kind}/${k}`;
+    const best = !r ? mine : !mine ? r : kind === "hints" ? core.joinHints(mine, r) : r.t > mine.t ? r : mine;   // hints written in both are both kept
+    if (best !== mine) { take(p, () => { store[kind][k] = best; }); if (best !== r) store.dirty[p] = 1; }
+  }
+  if (s.meta?.t > store.meta.t) take("meta", () => { store.meta = s.meta; });
+  if (!s.unmerged) delete store.unmerged;
+  return took;
+}
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(store)); }
+  adopt();
+  try { const text = JSON.stringify(store); localStorage.setItem(KEY, text); known = text; }
   catch { toast("This device couldn't save your progress. Free some space, or check that the browser allows storage."); }
 }
 
@@ -282,6 +309,9 @@ let session = null;      // while learning: { ahead, last, cur }
 let reloadWhenIdle = false;
 
 function route() {
+  // Back, or a link, leaves whatever was open over the page: a flag's box used to stay there on top of Today.
+  for (const d of document.querySelectorAll("dialog[open]")) d.close();
+  confirmErase = false;   // "Erase everything" isn't left armed for the next visit to Settings
   // A sync link opened in a tab that already has the site only changes the address: take the code from it here.
   const given = /^#sync=([a-z2-9]{32})$/.exec(location.hash);
   if (given) { history.replaceState(null, "", location.pathname + "#today"); useCode(given[1]); }
@@ -304,16 +334,57 @@ function route() {
   render();
   window.scrollTo(0, 0);
 }
+let drawn = null;   // the view that is on the page now
 function render() {
   cancelSpeech?.();
+  clearTimeout(waking);
   dress();
   document.body.classList.toggle("learning", view === "learn");
   document.body.classList.toggle("mapping", view === "map");
-  for (const a of $("nav").children) a.classList.toggle("on", a.hash === "#" + view);
-  const main = $("main");
+  for (const a of $("nav").children) {
+    a.classList.toggle("on", a.hash === "#" + view);
+    if (a.hash === "#" + view) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  }
+  const main = $("main"), held = drawn === view && main.contains(document.activeElement) ? focusKey(document.activeElement) : "";
   main.replaceChildren(...{ today: viewToday, learn: viewLearn, map: viewMap, flags: viewFlags, progress: viewProgress, settings: viewSettings }[view]());
-  if (view === "learn") focusMain();
+  drawn = view;
+  // The card had no size until now, so what it shows is fitted to it here.
+  if (view === "learn") { main.querySelector(".infocard")?.settle?.(); focusMain(); }
+  else if (held) refocus(main, held);
+  wake();
 }
+// Drawing a view again replaces the control that was just used, and the keyboard was left on nothing: the next Tab
+// started from the top of the page. So the new copy of it is found, by its id, its label or its words, and focused.
+// Only where something in the view had the focus, and the ring only shows for someone who is using a keyboard.
+const focusKey = (e) => e.dataset.stay || e.id || e.getAttribute("aria-label") || e.textContent;
+function refocus(main, key) {
+  // Never the button that erases everything: Enter held down on "Erase all progress" would go on to press it.
+  const to = [...main.querySelectorAll("a, button, input, select, summary")].find((e) => focusKey(e) === key && !e.matches(".danger"));
+  to?.focus({ preventScroll: true, focusVisible: byKeys });
+}
+
+// Today and "A short break" say how long until the next flag comes back. They were drawn once and left, so half an
+// hour later the break still said "10 min", and Today stayed on yesterday past 4 in the morning. One timer keeps the
+// words right minute by minute, and draws the view again when a flag falls due or the app's day ends.
+let waking;
+const resting = () => view === "learn" && !session?.cur;   // nothing is due: viewRest is showing
+function wait(due) { const s = el("span", "wait", span(due - Date.now())); s.dataset.until = due; return s; }
+function wake() {
+  clearTimeout(waking);
+  if (view !== "today" && !resting()) return;
+  const now = Date.now(), at = Math.min(core.dayEnd(now), core.today(store, now).later[0]?.[1] ?? Infinity);
+  const words = $("main").querySelectorAll(".wait");
+  waking = setTimeout(() => {
+    if (Date.now() >= at) return render();
+    for (const w of words) w.textContent = span(w.dataset.until - Date.now());   // only the words: drawing the card again would move it
+    wake();
+  }, Math.min(at - now + 50, words.length ? 20e3 : Infinity, 2 ** 31 - 1));
+}
+
+// A box is open over the page, perhaps with a hint half written in it: not the moment to load a new version. If one
+// is waiting, it is loaded when the last box closes (in a session, when that is left: see route).
+const busyTyping = () => !!document.querySelector("dialog[open]");
+for (const d of document.querySelectorAll("dialog")) d.addEventListener("close", () => { if (reloadWhenIdle && view !== "learn" && !busyTyping()) location.reload(); });
 
 // Where the keyboard should be after a card is drawn: in the answer box always (on a phone that is what brings
 // the keyboard up); on the main button only for someone who is using a real keyboard, so that Enter moves on.
@@ -324,6 +395,9 @@ addEventListener("pointerdown", () => { byKeys = false; }, true);
 function focusMain() {
   const t = $("main").querySelector("[data-focus]");
   if (t && (t.tagName === "INPUT" || (byKeys && !matchMedia("(pointer: coarse)").matches))) t.focus({ preventScroll: true });
+  // On a phone on its side the page is longer than the screen, and the answer box could be below it. (Upright, the
+  // session is pinned to the screen and must not be scrolled.)
+  if (t?.tagName === "INPUT" && innerWidth > 599 && t.getBoundingClientRect().bottom > innerHeight) t.scrollIntoView({ block: "end" });
 }
 
 // ---- Today ----
@@ -342,12 +416,11 @@ function viewToday() {
       link("btn primary", sum.started ? "Start" : "Learn the first flags", "#learn"));
   } else if (q.later.length) {
     hero.append(eyebrow(), el("p", "count small", "Nearly done"),
-      el("p", "lede", `${plural(q.later.length, "flag")} you met or missed today ${q.later.length === 1 ? "comes" : "come"} back in ${span(q.later[0][1] - now)}.`),
+      el("p", "lede", `${plural(q.later.length, "flag")} you met or missed today ${q.later.length === 1 ? "comes" : "come"} back in `, wait(q.later[0][1]), "."),
       link("btn primary", "Do them now", "#learn"));
   } else {
-    const next = Math.min(...Object.values(store.cards).map((r) => r.d));
     hero.append(eyebrow(), ...(jolly && tree.length ? [el("div", "treebox", xmasTree())] : []), el("p", "count small", jolly ? "All wrapped up" : "Done for today"),
-      el("p", "lede", (jolly && tree.length ? `${plural(tree.length, "flag")} on the tree: each one you got right today. ` : "") + (sum.started < countries.length || Number.isFinite(next) ? "Next reviews tomorrow." : "")));
+      el("p", "lede", (jolly && tree.length ? `${plural(tree.length, "flag")} on the tree: each one you got right today. ` : "") + comeBack(now, "Next reviews ", "New flags tomorrow, next reviews ") + "."));
     if (sum.started < countries.length) hero.append(button("btn", "Learn 5 more flags", () => { more(5); location.hash = "#learn"; }));
   }
   out.push(hero);
@@ -376,10 +449,18 @@ function viewToday() {
 }
 function link(cls, text, href) { const a = el("a", cls, text); a.href = href; return a; }
 function tile(big, small) { return el("div", "tile", el("b", null, big), el("span", null, small)); }
+// When there is next something to do, after a lead-in: "tomorrow", or "in 3 days" when nothing is due tomorrow
+// (it used to say tomorrow whatever the truth). `fresh` is the lead-in for when only new flags come tomorrow.
+function comeBack(now, lead, fresh) {
+  const t = core.today(store, core.dayEnd(now)), wait = core.daysToReview(store, now);
+  if (t.reviews.length + t.learning.length || wait === null || wait <= 1) return lead + "tomorrow";
+  if (t.left) return fresh ? fresh + `in ${wait} days` : lead + "tomorrow";
+  return lead + `in ${wait} days`;
+}
 // Raise today's allowance of new flags.
 function more(n) {
   const now = Date.now(), k = core.dayKey(now), d = store.days[k] || { n: 0, c: 0, x: 0 };
-  store.days[k] = { ...d, x: (d.x || 0) + n, t: now };
+  store.days[k] = { ...d, x: core.moreToday(store, now, n), t: now };   // n more than have been met today, whatever the allowance was
   store.dirty["days/" + k] = 1;
   save(); pushSoon();
 }
@@ -429,7 +510,7 @@ function viewRest(now) {
   if (q.later.length) {
     const go = button("btn primary", "Do them now", () => { session.ahead = true; render(); });
     go.dataset.focus = "";
-    box.append(strip("", "A short break"), body(stage(el("p", "bignum", span(q.later[0][1] - now))),
+    box.append(strip("", "A short break"), body(stage(el("p", "bignum", wait(q.later[0][1]))),
       el("p", "tell", `${plural(q.later.length, "flag")} from this session ${q.later.length === 1 ? "comes" : "come"} back then. A short gap before seeing them again is what makes them stick.`)),
       foot(pair(link("btn", "Finish for now", "#today"), go)));
   } else {
@@ -439,8 +520,8 @@ function viewRest(now) {
     const done = strip("good", festive() ? "All wrapped up" : "Done for today");
     done.insertAdjacentHTML("afterbegin", TICK);
     box.append(done, body(stage(hung ? xmasTree() : el("p", "bignum", day?.n ? `${day.c} of ${day.n}` : "0")),
-      el("p", "tell", hung ? `${day?.n ? `${day.c} of ${day.n} right today` : "Nothing is due"}, and ${plural(tree.length, "flag")} on the tree. Come back tomorrow for the next ones.`
-        : day?.n ? "right today. Come back tomorrow for the next ones." : "Nothing is due.")), foot(back));
+      el("p", "tell", hung ? `${day?.n ? `${day.c} of ${day.n} right today` : "Nothing is due"}, and ${plural(tree.length, "flag")} on the tree. ${comeBack(Date.now(), "Come back ")} for the next ones.`
+        : day?.n ? `right today. ${comeBack(Date.now(), "Come back ")} for the next ones.` : "Nothing is due.")), foot(back));
   }
   return [box];
 }
@@ -664,7 +745,7 @@ function miniMap(c, live, region) {
     const ctx = canvas.getContext("2d"), s = Math.max(W / (v.h * ASPECT), H / v.h);
     const px = (window.devicePixelRatio || 1) / s;   // one screen pixel, in drawn units
     draw(ctx, sc, { v, s, W, H, px, tone, seenPx, tall: v.h });
-    if (region) region.over(ctx, { v, s, W, H, d: window.devicePixelRatio || 1, tone, build });
+    if (region) region.over(ctx, { v, s, W, H, d: window.devicePixelRatio || 1, tone, build, round: 2 * HALF });
     if (dot) { ctx.fillStyle = tone.mark; ctx.beginPath(); ctx.arc(0, 0, 4.5 * px, 0, 2 * Math.PI); ctx.fill(); }
   };
   const box = el("span", "map");
@@ -768,7 +849,7 @@ function miniMap(c, live, region) {
       }
       ctx.drawImage(sheet.bitmap, at.left, at.top, at.w, at.t);
       ctx.setTransform(s, 0, 0, s, W / 2 - view.x * s, H / 2 - view.y * s);
-      if (region) region.over(ctx, { v: view, s, W, H, d: window.devicePixelRatio || 1, tone, build });
+      if (region) region.over(ctx, { v: view, s, W, H, d: window.devicePixelRatio || 1, tone, build, round: 2 * HALF });
       if (dot) { ctx.fillStyle = tone.mark; ctx.beginPath(); ctx.arc(0, 0, (4.5 * (window.devicePixelRatio || 1)) / s, 0, 2 * Math.PI); ctx.fill(); }
     }
     if (worker && mounted && !gone && !pending && !(at && at.exact && at.roomy)) want();   // mounted: not for a canvas that has yet to be given its size
@@ -894,9 +975,15 @@ function miniMap(c, live, region) {
   // The click that ends a drag or a pinch isn't a tap: don't let it turn the card.
   box.addEventListener("click", (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; return; }
     if (!region?.tap) return;
-    const r = box.getBoundingClientRect(), u = scale(), x = view.x + (e.clientX - r.left - r.width / 2) * u, y = view.y + (e.clientY - r.top - r.height / 2) * u;
+    const r = box.getBoundingClientRect(), u = scale(), y = view.y + (e.clientY - r.top - r.height / 2) * u, ROUND = 2 * HALF;
     const ctx = document.createElement("canvas").getContext("2d");
-    region.tap(x, y, build(0).find((o) => o.code && x >= o.x0 && x <= o.x1 && y >= o.y0 && y <= o.y1 && ctx.isPointInPath(o.path, x, y, "evenodd"))?.code);
+    const under = (x) => build(0).find((o) => o.code && x >= o.x0 && x <= o.x1 && y >= o.y0 && y <= o.y1 && ctx.isPointInPath(o.path, x, y, "evenodd"))?.code;
+    // The outlines are kept for one copy of the world, the one round the map's middle: a tap on another copy is
+    // a tap on the same place there (taps on land past the date line did nothing). A country that lies across
+    // the join is partly a world further along.
+    let x = view.x + (e.clientX - r.left - r.width / 2) * u; x -= Math.round(x / ROUND) * ROUND;
+    const code = under(x) || under(x - ROUND) || under(x + ROUND);
+    region.tap(x, y, code);
   });
   return box;
 }
@@ -968,7 +1055,12 @@ function infoCard(c, state, alike = [], said, map = miniMap(c)) {
     // The keyboard stays on Next, so Enter still moves on.
     focusMain();
   }
-  turn(state.face || 0);
+  const at = state.face || 0;
+  turn(at);
+  // The card is drawn before it is on the page, where nothing has a height and everything seems to fit. Drawn again on
+  // the explanation ("I knew it", Undo), it was cut off on a short screen, so render() has the face fitted again
+  // once it is there. The look-alikes' own side only exists after the explanation has been split.
+  card.settle = () => { if (at >= faces.length) turn(faces.length - 1); turn(at); };
   card.turn = () => turn((state.face || 0) + 1);
   return card;
 }
@@ -1094,11 +1186,8 @@ function editHint(code, done, incoming = "") {
       });
       const remove = button("hintaction", "Delete", () => {
         if (!confirm(`Delete this saved hint for ${c.n}? Any shared copies will remain.\n\n${text}`)) return;
-        const saved = core.savedHints(store, code).filter(s => s !== text);
-        const current = core.hint(store, code);
-        const x = active || !current.own ? "" : current.text;
-        store.hints[code] = { x, selected: !!x, t: Date.now(), saved: saved.filter(s => s !== x) };
-        store.dirty["hints/" + code] = 1; save(); pushSoon(); done();
+        core.deleteHint(store, code, text, Date.now());   // it leaves a mark, so another device's copy of it doesn't bring it back
+        save(); pushSoon(); done();
         row.remove();
         count();
         seen.delete(text);
@@ -1187,6 +1276,7 @@ function feedback(cur, now) {
   const out = el("div", "feedback " + tone);
   // The strip says how it went and when the flag comes round again: one line, not two.
   const verdict = strip(tone, cur.ok ? "Correct" : cur.fresh ? "New flag" : "Incorrect");
+  verdict.setAttribute("role", "status"); verdict.setAttribute("aria-live", "polite");   // read out without the focus going to it
   if (cur.ok) verdict.insertAdjacentHTML("afterbegin", TICK);
   // After the dot: on a miss, what was said instead (its flag is at the bottom, see below); otherwise when the
   // flag comes round again. A miss always comes back in ten minutes, so that isn't worth the space.
@@ -1316,12 +1406,15 @@ function regionMap(region, go, { highlight, hide = () => false } = {}) {
     return { h: (unit / plan.scale) * H, x: -plan.x * unit, y: -plan.y * unit };
   };
   let sharpen = 0;
-  const over = (ctx, { v, s, W, H, d, tone }) => {
+  const over = (ctx, { v, s, W, H, d, tone, round }) => {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    const z = s * unit, X = (x) => (x * unit - v.x) * s + W / 2, Y = (y) => (y * unit - v.y) * s + H / 2;   // z: device pixels for each pixel of the layout
+    // The flags go on every copy of the world in view, as the land does: `by` is how far along the one being drawn is.
+    let by = 0;
+    const copies = [0, round, -round, 2 * round, -2 * round].filter((b) => Math.abs(b - v.x) < W / 2 / s + round);
+    const z = s * unit, X = (x) => (x * unit - v.x + by) * s + W / 2, Y = (y) => (y * unit - v.y) * s + H / 2;   // z: device pixels for each pixel of the layout
     // The lines, each with a dark (or light) edge so it stands out from the borders it crosses.
     ctx.lineCap = ctx.lineJoin = "round";
-    for (const [wide, tint, r] of [[3.4, tone.well, 4], [1.4, tone.ink, 2.8]]) {
+    for (by of copies) for (const [wide, tint, r] of [[3.4, tone.well, 4], [1.4, tone.ink, 2.8]]) {
       ctx.strokeStyle = ctx.fillStyle = tint; ctx.lineWidth = wide * d;
       for (const p of pins) {
         ctx.beginPath(); p.path.forEach(([x, y], i) => (i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)))); ctx.stroke();
@@ -1331,7 +1424,7 @@ function regionMap(region, go, { highlight, hide = () => false } = {}) {
     const px = Math.min(11 * z, 16 * d);
     ctx.font = font(px); ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; ctx.lineJoin = "round";
     let blurred = false;
-    for (const p of pins) {
+    for (by of copies) for (const p of pins) {
       const w = p.w * z, t = p.h * z, x = X(p.x) - w / 2, y = Y(p.y) - t / 2;
       if (x > W || x + w < 0 || y - 60 * d > H || y + t + 60 * d < 0) continue;
       const pic = pictures.get(p.code);
@@ -1348,6 +1441,7 @@ function regionMap(region, go, { highlight, hide = () => false } = {}) {
         ctx.strokeText(line, x + w / 2, ty); ctx.fillText(line, x + w / 2, ty);
       });
     }
+    by = 0;
     // Pictures are only made when the map is still: making one takes longer than a frame.
     clearTimeout(sharpen);
     if (blurred) sharpen = setTimeout(() => {
@@ -1424,9 +1518,11 @@ function viewFlags() {
   saved.id = "saved-flags";
   return [el("div", "tools", find, tabs),
     saved,
-    el("p", "legend", el("span", "dot learning"), "learning", el("span", "dot one"), "flag to name", el("span", "dot both"), "both ways"),
+    el("p", "legend", legendKey("learning", "learning"), legendKey("one", "flag to name"), legendKey("both", "both ways")),
     list];
 }
+// A dot and what it stands for, kept together when the line wraps.
+const legendKey = (kind, text) => el("span", "key", el("span", "dot " + kind), el("span", null, text));
 // The pencil in a flag's detail dialog can also add or remove a saved hint.
 $("hintedit").addEventListener("close", () => $("saved-flags")?.refreshHints());
 function matches(c) { const q = core.norm(browse.find); return !q || core.norm(c.n).includes(q) || c.a.some((a) => a.startsWith(q)); }
@@ -1454,6 +1550,7 @@ function showDetail(code) {
   const c = byCode.get(code), d = $("detail"), now = Date.now();
   const line = (label, r) => el("p", "sched", el("b", null, label), !r ? "not started" : r.s === 2 ? `next review in ${span(Math.max(0, r.d - now))}` : "learning today");
   const close = button("quiet close", "Close", () => d.close());
+  const held = d.open && d.contains(document.activeElement);   // a look-alike was pressed in the box, and is about to go
   const face = flag(c.c, 150, `Flag of ${c.n}`);
   d.replaceChildren(close,
     stage(face, flipper(face, c.c)),
@@ -1463,13 +1560,19 @@ function showDetail(code) {
     c.sim.length ? el("div", "alikebox", el("p", "eyebrow", "Don't confuse with"), alikeRow(c.sim.slice(0, 6), showDetail)) : "",   // "" and not null: replaceChildren would print the word
     el("div", "scheds", line("Flag to name: ", store.cards[cid("f", c.c)]), line("Name to flag: ", store.cards[cid("n", c.c)])));
   if (!d.open) d.showModal();
+  else if (held) close.focus({ preventScroll: true, focusVisible: byKeys });   // where it starts when the box opens
   d.scrollTop = 0;
 }
-// A tap outside the box closes it (the backdrop counts as the dialog itself, and so does its own padding).
-for (const id of ["detail", "hintedit"]) $(id).addEventListener("click", (e) => {
-  const d = e.currentTarget, r = d.getBoundingClientRect();
-  if (e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) d.close();
-});
+// A tap outside the box closes it (the backdrop counts as the dialog itself, and so does its own padding). The press
+// has to have begun out there too: selecting text in the hint box and letting go past its edge is also a click on
+// the backdrop, and it closed the box and lost what had been written.
+for (const id of ["detail", "hintedit"]) {
+  const d = $(id);
+  let began = false;
+  const outside = (e) => { const r = d.getBoundingClientRect(); return e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom); };
+  d.addEventListener("pointerdown", (e) => { began = outside(e); });
+  d.addEventListener("click", (e) => { if (began && outside(e)) d.close(); });
+}
 
 // ---- Progress ----
 function viewProgress() {
@@ -1488,7 +1591,7 @@ function viewProgress() {
     for (const [k] of KINDS) if (sum[dir][k]) { const s = el("span", k, String(sum[dir][k])); s.style.flexGrow = sum[dir][k]; bar.append(s); }
     bars.append(el("p", "barlabel", label), bar);
   }
-  bars.append(el("p", "legend", ...KINDS.flatMap(([k, l]) => [el("span", "dot " + k), l])));
+  bars.append(el("p", "legend", ...KINDS.map(([k, l]) => legendKey(k, l))));
   out.push(bars);
 
   // Reviews coming up, a day at a time.
@@ -1521,6 +1624,7 @@ function viewProgress() {
 
 // ---- Settings ----
 let confirmErase = false;
+const stay = (key, b) => { b.dataset.stay = key; return b; };   // buttons that take each other's place: see focusKey
 function viewSettings() {
   const out = [];
   const pace = el("select");
@@ -1591,9 +1695,9 @@ function viewSettings() {
     el("div", "row", button("btn", "Export progress", exportFile), button("btn", "Import a backup", () => file.click()), file)));
 
   const erase = el("section", "set", el("h2", null, "Start again"));
-  if (!confirmErase) erase.append(el("div", "row", button("btn", "Erase all progress", () => { confirmErase = true; render(); })));
+  if (!confirmErase) erase.append(el("div", "row", stay("erase", button("btn", "Erase all progress", () => { confirmErase = true; render(); }))));
   else erase.append(el("p", "help", "This erases every flag's progress here and in the database, and gives this device a new sync link. Other devices keep their copy until you open the new link on them."),
-    el("div", "row", button("btn danger", "Erase everything", eraseAll), button("btn", "Keep my progress", () => { confirmErase = false; render(); })));
+    el("div", "row", stay("erase", button("btn danger", "Erase everything", eraseAll)), stay("erase", button("btn", "Keep my progress", () => { confirmErase = false; render(); }))));
   out.push(erase);
 
   out.push(TEST
@@ -1636,7 +1740,7 @@ async function eraseAll() {
   store = { ...blank(), code: newCode() };
   tree = []; localStorage.removeItem(TREE);
   save(); confirmErase = false;
-  if (DB) fetch(`${DB}/v1/${old}.json`, { method: "DELETE" }).catch(() => {});
+  if (DB) forget(old);
   render(); toast("Progress erased.");
 }
 
@@ -1656,12 +1760,16 @@ function useCode(text) {
   if (code !== store.code) {
     store.code = code;
     for (const kind of ["cards", "days", "hints"]) for (const k of Object.keys(store[kind])) store.dirty[`${kind}/${k}`] = 1;   // what this device has goes up too
+    // Nothing goes up until what is there has come down and been merged: sent blind, this device's older record
+    // of a flag replaced the newer one there, for good if this was a new phone being given its progress back
+    // (review, 1 Jan 2027: it happened when the first fetch failed, or a sync for the old code was under way).
+    store.unmerged = true;
     save(); sync(true);
     toast("This device now shares progress with the other one.");
   } else toast("This device already uses that link.");
   return true;
 }
-const sync$ = { at: 0, failed: false, busy: false };
+const sync$ = { at: 0, failed: false, busy: false, again: null };
 function syncText() {
   if (!DB) return "Progress is kept on this device.";
   if (sync$.failed || !navigator.onLine) return "Offline: progress is saved on this device and will sync when you are back online.";
@@ -1669,12 +1777,17 @@ function syncText() {
   return "Syncing…";
 }
 async function sync(redraw) {
-  if (!DB || sync$.busy) return;
+  if (!DB) return;
+  if (sync$.busy) { sync$.again = { redraw: redraw || sync$.again?.redraw }; return; }   // once the one under way is done
   sync$.busy = true;
   try {
-    const r = await fetch(`${DB}/v1/${store.code}.json`, { cache: "no-store" });
+    forget();
+    const code = store.code, r = await fetch(`${DB}/v1/${code}.json`, { cache: "no-store" });
     if (!r.ok) throw new Error(r.status);
-    const took = core.merge(store, await r.json());
+    const theirs = await r.json();
+    if (code !== store.code) { sync$.again = { redraw: true }; throw new Error("the code changed"); }   // joined or erased meanwhile: that was the old code's
+    const took = core.merge(store, theirs);
+    delete store.unmerged;
     save();
     await push();
     sync$.at = Date.now(); sync$.failed = false;
@@ -1682,6 +1795,20 @@ async function sync(redraw) {
   } catch { sync$.failed = true; }
   sync$.busy = false;
   paintSync();
+  if (sync$.again) { const { redraw } = sync$.again; sync$.again = null; sync(redraw); }
+}
+// Progress erased on this device is erased in the database too: at once if it can be, and if not (offline), the
+// next time there is a sync. The codes still to go are kept until then.
+const GONE = "flags-gone";
+function forget(code) {
+  let list = [];
+  try { list = JSON.parse(localStorage.getItem(GONE)) || []; } catch {}
+  if (code) list.push(code);
+  list = [...new Set(list.filter(okCode))].filter((c) => c !== store.code);
+  const keep = () => { try { if (list.length) localStorage.setItem(GONE, JSON.stringify(list)); else localStorage.removeItem(GONE); } catch {} };
+  keep();
+  if (!DB) return;
+  for (const c of [...list]) fetch(`${DB}/v1/${c}.json`, { method: "DELETE" }).then((r) => { if (r.ok) { list = list.filter((x) => x !== c); keep(); } }, () => {});
 }
 function paintSync() { for (const line of document.querySelectorAll(".syncline")) line.textContent = syncText(); }
 // Hints go on their own: the database refuses a whole batch if it refuses any of it, and a hint must never hold
@@ -1694,6 +1821,7 @@ async function push(leaving) {
 }
 async function send(paths, leaving) {
   if (!DB || !paths.length) return;
+  if (store.unmerged) throw new Error("not merged yet");   // see useCode
   const body = {}, sent = {};
   for (const p of paths) { const v = core.at(store, p); body[p] = v || null; sent[p] = v?.t; }
   const text = JSON.stringify(body);
@@ -1705,7 +1833,7 @@ async function send(paths, leaving) {
 let pushTimer;
 function pushSoon() {
   clearTimeout(pushTimer);
-  pushTimer = setTimeout(() => push().then(() => { sync$.at = Date.now(); sync$.failed = false; }, () => { sync$.failed = true; }).then(paintSync), 1500);
+  pushTimer = setTimeout(() => store.unmerged ? sync() : push().then(() => { sync$.at = Date.now(); sync$.failed = false; }, () => { sync$.failed = true; }).then(paintSync), 1500);
 }
 
 // ---- Start ----
@@ -1780,8 +1908,18 @@ navigator.storage?.persist?.().catch(() => {});
 
 addEventListener("hashchange", route);
 addEventListener("online", () => sync());
+// What another tab has just saved (see adopt). A new sync code there is a join or an erase: this page starts again on it.
+const fromOther = () => {
+  const took = adopt();
+  if (took === "code") location.reload();
+  else if (took && view !== "learn" && view !== "map" && !document.querySelector("dialog[open]") && document.activeElement?.tagName !== "INPUT") render();
+};
+addEventListener("storage", (e) => { if (e.key === KEY) fromOther(); });
+// A window that stays in view on a desk isn't "coming back to the front" when it is clicked on, so it never asked
+// the database what the phone had done since: it asks when it is given the focus too, at most twice a minute.
+addEventListener("focus", () => { if (Date.now() - sync$.at > 30000) sync(); });
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") { sync(); if (view === "today") render(); }
+  if (document.visibilityState === "visible") { fromOther(); sync(); if (view === "today" || resting()) render(); }
   else { clearTimeout(pushTimer); push(true).catch(() => {}); }
 });
 route();
@@ -1790,15 +1928,16 @@ sync();
 // Keep the site on the device for offline use. When a new version has been fetched, load it at the next
 // quiet moment (never in the middle of a question).
 if ("serviceWorker" in navigator && location.protocol === "https:") {
-  const had = !!navigator.serviceWorker.controller;
+  let had = !!navigator.serviceWorker.controller;
   // "none": the browser's own cache (GitHub Pages lets it keep a file ten minutes) is skipped for sw.js and the
-  // list it loads, so a new version is never installed with an old list.
+  // list it loads. GitHub's servers can still hand out a new one with an old one just after a release; sw.js
+  // then refuses to install, and it is tried again later.
   navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((reg) => {
     // A home-screen app can sit open for days: look for a new version each time it comes back to the front.
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reg.update().catch(() => {}); });
   }, () => {});
   navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (!had) return;
-    if (view === "learn") reloadWhenIdle = true; else location.reload();
+    if (!had) { had = true; return; }   // the first worker taking charge of a first visit; the next one is an update
+    if (view === "learn" || busyTyping()) reloadWhenIdle = true; else location.reload();   // not under a hint being typed
   });
 }

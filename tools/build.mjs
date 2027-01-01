@@ -24,6 +24,10 @@ const content = fs.existsSync(path.join(root, "tools/content.json")) ? read("too
 
 // The name shown, where the dataset's common name isn't the one to teach.
 const NAME = { CG: "Republic of the Congo", TR: "Turkey", FM: "Micronesia" };
+// The capital shown, where the dataset's first isn't the one a good quiz expects: it has Lobamba (where parliament sits)
+// and Colombo (the biggest city) for the first two (Seb, 1 Jan 2027). The rest are the usual spellings. Equatorial
+// Guinea's stays the dataset's Ciudad de la Paz, the capital by decree since January 2026.
+const CAPITAL = { SZ: "Mbabane", LK: "Sri Jayawardenepura Kotte", MN: "Ulaanbaatar", US: "Washington, D.C.", AG: "St. John's" };
 // Spellings accepted on top of the dataset's own. Lower case, plain letters.
 const ALIASES = {
   US: ["usa", "us", "america", "united states of america", "the states"], GB: ["uk", "great britain", "britain"],
@@ -45,6 +49,7 @@ const AMBIGUOUS = { congo: "Which Congo? Add Republic or Democratic Republic.", 
 
 // Same rule as the page's (app.js norm): keep the two in step.
 const norm = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/&/g, " and ")
+  .replace(/\b([a-z])\.\s*(?=[a-z]\b)/g, "$1")   // "u.s.a." is "usa", as in core.js
   .replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((w) => w && w !== "the").map((w) => (w === "st" ? "saint" : w)).join(" ");
 
 // Teaching order: one region at a time, the nearest first, and inside it by neighbourhood.
@@ -455,10 +460,11 @@ const ISLAND = 10;
 // Cyprus is one island in five parts in the detailed file (the republic, the north, the UN's buffer zone between
 // them and the two British bases) and in two in the coarse one, so its borders don't pair off. It has no
 // neighbour to meet, though: its outline is the shore of the five together, every line that only one of them has.
+// (Holes count as well: a bit of the republic lies inside the Dhekelia base, and its border is the base's hole.)
 {
   const parts = ["Cyprus", "N. Cyprus", "Cyprus U.N. Buffer Zone", "Dhekelia", "Akrotiri"].map((name) => topo10.objects.countries.geometries.find((g) => g.properties.name === name));
   const uses = new Map(), shore = [], rings = [];
-  for (const g of parts) for (const p of polysOf(g)) for (const i of p[0]) { const k = i < 0 ? ~i : i; uses.set(k, (uses.get(k) || 0) + 1); }
+  for (const g of parts) for (const p of polysOf(g)) for (const r of p) for (const i of r) { const k = i < 0 ? ~i : i; uses.set(k, (uses.get(k) || 0) + 1); }
   for (const g of parts) for (const p of polysOf(g)) for (const i of p[0]) if (uses.get(i < 0 ? ~i : i) === 1) shore.push(i < 0 ? [...full10[~i]].reverse() : full10[i]);
   while (shore.length) {   // end to end, until each round closes
     const r = [...shore.pop()];
@@ -540,7 +546,7 @@ const countries = order.map((code) => {
   const name = NAME[CC] || c.name.common;
   const names = [name, c.name.common, c.name.official, ...(c.altSpellings || []).filter((a) => a.length > 3), ...(ALIASES[CC] || [])];
   return {
-    c: code, n: name, r: c.region, s: c.subregion, ar: ratio(code), cap: (c.capital || [])[0] || "", mv: mapView(c),
+    c: code, n: name, r: c.region, s: c.subregion, ar: ratio(code), cap: CAPITAL[CC] || (c.capital || [])[0] || "", mv: mapView(c),
     a: [...new Set(names.map(norm).filter((a) => a && !(NOT[CC] || []).includes(a)))],
     w: why[code] || "", h: hints[code] || "",
     ...(card(code) ? { fb: card(code) } : {}),
@@ -599,15 +605,16 @@ const files = [
 const hash = crypto.createHash("sha256");
 // Each file's own fingerprint, so that an update fetches only what has changed (sw.js works it out the same way).
 const print = (f) => crypto.createHash("sha256").update(fs.readFileSync(path.join(root, f), "latin1").replace(/\r\n/g, "\n"), "latin1").digest("hex").slice(0, 12);
-const STAMP = /^\/\/ version: .*$/m;
+const STAMP = /^const BUILT = ".*";$/m;
 const sw = fs.readFileSync(path.join(root, "sw.js"), "utf8");
 // Made from the fingerprints, which don't mind Windows line endings, so every computer gets the same version.
 for (const f of files) hash.update(f).update(print(f));
 hash.update(sw.replace(/\r\n/g, "\n").replace(STAMP, ""));
 const version = hash.digest("hex").slice(0, 12);
-// The version also goes into sw.js itself: some Safari versions only look at that file when checking for an update.
+// The version also goes into sw.js itself: some Safari versions only look at that file when checking for an update, and
+// sw.js won't install with a list from another release.
 if (!STAMP.test(sw)) throw new Error("sw.js has lost its version line");
-fs.writeFileSync(path.join(root, "sw.js"), sw.replace(STAMP, "// version: " + version));
+fs.writeFileSync(path.join(root, "sw.js"), sw.replace(STAMP, `const BUILT = "${version}";`));
 fs.writeFileSync(path.join(root, "sw-assets.js"),
   `// Written by tools/build.mjs: don't edit by hand.\nself.VERSION = ${JSON.stringify(version)};\nself.ASSETS = ${JSON.stringify([["./", print("index.html")], ...files.map((f) => [f, print(f)])])};\n`);
 

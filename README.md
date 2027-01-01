@@ -153,7 +153,7 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
 | `data/map.js` | The world's outlines for the locator map. Written by the build from `raw/world-50m.json`, `raw/world-10m.json` and `raw/outlines/`, thinned |
 | `tools/outlines.mjs` | Fetches the finer outlines of the eight smallest countries into `raw/outlines/`, with where each is from and its licence |
 | `flags/*.svg` | The flag images, from flagcdn.com |
-| `sw.js`, `sw-assets.js` | Keeps the site on the device for offline use; an update fetches only the files that changed. The build writes `sw-assets.js` and the `// version:` line in `sw.js` |
+| `sw.js`, `sw-assets.js` | Keeps the site on the device for offline use; an update fetches only the files that changed. The build writes `sw-assets.js` and the `BUILT` line in `sw.js`, which refuses to install with a list from another release (GitHub's servers can hand out a new one with an old one just after a release, and that used to wipe the offline copy) |
 | `tools/content.json` | The look-alike groups and archived flag descriptions |
 | `tools/why/*.json` | Why each flag looks the way it does, a region to a file |
 | `tools/hints.json` | What to remember each flag by, a line each |
@@ -162,6 +162,7 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
 | `tools/players.mjs` | Fetches their photos from Wikimedia Commons into `players/`, and the credits |
 | `tools/build.mjs` | Builds `data/data.js`, `data/map.js` and `sw-assets.js` |
 | `tools/test.mjs` | Checks the rules in `core.js` |
+| `tools/check.mjs` | Checks what is shipped: every script parses, and every file the page loads exists and is in the offline list |
 | `tools/icons.mjs` | Draws the app icons |
 | `tools/phone.html` | Shows the session in frames the size of a Pixel 10, with and without the keyboard (open it from the local server) |
 | `raw/countries.json` | The mledoze/countries dataset (ODbL): names, spellings, regions |
@@ -177,6 +178,7 @@ change without touching real progress. "Start the test again" in Settings emptie
 ```
 node tools/build.mjs     # after changing anything: rewrites data/data.js and sw-assets.js
 node tools/test.mjs      # the rules still hold
+node tools/check.mjs     # every file the page loads is there and in the offline list
 python -m http.server 8765 --bind 127.0.0.1    # then open http://127.0.0.1:8765/
 git push                 # GitHub Pages publishes main within a minute or two
 ```
@@ -203,7 +205,12 @@ Firebase Realtime Database read and written straight from the page, the same way
 The sync code is 32 random letters and digits made on the first visit. The database's rules let anyone who
 knows a code read and write under it and list nothing, so the code is the key. Settings has "Copy this device's
 sync link"; opening that link on another device makes it share the same progress. Every record carries when it
-last changed and the newer one wins, so answers given offline on two devices merge when they next connect.
+last changed and the newer one wins, so answers given offline on two devices merge when they next connect. Hints are joined rather than
+replaced: one written on each of two devices are both kept, and a deleted one leaves a mark so that it stays deleted.
+Two tabs on one device (or the home-screen app and a tab) merge the same way, through what is saved on the device:
+each takes in what the other has saved before saving itself, and starts again if the other joined a sync link or
+erased. A device that has just joined a link sends nothing up until it has fetched and merged what is there, and
+progress erased offline is deleted from the database at the next sync (review, 1 Jan 2027).
 (One limit: a day's answer count is one record, so if both devices answer offline on the same day the count
 shown for that day is the later device's. Card schedules and the streak are not affected.)
 

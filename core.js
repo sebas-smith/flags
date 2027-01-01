@@ -9,9 +9,10 @@ export const byCode = new Map(countries.map((c) => [c.c, c]));
 
 // ---- Reading a typed country name ----
 
-// Same rule as tools/build.mjs (norm): keep the two in step.
+// Same rule as tools/build.mjs (norm): keep the two in step. Dots between single letters close up, so that
+// "U.S.A." reads as "usa"; any other dot is a space ("St. Lucia").
 export const norm = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/&/g, " and ")
-  .replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((w) => w && w !== "the").map((w) => (w === "st" ? "saint" : w)).join(" ");
+  .replace(/\b([a-z])\.\s*(?=[a-z]\b)/g, "$1").replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((w) => w && w !== "the").map((w) => (w === "st" ? "saint" : w)).join(" ");
 
 const spellings = new Map();   // accepted spelling -> country code
 for (const c of countries) for (const a of c.a) spellings.set(a, c.c);
@@ -60,10 +61,8 @@ export function judge(typed, code) {
 // ---- Days ----
 // A day runs from 4 in the morning, so a session past midnight still counts as the evening's.
 const SHIFT = 4 * 3600e3;
-export function dayKey(ms) {
-  const d = new Date(ms - SHIFT);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
+const dateKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+export const dayKey = (ms) => dateKey(new Date(ms - SHIFT));
 export function dayEnd(ms) {
   const d = new Date(ms - SHIFT);
   d.setHours(24, 0, 0, 0);
@@ -94,8 +93,16 @@ export function emptyStore() {
 // ---- Hints ----
 // What to remember a flag by: the learner's own words where they have written some, otherwise the site's
 // (tools/hints.json). A record is { x: text, t: last changed }; an empty x means "back to the site's", and is
-// kept so that the other device hears of it.
+// kept so that the other device hears of it. `saved` has the other hints they wrote, and `marks` when each was last
+// chosen (the time) or deleted (minus the time), so that two devices' lists can be joined without bringing a
+// deleted one back. Marks go by a short code made from the text: a deleted hint's words are not kept, and the
+// database allows no dots or slashes in a key. Records from before there were marks have none.
 export const HINT_MAX = 140;
+function hintTag(text) {
+  let a = 5381, b = 52711;
+  for (let i = 0; i < text.length; i++) { a = Math.imul(a, 33) ^ text.charCodeAt(i); b = Math.imul(b, 31) ^ text.charCodeAt(i); }
+  return `h${(a >>> 0).toString(36)}_${(b >>> 0).toString(36)}`;
+}
 export function hint(store, code) {
   const record = store.hints[code];
   const own = record?.selected ? record.x : "";
@@ -104,17 +111,49 @@ export function hint(store, code) {
   if (!own) return { text: c.h, own: false };
   return { text: own, own: true };
 }
-export function savedHints(store, code) {
-  const r = store.hints[code];
+export const savedHints = (store, code) => hintTexts(store.hints[code]);
+function hintTexts(r) {
   const list = Array.isArray(r?.saved) ? r.saved : [];
   return [...new Set([r?.x, ...list].filter(x =>
     typeof x === "string" && x.trim() && x.length <= HINT_MAX))];
 }
-export function setHint(store, code, text, now) {
-  const x = text.replace(/\s+/g, " ").trim().slice(0, HINT_MAX);
-  const saved = savedHints(store, code).filter(s => s !== x);
-  store.hints[code] = { x, t: now, saved, selected: !!x };
+// A record's marks. A hint without one is as old as can be, so any deletion beats it, except the hint in use: that
+// was chosen no later than the record was written.
+function hintMarks(r) {
+  const out = {};
+  for (const x of hintTexts(r)) out[hintTag(x)] = r.selected && x === r.x ? r.t : 0;
+  for (const [k, t] of Object.entries(r?.marks || {})) if (Number.isFinite(t)) out[k] = t;
+  return out;
+}
+function putHint(store, code, x, texts, marks, now) {
+  store.hints[code] = { x, t: now, saved: texts.filter(s => s !== x), selected: !!x, marks };
   store.dirty["hints/" + code] = 1;
+}
+export function setHint(store, code, text, now) {
+  const x = text.replace(/\s+/g, " ").trim().slice(0, HINT_MAX), marks = hintMarks(store.hints[code]);
+  if (x) marks[hintTag(x)] = now;
+  putHint(store, code, x, savedHints(store, code), marks, now);
+}
+// Delete one of the learner's own hints. If it was the one in use, the site's takes its place.
+export function deleteHint(store, code, text, now) {
+  const h = hint(store, code), marks = hintMarks(store.hints[code]);
+  marks[hintTag(text)] = -now;
+  putHint(store, code, h.own && h.text !== text ? h.text : "", savedHints(store, code).filter(s => s !== text), marks, now);
+}
+// Two devices' records for one country: the newer one's choice, and every hint either has saved, unless it was
+// deleted after it was last chosen. When that is more than the newer record says, the result is a moment newer than
+// it, so that it is sent and the other device takes it.
+export function joinHints(mine, theirs) {
+  const [newer, older] = theirs.t > mine.t ? [theirs, mine] : [mine, theirs];
+  const had = hintMarks(newer), marks = { ...had };
+  for (const [k, t] of Object.entries(hintMarks(older))) {
+    const m = marks[k];
+    if (m === undefined || Math.abs(t) > Math.abs(m) || (t < 0 && t === -m)) marks[k] = t;
+  }
+  if (Object.keys(marks).every((k) => marks[k] === had[k])) return newer;
+  const texts = [...new Set([...hintTexts(newer), ...hintTexts(older)])].filter((x) => marks[hintTag(x)] >= 0);
+  const x = texts.includes(newer.x) ? newer.x : "";
+  return { x, t: newer.t + 1, saved: texts.filter((s) => s !== x), selected: !!(x && newer.selected), marks };
 }
 // Import private alternatives only. Never change the chosen hint or learning progress.
 export function importHints(store, backup, now) {
@@ -124,9 +163,9 @@ export function importHints(store, backup, now) {
     const current = savedHints(store, c);
     const extra = savedHints(backup, c).filter(text => !current.includes(text));
     if (!extra.length) continue;
-    const h = hint(store, c), x = h.own ? h.text : "";
-    store.hints[c] = { x, selected: h.own, saved: [...current.filter(s => s !== x), ...extra], t: now };
-    store.dirty["hints/" + c] = 1;
+    const h = hint(store, c), marks = hintMarks(store.hints[c]);
+    for (const text of extra) marks[hintTag(text)] = now;
+    putHint(store, c, h.own ? h.text : "", [...current, ...extra], marks, now);
     added += extra.length;
   }
   return added;
@@ -136,7 +175,10 @@ export function importHints(store, backup, now) {
 export function answer(store, id, good, now) {
   const before = { card: store.cards[id], day: store.days[dayKey(now)] };
   const old = store.cards[id];
-  const next = scheduler.next(old ? toFsrs(old) : createEmptyCard(new Date(now)), new Date(now), good ? Rating.Good : Rating.Again).card;
+  // Never earlier than the card's last answer: with the clock put back (a phone set wrong, a flight), the
+  // scheduler refused the answer outright.
+  const when = new Date(Math.max(now, old?.lr || 0));
+  const next = scheduler.next(old ? toFsrs(old) : createEmptyCard(when), when, good ? Rating.Good : Rating.Again).card;
   store.cards[id] = {
     s: next.state, d: next.due.getTime(), st: next.stability, df: next.difficulty, r: next.reps, l: next.lapses,
     ls: next.learning_steps, sd: next.scheduled_days, lr: now, f: old ? old.f : now, t: now,
@@ -162,29 +204,58 @@ export const recall = (r, now) => scheduler.get_retrievability(toFsrs(r), new Da
 //   reverse    name-to-flag cards ready to start (their flag-to-name card has stuck)
 //   fresh      countries not met yet, within today's allowance
 //   later      learning cards due back later today: [id, due]
-// A country's two cards never come up on the same day: whichever is answered first holds the other back.
+// A country's two cards never come up on the same day: whichever is answered first holds the other back. So only
+// the one that will be asked is listed, and `left` is the number of questions there really are.
 export function today(store, now) {
   const key = dayKey(now), end = dayEnd(now), cards = store.cards;
   const seenToday = (id) => cards[id] && dayKey(cards[id].lr) === key;
+  // A review waits for another day when the country's other card was answered today, is being learnt (that is asked
+  // first), or is due today as well and has been for longer.
+  const held = (id, r) => {
+    const other = cards[sibling(id)];
+    return other && (seenToday(sibling(id)) || other.s !== 2 || (other.d < end && (other.d < r.d || (other.d === r.d && id[0] === "n"))));
+  };
   const learning = [], reviews = [], later = [];
-  let metF = 0, metN = 0;
   for (const [id, r] of Object.entries(cards)) {
     if (!isCard(id)) continue;
-    if (dayKey(r.f) === key) id[0] === "f" ? metF++ : metN++;
-    if (r.s === 2) { if (r.d < end && !seenToday(sibling(id))) reviews.push(id); }
+    if (r.s === 2) { if (r.d < end && !held(id, r)) reviews.push(id); }
     else if (r.d <= now) learning.push(id);
     else later.push([id, r.d]);
   }
   learning.sort((a, b) => cards[a].d - cards[b].d);
   later.sort((a, b) => a[1] - b[1]);
-  const allowance = (store.meta.newPerDay || 10) + (store.days[key]?.x || 0);
+  const allowance = pace(store) + (store.days[key]?.x || 0), metF = metToday(store, now, "f"), metN = metToday(store, now, "n");
   const reverse = [], fresh = [];
   for (const c of countries) {
     const f = cards[cid("f", c.c)], n = cards[cid("n", c.c)];
     if (!f) { if (fresh.length < allowance - metF) fresh.push(cid("f", c.c)); }
-    else if (!n && f.s === 2 && !seenToday(cid("f", c.c)) && reverse.length < allowance - metN) reverse.push(cid("n", c.c));
+    else if (!n && f.s === 2 && f.d >= end && !seenToday(cid("f", c.c)) && reverse.length < allowance - metN) reverse.push(cid("n", c.c));
   }
   return { learning, reviews, reverse, fresh, later, left: learning.length + reviews.length + reverse.length + fresh.length };
+}
+
+const pace = (store) => store.meta.newPerDay || 10;
+function metToday(store, now, dir) {
+  const key = dayKey(now);
+  return Object.entries(store.cards).filter(([id, r]) => id[0] === dir && isCard(id) && dayKey(r.f) === key).length;
+}
+// Today's extra allowance (`x` in the day's record) once the learner asks for n more flags. More may have been met
+// today than the pace allows, on another device or before the pace was lowered: those are let off first, or asking
+// for five more would give none.
+export const moreToday = (store, now, n) => Math.max(store.days[dayKey(now)]?.x || 0, metToday(store, now, "f") - pace(store)) + n;
+
+// How many days until the next review: 0 today, 1 tomorrow, null when no card has been met. A card that is due but
+// held back today by the country's other one comes tomorrow.
+export function daysToReview(store, now) {
+  const noon = (ms) => new Date(ms - SHIFT).setHours(12, 0, 0, 0), key = dayKey(now);
+  let least = null;
+  for (const [id, r] of Object.entries(store.cards)) {
+    if (!isCard(id)) continue;
+    const other = store.cards[sibling(id)], wait = r.s === 2 && other && dayKey(other.lr) === key ? 1 : 0;
+    const days = Math.max(wait, Math.round((noon(r.d) - noon(now)) / 86400e3));
+    if (least === null || days < least) least = days;
+  }
+  return least;
 }
 
 // The next card: what was forgotten first, then today's reviews in no order, then new material (the older
@@ -224,7 +295,8 @@ export function shuffle(list) {
 
 // ---- Two devices ----
 // Take in another copy of the progress (the database's, or an imported file): for each record the newer one
-// stays, and anything this device has that is newer or missing there is marked to be sent.
+// stays, and anything this device has that is newer or missing there is marked to be sent. Hints are joined instead
+// (joinHints): the newer record alone would lose what was written on the other device.
 const okRecord = (r) => r && typeof r === "object" && Number.isFinite(r.t);
 const okCard = (r) => okRecord(r) && [1, 2, 3].includes(r.s) && ["d", "st", "df", "r", "l", "sd", "lr", "f"].every((k) => Number.isFinite(r[k]));
 export function merge(store, remote) {
@@ -236,7 +308,8 @@ export function merge(store, remote) {
     for (const [k, r] of Object.entries(theirs)) {
       if (!valid(k, r)) continue;
       const mine = store[kind][k];
-      if (!mine || r.t > mine.t) { store[kind][k] = r; delete store.dirty[`${kind}/${k}`]; took++; }
+      const best = !mine ? r : kind === "hints" ? joinHints(mine, r) : r.t > mine.t ? r : mine;
+      if (best !== mine) { store[kind][k] = best; delete store.dirty[`${kind}/${k}`]; took++; }
     }
     for (const [k, mine] of Object.entries(store[kind])) if (!okRecord(theirs[k]) || mine.t > theirs[k].t) store.dirty[`${kind}/${k}`] = 1;
   }
@@ -266,10 +339,13 @@ export function summary(store, now) {
   if (count) out.recall = sum / count;
   return out;
 }
-// Days in a row with at least one answer, ending today (or yesterday, if today hasn't started).
+// Days in a row with at least one answer, ending today (or yesterday, if today hasn't started). It steps back by the
+// date, from noon: the day the clocks change is 23 or 25 hours long, and steps of 24 could miss one.
 export function streak(store, now) {
-  let n = 0, t = now;
-  if (!store.days[dayKey(t)]?.n) t -= 86400e3;
-  while (store.days[dayKey(t)]?.n) { n++; t -= 86400e3; }
+  const d = new Date(now - SHIFT), back = () => d.setDate(d.getDate() - 1);
+  d.setHours(12, 0, 0, 0);
+  let n = 0;
+  if (!store.days[dateKey(d)]?.n) back();
+  while (store.days[dateKey(d)]?.n) { n++; back(); }
   return n;
 }

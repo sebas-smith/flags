@@ -3,9 +3,11 @@
 // of them does, and each file's own fingerprint. A new version takes what hasn't changed from the old copy and
 // fetches only the rest, takes over at once, and the old copy is thrown away. (It used to fetch all of it, 5 MB in
 // 225 files, so the app needed opening or refreshing a few times before an update showed: Seb, 28 Dec 2026.)
-// version: d7c42497ae44
 importScripts("sw-assets.js");
 const CACHE = "flags-" + self.VERSION;
+// The version this file was published with (the build writes it here as well). GitHub's servers keep this file and the
+// list apart, each for up to ten minutes, so just after a release one can come new and the other old.
+const BUILT = "d440cf601b3a";
 
 // A file's fingerprint, as tools/build.mjs works it out: with Windows line ends counted as plain ones, since git
 // changes them on the way.
@@ -19,9 +21,13 @@ async function print(buffer) {
 
 self.addEventListener("install", (e) => {
   e.waitUntil((async () => {
-    await caches.delete(CACHE);   // what an update that didn't finish may have left
+    // From two releases: not installed, before anything is touched. It is tried again the next time the app is opened.
+    if (self.VERSION !== BUILT) throw new Error(`the list is ${self.VERSION} and sw.js is ${BUILT}`);
+    // Nothing is deleted here, whatever goes wrong: the copy under this version's name can be the very one the app is
+    // running from. Files are only added to it, each checked first, so what an update that didn't finish has left is
+    // made use of too (this version's own copy is looked in like the older ones). "activate" throws the old ones away.
     const cache = await caches.open(CACHE), old = [];
-    for (const k of await caches.keys()) if (k.startsWith("flags-") && k !== CACHE) old.push(await caches.open(k));
+    for (const k of await caches.keys()) if (k.startsWith("flags-")) old.push(await caches.open(k));
     const done = await Promise.allSettled(self.ASSETS.map(async ([url, want]) => {
       for (const c of old) {
         const kept = await c.match(url);
@@ -36,12 +42,9 @@ self.addEventListener("install", (e) => {
       if (await print(body) !== want) throw new Error(`${url}: not the new one yet`);
       await cache.put(url, new Response(body, { headers: { "content-type": r.headers.get("content-type") || "" } }));
     }));
-    // All of it or none: a part copy is thrown away and the old one carries on.
+    // All of it or none: with a part copy the update stops here, the old one carries on, and the next try fetches the rest.
     const failed = done.find((d) => d.status === "rejected");
-    if (failed || (await cache.keys()).length < self.ASSETS.length) {
-      await caches.delete(CACHE);
-      throw failed?.reason || new Error("the copy came out short");
-    }
+    if (failed || (await cache.keys()).length < self.ASSETS.length) throw failed?.reason || new Error("the copy came out short");
     await self.skipWaiting();
   })());
 });
