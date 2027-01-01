@@ -142,7 +142,7 @@ Decided from research on 21 Dec 2026 (memory studies, what flag learners do, and
 | `tools/xmas.json` | Christmas Day: "Merry Christmas" by language, each country's language, and lines on Christmas there. The build writes `data/xmas.js` |
 | `tools/footballers.json` | The best-known footballer of each country that has one, with position |
 | `tools/players.mjs` | Fetches their photos from Wikimedia Commons into `players/`, and the credits |
-| `tools/build.mjs` | Builds `data/data.js` and `sw-assets.js` |
+| `tools/build.mjs` | Builds `data/data.js`, `data/map.js` and `sw-assets.js` |
 | `tools/test.mjs` | Checks the rules in `core.js` |
 | `tools/icons.mjs` | Draws the app icons |
 | `tools/phone.html` | Shows the session in frames the size of a Pixel 10, with and without the keyboard (open it from the local server) |

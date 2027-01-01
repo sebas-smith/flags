@@ -177,7 +177,7 @@ const fine = (pts, wide, tol = Math.min(TOL, wide * FINE)) => {
 // and the Senegal). So: where two thinned lines cross, or one crosses itself, the coarser is thinned again at half
 // the tolerance between the two points where it crosses, and only there (doing the whole line made the file a
 // third bigger), for up to ROUNDS rounds. `lines` is [{ pts, tol }], and the thinned lines come back in the same
-// order; what still crosses (it did before thinning) is counted.
+// order; what still crosses is counted (for the arcs, that is two places in South Korea that cross in the file itself).
 const ROUNDS = 12;
 const side = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
 const crossings = (out) => {   // pairs [line, line] whose segments cross, found through a grid so that only near ones are tried
@@ -201,7 +201,8 @@ const uncrossed = (lines) => {
   let bad = crossings(out);
   for (let round = 0; bad.length && round < ROUNDS; round++) {
     const again = new Map();   // line -> the starts of the stretches to thin again
-    const can = (n, j) => kept[n][j] - kept[n][j - 1] > 1, tol = (n, j) => tols[n].get(kept[n][j - 1]);
+    const can = (n, j) => kept[n][j] - kept[n][j - 1] > 1 || placesOf(tols[n].get(kept[n][j - 1])) < 4,   // more points to bring back, or only finer rounding
+     tol = (n, j) => tols[n].get(kept[n][j - 1]);
     const mark = (n, j) => { if (!again.has(n)) again.set(n, new Set()); again.get(n).add(kept[n][j - 1]); };
     for (const [m, i, n, j] of bad) {
       const first = can(m, i) && (!can(n, j) || tol(m, i) >= tol(n, j)), second = can(n, j) && (!can(m, i) || tol(n, j) >= tol(m, i));
@@ -238,8 +239,9 @@ const outlines = Object.fromEntries(fs.readdirSync(path.join(root, "raw/outlines
 // the two files agree on which; each stretch here takes the points of the same stretch there. Whatever else ends
 // at a corner where stretches meet (the border between the two neighbours, their coasts) has that end moved to
 // the corner's new place, a few hundred metres, so every line still meets. Only the pieces of a country that
-// have a border are done (its islands stay as they are), and nothing is done for a country whose pieces or
-// stretches don't pair off one to one between the files: the build says which.
+// have a border are done (its islands stay as they are). Where the files cut a border up differently the
+// stretches are paired as described further down; a country they still can't be paired for is left as it was,
+// and the build says which (none today; the cases for Spain, Morocco and Indonesia only run if SMALL is raised).
 const SMALL = 10;
 {
   const ownersOf = (t) => { const m = new Map(); for (const g of t.objects.countries.geometries) for (const p of polysOf(g)) for (const r of p) for (const i of r) { const k = i < 0 ? ~i : i; if (!m.has(k)) m.set(k, []); m.get(k).push(g.properties.name); } return m; };
@@ -254,7 +256,7 @@ const SMALL = 10;
     for (let j = 0; j < ring.length; j++) { const at = (start + j) % ring.length, last = out[out.length - 1]; if (last && last.key === keys[at]) last.arcs.push(ring[at]); else out.push({ key: keys[at], arcs: [ring[at]] }); }
     return out;
   };
-  const moves = [], puts = [], done = [], left = [];
+  const moves = [], puts = [], done = [], left = [], same10 = [];
   for (const g of topo.objects.countries.geometries) {
     const name = g.properties.name, code = g.properties.name === "Kosovo" ? "xk" : byNumber.get(g.id), g10 = topo10.objects.countries.geometries.find((h) => h.properties.name === name);
     if (!code || !inScope.has(code) || !g10) continue;
@@ -270,7 +272,7 @@ const SMALL = 10;
       const at = middle(points(full, p[0])), theirs = polys10.map((q) => q[0]).sort((a, b) => { const d = (r) => { const m = middle(points(full10, r)); return Math.hypot(m[0] - at[0], m[1] - at[1]); }; return d(a) - d(b); })[0];
       if (taken.has(theirs)) { why = "two of its pieces are nearest the same detailed one"; break; }
       taken.add(theirs);
-      if (points(full10, theirs).length <= points(full, p[0]).length) { if (polys.length === 1) { why = "no more detail there"; break; } continue; }   // the Vatican is two points in it; a piece of several is just left
+      if (points(full10, theirs).length <= points(full, p[0]).length) { if (polys.length === 1) { why = "no more detail there"; break; } same10.push(code); continue; }   // the Vatican is two points in it; a piece of several is just left
       if (area(points(full, p[0])) * area(points(full10, theirs)) < 0) { why = "drawn the other way round"; break; }
       let a = stretches(own50, name, p[0]), b = stretches(own10, name, theirs);
       const turnsOf = () => a.map((_, r) => r).filter((r) => a.length === b.length && a.every((s, j) => s.key === b[(j + r) % b.length].key));
@@ -330,6 +332,7 @@ const SMALL = 10;
   settle(moves, puts);
   console.log(`map: borders from the 1:10m outlines for ${done.length} countries: ${done.join(", ")}`);
   if (left.length) console.log(`map: not for ${left.length}: ${left.join("; ")}`);
+  if (same10.length) console.log(`map: a piece left as it was, the detailed file having no more points for it: ${same10.join(", ")}`);
   // The very smallest again, from the finer outlines (raw/outlines), the same way: the outline there is one round
   // with no stretches marked, so it is cut at the points nearest the corners the country has now. One that is
   // wholly inside another (San Marino, the Vatican) has no corners: the round is its border.
