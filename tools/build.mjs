@@ -510,7 +510,21 @@ function mapView(c) {
   // The lens shows the piece with room round it. For a country in more than two pieces it shows at least LENS
   // degrees, so the islands round the main one are in it; for one in a piece or two it closes right in, or the
   // Vatican would be a dot in its own lens (it is a hundredth of a degree across, hence the four places).
-  if (big && big.dim / h < 0.05) { lens = [+big.lon.toFixed(4), +big.lat.toFixed(4), +Math.max((shapes[code] || []).length > 2 ? LENS : 0.02, big.dim * 2.4).toFixed(3)]; lon = big.lon; lat = big.lat; }
+  if (big && big.dim / h < 0.05) {
+    // A country of many islands that fits in the lens whole is shown whole: the Maldives' chain, all of Cape
+    // Verde. A half-degree window on the capital's atoll was a few specks that said nothing (Seb, 1 Jan 2027:
+    // "kinda random"). One spread too wide for that (Kiribati, Micronesia) keeps the window on its main island.
+    // Whole means its islands of any size: the ones a sixth as wide as the widest, or more. Palau's lens would
+    // otherwise be stretched to take in a few reefs 500 km from everything else.
+    const many = (shapes[code] || []).length > 2, main = near0.filter((p) => p.dim >= widest * 0.15);
+    const a = Math.min(...main.map((p) => p.a)), b = Math.max(...main.map((p) => p.b)), lo = Math.min(...main.map((p) => p.lo)), hi = Math.max(...main.map((p) => p.hi));
+    const all = Math.hypot((b - a) * k, hi - lo) * 1.15;
+    // And only if there is enough land to see at that size: the islands' widths, end to end, come to half the
+    // lens or more. Tonga, Tuvalu and Palau whole are a few specks in an empty ring, so they keep the main island.
+    const land = near0.reduce((n, p) => n + p.dim, 0);
+    const at = many && all <= Math.max(h, 44) / 4 && land >= all / 2 ? { lon: (a + b) / 2, lat: (lo + hi) / 2, h: Math.max(LENS, all) } : { lon: big.lon, lat: big.lat, h: Math.max(many ? LENS : 0.02, big.dim * 2.4) };
+    lens = [+at.lon.toFixed(4), +at.lat.toFixed(4), +at.h.toFixed(3)]; lon = at.lon; lat = at.lat;
+  }
   if (lens || !big) h = Math.max(h, 44);   // a speck, or nothing to draw: show enough of the region round it to say where it is
   return [+lon.toFixed(lens ? 4 : 2), +lat.toFixed(lens ? 4 : 2), +h.toFixed(1), lens];
 }

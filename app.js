@@ -716,7 +716,7 @@ function miniMap(c, live, region) {
     if (canvas.width !== w || canvas.height !== t) { canvas.width = w; canvas.height = t; }
     return true;
   };
-  const paint = (canvas, v, dot) => {
+  const paint = (canvas, v, dot, seenPx = SEEN) => {
     const W = canvas.width, H = canvas.height;
     if (!W || !H) return;
     const ctx = canvas.getContext("2d"), s = Math.max(W / (v.h * ASPECT), H / v.h), hw = W / 2 / s, hh = H / 2 / s;
@@ -732,7 +732,7 @@ function miniMap(c, live, region) {
     // across: the Vatican comes out as a dot, the Maldives as a string of beads in the shape of the country, and
     // zooming in thins it back to the true outline. There used to be a dot on the map for these, one size for
     // all, and it sat oddly on a country that could half be seen round it, like the Bahamas (Seb, 1 Jan 2027).
-    const fat = SEEN * px - ownSize;
+    const fat = seenPx * px - ownSize;   // the lens asks for less: it is there to show the true shape
     for (const o of seen) if (o.here) {
       if (o.own && fat > px) { ctx.strokeStyle = tone.mark; ctx.lineWidth = fat; ctx.stroke(o.path); ctx.fillStyle = tone.here; ctx.fill(o.path, "evenodd"); }
       else { ctx.fillStyle = tone.here; ctx.strokeStyle = tone.ink; ctx.lineWidth = px; ctx.fill(o.path, "evenodd"); ctx.stroke(o.path); }
@@ -757,7 +757,7 @@ function miniMap(c, live, region) {
     tones(box);
     if (region) { const f = region.fit(box.clientWidth, box.clientHeight); if (f) { h = view.h = home.h = f.h; view.x = f.x; view.y = home.y = f.y; } }
     paint(canvas, view, dot);
-    if (glass && fit(glassCanvas)) paint(glassCanvas, glassView, false);
+    if (glass && fit(glassCanvas)) paint(glassCanvas, glassView, false, 3);
   };
   new ResizeObserver(show).observe(box);
   box.redraw = () => { if (canvas.width && canvas.isConnected) paint(canvas, view, dot); };
