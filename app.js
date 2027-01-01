@@ -723,20 +723,29 @@ function miniMap(c, live, region) {
     const px = (window.devicePixelRatio || 1) / s;   // one screen pixel, in drawn units
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H);
     ctx.setTransform(s, 0, 0, s, W / 2 - v.x * s, H / 2 - v.y * s);
-    const seen = build(GRAINS.find(([upTo]) => v.h <= upTo)[1]).filter((o) => o.x1 > v.x - hw && o.x0 < v.x + hw && o.y1 > v.y - hh && o.y0 < v.y + hh);
+    // The world goes round: east of the date line is the same world again, and west of it, as many times as the
+    // window is wide (Seb, 1 Jan 2027: "the infinite scroll map like google maps"). Each copy is the same shapes
+    // moved one world's width along; `copies` is [how far along, what of it is in view].
+    const all = build(GRAINS.find(([upTo]) => v.h <= upTo)[1]), ROUND = 2 * HALF, copies = [];
+    for (let n = Math.floor((v.x - hw + HALF) / ROUND) - 1; n <= Math.floor((v.x + hw + HALF) / ROUND) + 1; n++) {
+      const by = n * ROUND, seen = all.filter((o) => o.x1 + by > v.x - hw && o.x0 + by < v.x + hw && o.y1 > v.y - hh && o.y0 < v.y + hh);
+      if (seen.length) copies.push([by, seen]);
+    }
+    const each = (draw) => { for (const [by, seen] of copies) { ctx.setTransform(s, 0, 0, s, W / 2 - (v.x - by) * s, H / 2 - v.y * s); for (const o of seen) draw(o); } ctx.setTransform(s, 0, 0, s, W / 2 - v.x * s, H / 2 - v.y * s); };
     ctx.lineJoin = "round";
     ctx.fillStyle = tone.land; ctx.strokeStyle = tone.well; ctx.lineWidth = 0.75 * px;
-    for (const o of seen) if (!o.here) ctx.fill(o.path, "evenodd");
-    for (const o of seen) if (!o.here) ctx.stroke(o.path);
+    each((o) => { if (!o.here) ctx.fill(o.path, "evenodd"); });
+    each((o) => { if (!o.here) ctx.stroke(o.path); });
     // A country too small to see is drawn fatter, by however much brings its biggest piece up to SEEN pixels
     // across: the Vatican comes out as a dot, the Maldives as a string of beads in the shape of the country, and
     // zooming in thins it back to the true outline. There used to be a dot on the map for these, one size for
     // all, and it sat oddly on a country that could half be seen round it, like the Bahamas (Seb, 1 Jan 2027).
     const fat = seenPx * px - ownSize;   // the lens asks for less: it is there to show the true shape
-    for (const o of seen) if (o.here) {
+    each((o) => {
+      if (!o.here) return;
       if (o.own && fat > px) { ctx.strokeStyle = tone.mark; ctx.lineWidth = fat; ctx.stroke(o.path); ctx.fillStyle = tone.here; ctx.fill(o.path, "evenodd"); }
       else { ctx.fillStyle = tone.here; ctx.strokeStyle = tone.ink; ctx.lineWidth = px; ctx.fill(o.path, "evenodd"); ctx.stroke(o.path); }
-    }
+    });
     if (region) region.over(ctx, { v, s, W, H, d: window.devicePixelRatio || 1, tone, build });
     if (dot) { ctx.fillStyle = tone.mark; ctx.beginPath(); ctx.arc(0, 0, 4.5 * px, 0, 2 * Math.PI); ctx.fill(); }
   };
@@ -765,12 +774,10 @@ function miniMap(c, live, region) {
 
   box.classList.add("live");
   const near = () => (region ? h / 14 : lens ? Math.min(h / 8, lens[2] * 1.5) : h / 8);   // the closest zoom in
-  const wide = () => Math.min(ASPECT, box.clientWidth / (box.clientHeight || 1));   // how many times wider than tall the window shows
-  const clamp = () => {   // the window stays on the world
-    const far = Math.max(h, Math.min(NORTH - SOUTH, (2 * HALF) / wide()));   // the furthest zoom out: the whole world's height, or its width if that runs out first
+  const clamp = () => {   // the window stays on the world north and south; east and west it goes round
+    const far = Math.max(h, NORTH - SOUTH);   // the furthest zoom out: the whole world's height
     view.h = Math.min(far, Math.max(near(), view.h));
-    const roomX = Math.max(0, HALF - (view.h * wide()) / 2);
-    view.x = Math.min(roomX, Math.max(-roomX, view.x));
+    view.x = ((((view.x + HALF) % (2 * HALF)) + 2 * HALF) % (2 * HALF)) - HALF;   // the same place, counted from the nearest copy
     // North and south it stops at the world's edge, or at the edge of where it started if that was past it: a
     // country far north or south starts in the middle of its map with some of the window off the world, and
     // holding it to the world made the first touch a jump (Seb, 1 Jan 2027).
